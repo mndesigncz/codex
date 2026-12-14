@@ -2127,6 +2127,7 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "sklad.zobrazit",
    "terminal.presun",
    "terminal.prodavat",
+   "terminal.sleva",
    "uzaverky.mazat_vlastni",
    "uzaverky.predavka",
    "uzaverky.vytvorit",
