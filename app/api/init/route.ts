@@ -1587,6 +1587,8 @@ export async function GET(request: Request) {
         at TIMESTAMP NOT NULL DEFAULT NOW(),
         closing_id INTEGER
       )`);
+    await ddl(sql`ALTER TABLE terminal_cash_moves ADD COLUMN IF NOT EXISTS uid UUID`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_uid ON terminal_cash_moves (uid)`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
 
     // ---- One closing per person per day, enforced at the database ----

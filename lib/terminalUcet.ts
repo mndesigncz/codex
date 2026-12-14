@@ -151,7 +151,7 @@ export interface UhradaVstup {
 
 export interface Uhrada {
   ok: boolean;
-  chyba?: string;
+  error?: string;
   /** Hotovost, kterou má host dát za účet (už zaokrouhlená), bez spropitného. */
   hotove: number;
   /** Částka QR za účet, bez spropitného. */
@@ -172,14 +172,14 @@ export function spocitejUhradu(v: UhradaVstup): Uhrada {
   const rezim = v.rezim ?? 'nearest';
   const totalH = naHalere(v.total);
   const tipH = Math.max(0, naHalere(v.tip ?? 0));
-  const bad = (chyba: string): Uhrada => ({ ok: false, chyba, hotove: 0, qr: 0, zaokrouhleni: 0, uctovano: v.total, spropitne: 0, hotoveCelkem: 0, qrCelkem: 0 });
-  if (!(totalH >= 0)) return bad('Neplatná částka účtu.');
+  const bad = (e: { error: string }): Uhrada => ({ ok: false, ...e, hotove: 0, qr: 0, zaokrouhleni: 0, uctovano: v.total, spropitne: 0, hotoveCelkem: 0, qrCelkem: 0 });
+  if (!(totalH >= 0)) return bad({ error: 'Neplatná částka účtu.' });
   let qrH = 0;
   if (v.method === 'qr') qrH = totalH;
   else if (v.method === 'mixed') {
     qrH = naHalere(v.qr ?? 0);
-    if (!(qrH > 0) || qrH >= totalH) return bad('Při smíšené platbě musí být částka QR větší než nula a menší než účet.');
-  } else if (v.method !== 'cash') return bad('Neznámý způsob platby.');
+    if (!(qrH > 0) || qrH >= totalH) return bad({ error: 'Při smíšené platbě musí být částka QR větší než nula a menší než účet.' });
+  } else if (v.method !== 'cash') return bad({ error: 'Neznámý způsob platby.' });
   const hotoveRawH = totalH - qrH;
   const hotoveH = zaokrouhliHalere(hotoveRawH, rezim);
   const zaokrouhleniH = hotoveH - hotoveRawH;
@@ -207,7 +207,7 @@ export interface PresunVyber { id: number; qty?: number | null }
 
 export interface PresunVysledek<T> {
   ok: boolean;
-  chyba?: string;
+  error?: string;
   /** Co zůstává na původním účtu. */
   zustava: T[];
   /** Co se přesouvá; u rozdělené položky nový řádek s `zdrojId` původního a vybraným množstvím. */
@@ -220,21 +220,21 @@ export interface PresunVysledek<T> {
  * účet přesunutý „na sebe" — to ošetří volající (cílový účet).
  */
 export function presunPolozky<T extends { id: number; qty: number; status?: string | null }>(radky: T[], vyber: PresunVyber[]): PresunVysledek<T> {
-  const prazdny = (chyba: string): PresunVysledek<T> => ({ ok: false, chyba, zustava: radky, presunuto: [] });
-  if (!vyber.length) return prazdny('Nic nevybráno.');
+  const prazdny = (e: { error: string }): PresunVysledek<T> => ({ ok: false, ...e, zustava: radky, presunuto: [] });
+  if (!vyber.length) return prazdny({ error: 'Nic nevybráno.' });
   const podleId = new Map(radky.map(r => [r.id, r]));
   const videno = new Set<number>();
   const zbyva = new Map<number, number>();
   const presunuto: (T & { zdrojId: number })[] = [];
   for (const v of vyber) {
-    if (videno.has(v.id)) return prazdny('Položka je vybraná dvakrát.');
+    if (videno.has(v.id)) return prazdny({ error: 'Položka je vybraná dvakrát.' });
     videno.add(v.id);
     const r = podleId.get(v.id);
-    if (!r) return prazdny('Vybraná položka na účtu není.');
-    if ((r.status ?? 'active') !== 'active') return prazdny('Stornovanou položku nejde přesunout.');
+    if (!r) return prazdny({ error: 'Vybraná položka na účtu není.' });
+    if ((r.status ?? 'active') !== 'active') return prazdny({ error: 'Stornovanou položku nejde přesunout.' });
     const mam = Number(r.qty);
     const chci = v.qty == null ? mam : Number(v.qty);
-    if (!Number.isFinite(chci) || chci <= 0 || chci > mam + 1e-9) return prazdny('Neplatné množství.');
+    if (!Number.isFinite(chci) || chci <= 0 || chci > mam + 1e-9) return prazdny({ error: 'Neplatné množství.' });
     presunuto.push({ ...r, qty: Math.min(chci, mam), zdrojId: r.id });
     if (chci < mam - 1e-9) zbyva.set(r.id, Math.round((mam - chci) * 1000) / 1000);
     else zbyva.set(r.id, 0);

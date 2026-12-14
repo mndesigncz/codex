@@ -137,7 +137,7 @@ export interface VyresenaPolozka {
 
 export type VyresPolozkuVysledek =
   | { ok: true; polozka: VyresenaPolozka }
-  | { ok: false; chyba: string; status: number };
+  | { ok: false; error: string; status: number };
 
 /**
  * Z id položky, varianty a příplatků sestaví řádek účtu podle databáze: název, cenu, sazbu DPH.
@@ -154,18 +154,18 @@ export async function vyresPolozku(
     JOIN menu_sections s ON s.id = i.section_id
     JOIN menu_boards b ON b.id = s.board_id
     WHERE i.id = ${menuItemId} AND b.team_id = ${teamId}` as any[];
-  if (!r) return { ok: false, chyba: 'Položka v menu není.', status: 404 };
-  if (r.on_terminal === false) return { ok: false, chyba: 'Položka se na Terminálu neprodává.', status: 409 };
-  if (r.sold_out === true && !opts.ignorovatVyprodano) return { ok: false, chyba: 'Položka je vyprodaná.', status: 409 };
+  if (!r) return { ok: false, error: 'Položka v menu není.', status: 404 };
+  if (r.on_terminal === false) return { ok: false, error: 'Položka se na Terminálu neprodává.', status: 409 };
+  if (r.sold_out === true && !opts.ignorovatVyprodano) return { ok: false, error: 'Položka je vyprodaná.', status: 409 };
   const varianty = await sql`
     SELECT id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${menuItemId} ORDER BY position, id` as any[];
   let varianta: any = null;
   if (varianty.length) {
-    if (variantId == null) return { ok: false, chyba: 'Vyber velikost.', status: 400 };
+    if (variantId == null) return { ok: false, error: 'Vyber velikost.', status: 400 };
     varianta = varianty.find(v => Number(v.id) === Number(variantId));
-    if (!varianta) return { ok: false, chyba: 'Taková velikost u položky není.', status: 400 };
+    if (!varianta) return { ok: false, error: 'Taková velikost u položky není.', status: 400 };
   } else if (variantId != null) {
-    return { ok: false, chyba: 'Položka nemá velikosti.', status: 400 };
+    return { ok: false, error: 'Položka nemá velikosti.', status: 400 };
   }
   const ids = Array.from(new Set((modifierIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0)));
   const skupiny = await sql`
@@ -181,14 +181,14 @@ export async function vyresPolozku(
   const poSkupine = new Map<number, number>();
   for (const id of ids) {
     const m = priplatky.find(x => Number(x.id) === id);
-    if (!m) return { ok: false, chyba: 'Příplatek k téhle položce nepatří.', status: 400 };
+    if (!m) return { ok: false, error: 'Příplatek k téhle položce nepatří.', status: 400 };
     vybrane.push({ id, name: String(m.name), price: cenaZDb(m.price) ?? 0 });
     poSkupine.set(Number(m.group_id), (poSkupine.get(Number(m.group_id)) ?? 0) + 1);
   }
   for (const g of skupiny) {
     const n = poSkupine.get(Number(g.id)) ?? 0;
-    if (n < (Number(g.min_sel) || 0)) return { ok: false, chyba: 'Chybí povinný výběr (příplatek).', status: 400 };
-    if (n > Math.max(Number(g.max_sel) || 1, 1)) return { ok: false, chyba: 'Vybráno víc příplatků, než je dovoleno.', status: 400 };
+    if (n < (Number(g.min_sel) || 0)) return { ok: false, error: 'Chybí povinný výběr (příplatek).', status: 400 };
+    if (n > Math.max(Number(g.max_sel) || 1, 1)) return { ok: false, error: 'Vybráno víc příplatků, než je dovoleno.', status: 400 };
   }
   const nazev = varianta ? `${String(r.name)} – ${String(varianta.name)}` : String(r.name);
   return {
