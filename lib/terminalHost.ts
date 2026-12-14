@@ -35,12 +35,18 @@ export async function pridejObjednavkuNaUcet(teamId: number, o: { id: number; ta
   let i = 0;
   for (const l of radky) {
     const r = await pridejPolozku(teamId, null, { id: billId }, {
-      uid: uidObjednavky(teamId, `mgr-ord-${o.id}-${i++}`), menuItemId: l.itemId, qty: Number(l.count) || 1, source: 'guest',
+      uid: uidObjednavky(teamId, `mgr-ord-${o.id}-${i++}`), menuItemId: l.itemId, qty: Math.min(Math.max(Math.round(Number(l.count)) || 1, 1), 99), source: 'guest',
+      // Velikost a příplatky jen když je host (nebo budoucí hostovské menu) skutečně vybral; jinak cena z menu, kterou viděl.
+      variantId: l.variantId ?? null, modifierIds: Array.isArray(l.modifierIds) ? l.modifierIds : [],
       note: i === 1 && o.note ? o.note : null,
     });
     if (!r.ok) chyby.push(`${String(l.name ?? 'Položka')}: ${r.error}`);
   }
-  if (chyby.length) return { ok: false, note: `Na účet se nedostalo: ${chyby.slice(0, 3).join('; ')}`, billId };
+  // Aspoň jeden řádek na účtu = objednávka je odeslaná (jinak by ji další „Poslat do kasy" přidala podruhé a zdvojila řádky,
+  // které už na účtu jsou); co se nedostalo, jde v poznámce, ať to obsluha doplní ručně.
+  const prosly = radky.length - chyby.length;
+  if (chyby.length && prosly <= 0) return { ok: false, note: `Na účet se nedostalo: ${chyby.slice(0, 3).join('; ')}`, billId };
+  if (chyby.length) return { ok: true, note: `Na účtu stolu, ale chybí: ${chyby.slice(0, 3).join('; ')}. Doplň je ručně.`, billId };
   return { ok: true, note: 'Objednávka je na účtu stolu v Terminálu.', billId };
 }
 

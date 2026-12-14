@@ -187,3 +187,29 @@ export function ucetPartneraMimoOknoTerminalu(cas: Date | null, od: Date | null,
   if (doKdy && cas.getTime() >= doKdy.getTime()) return true;
   return false;
 }
+
+// ---- objednávka hosta: varianta a příplatky -------------------------------------------------------
+
+export type VolbaVarianty = { ok: true; variantaId: number | null } | { ok: false; error: string; status: number };
+
+/**
+ * Kterou variantu účtovat. Obsluha musí vybrat velikost, když ji položka má. Host velikost nevybírá (hostovské menu ukazuje
+ * jen základní cenu): bez volby se účtuje cena z menu bez varianty, ať host nezaplatí jinou cenu, než jakou viděl.
+ */
+export function vyberVariantu(host: boolean, variantId: number | null | undefined, idVariant: number[]): VolbaVarianty {
+  if (!idVariant.length) {
+    return variantId != null && !host ? { ok: false, error: 'Položka nemá velikosti.', status: 400 } : { ok: true, variantaId: null };
+  }
+  if (variantId == null) return host ? { ok: true, variantaId: null } : { ok: false, error: 'Vyber velikost.', status: 400 };
+  return idVariant.includes(Number(variantId)) ? { ok: true, variantaId: Number(variantId) } : { ok: false, error: 'Taková velikost u položky není.', status: 400 };
+}
+
+/** Počty vybraných příplatků proti skupinám; host povinný výběr (min) nesplňuje, takže se u něj nevyžaduje. */
+export function zkontrolujPriplatky(skupiny: { id: number; min: number; max: number }[], poSkupine: ReadonlyMap<number, number>, host: boolean): string | null {
+  for (const g of skupiny) {
+    const n = poSkupine.get(g.id) ?? 0;
+    if (!host && n < (Number(g.min) || 0)) return 'Chybí povinný výběr (příplatek).';
+    if (n > Math.max(Number(g.max) || 1, 1)) return 'Vybráno víc příplatků, než je dovoleno.';
+  }
+  return null;
+}

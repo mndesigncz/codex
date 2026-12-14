@@ -3,7 +3,7 @@
 import type { Testy } from './_testy.ts';
 import {
   uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
-  pravaPodleJednajiciho, zapornaUctenka, jeVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
+  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, jeVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
 
@@ -93,4 +93,15 @@ export default function ({ eq, ok }: Testy) {
   ok('M9: účtenka partnera za provozu Terminálu se nepočítá', !ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T12:00:00Z'), od, doK));
   ok('M9: účtenka partnera po návratu k partnerovi se počítá', ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T15:00:00Z'), od, doK));
   ok('M9: bez okna se počítá vše', ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T12:00:00Z'), null, null));
+
+  // --- M6: objednávka hosta
+  eq('M6: host bez volby velikosti platí cenu z menu (bez varianty)', vyberVariantu(true, null, [10, 11]), { ok: true, variantaId: null });
+  eq('M6: obsluha musí velikost vybrat', vyberVariantu(false, null, [10, 11]).ok, false);
+  eq('M6: vybraná velikost sedí', vyberVariantu(false, 11, [10, 11]), { ok: true, variantaId: 11 });
+  eq('M6: cizí velikost se odmítne i hostovi', vyberVariantu(true, 99, [10, 11]).ok, false);
+  eq('M6: položka bez velikostí', vyberVariantu(true, null, []), { ok: true, variantaId: null });
+  const mleko = [{ id: 1, min: 1, max: 1 }];
+  eq('M6: host povinné mléko nevybral → projde', zkontrolujPriplatky(mleko, new Map(), true), null);
+  eq('M6: obsluha povinné mléko nevybrala → chyba', zkontrolujPriplatky(mleko, new Map(), false), 'Chybí povinný výběr (příplatek).');
+  eq('M6: víc příplatků než max se odmítne i hostovi', zkontrolujPriplatky(mleko, new Map([[1, 2]]), true), 'Vybráno víc příplatků, než je dovoleno.');
 }
