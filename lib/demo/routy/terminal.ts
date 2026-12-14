@@ -4,7 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
-import { sestavSpayd } from '@/lib/spayd';
+import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
 
 const DEMO_IBAN = 'CZ6508000000192000145399';
@@ -32,6 +32,25 @@ const STOLY = [
 
 const MED = { id: 1, name: 'Med', price: 15 }, MLEKO = { id: 2, name: 'Mléko', price: 10 };
 const SKUPINA_DOPLNKY = { id: 1, name: 'Doplňky', min: 0, max: 2, modifiers: [MED, MLEKO] };
+/** Skupiny příplatků podniku (správa v editoru menu); `SKUPINA_DOPLNKY` je jejich první, ať ji dlaždice dál sdílejí. */
+const SKUPINY: { id: number; name: string; min: number; max: number; modifiers: { id: number; name: string; price: number }[] }[] = [SKUPINA_DOPLNKY];
+let dalsiSkupina = 2, dalsiPriplatek = 3, dalsiVarianta = 7;
+const cisloOd0 = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+const skupinaVystup = (g: (typeof SKUPINY)[number]) => ({
+  ...g, boardId: 1, itemIds: vsechnyPolozky().filter(i => i.modifierGroups.some((x: any) => x.id === g.id)).map(i => i.id),
+});
+/** Uloží skupinu příplatků z těla požadavku (stejná pravidla jako ulozSkupinu na serveru). */
+function ulozSkupinu(g: (typeof SKUPINY)[number], t: any) {
+  g.name = String(t?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || g.name;
+  const min = Math.min(10, Math.max(0, Math.round(Number(t?.min ?? 0)) || 0));
+  g.min = min; g.max = Math.max(1, min, Math.min(20, Math.round(Number(t?.max ?? 1)) || 1));
+  if (Array.isArray(t?.modifiers)) {
+    g.modifiers = t.modifiers.filter((m: any) => String(m?.name ?? '').trim()).slice(0, 30).map((m: any) => {
+      const stary = g.modifiers.find(x => x.id === Number(m.id));
+      return { id: stary ? stary.id : dalsiPriplatek++, name: String(m.name).trim().slice(0, 80), price: cisloOd0(m.price) };
+    });
+  }
+}
 
 const polozka = (id: number, name: string, price: number, extra: Record<string, unknown> = {}) => ({
   id, name, price, priceFrom: false, description: null as string | null, soldOut: false, onTerminal: true, onMenu: true, color: null as string | null,
@@ -118,8 +137,8 @@ function den() {
   };
 }
 
-const SETTINGS = { posMode: 'terminal', zdroj: 'terminal', partnerConnected: false, payIban: DEMO_IBAN, payAccountName: 'Kavárna U Lípy (ukázka)', vatPayer: false, cashRounding: 'nearest',
-  receiptFooter: 'Děkujeme za návštěvu', eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
+const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partner' | 'none', partnerConnected: false, payIban: DEMO_IBAN as string | null, payAccountName: 'Kavárna U Lípy (ukázka)' as string | null, vatPayer: false, cashRounding: 'nearest',
+  receiptFooter: 'Děkujeme za návštěvu' as string | null, eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
   effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null };
 
 function pridej(u: DUcet, t: any) {
@@ -169,7 +188,7 @@ export const terminal: Obsluha = (p, k) => {
     const otevrene = UCTY.filter(u => u.status === 'open');
     return ok({
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
-      bills: otevrene.map(stavUctu), enabled: true, zdroj: 'terminal',
+      bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
       settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
     });
@@ -187,8 +206,46 @@ export const terminal: Obsluha = (p, k) => {
     if (p.telo?.soldOut !== undefined) it.soldOut = p.telo.soldOut === true;
     return ok({ item: it });
   }
-  if (kat && metoda === 'PUT') return ok({ item: vsechnyPolozky().find(x => x.id === Number(kat[1])) ?? null });
-  if (r === '/modifier-groups' && metoda === 'GET') return ok({ groups: [{ ...SKUPINA_DOPLNKY, boardId: 1, itemIds: [101, 102, 103, 104, 202] }] });
+  if (kat && metoda === 'PUT') {
+    const it = vsechnyPolozky().find(x => x.id === Number(kat[1]));
+    if (!it) return chyba('Položka v menu není.', 404);
+    const t = p.telo ?? {};
+    if (typeof t.onTerminal === 'boolean') it.onTerminal = t.onTerminal;
+    if (typeof t.onMenu === 'boolean') it.onMenu = t.onMenu;
+    if ('color' in t) it.color = t.color ? String(t.color) : null;
+    if ('vatRate' in t) it.vatRate = t.vatRate === null || t.vatRate === '' ? null : Number(t.vatRate);
+    if (Array.isArray(t.variants)) {
+      it.variants = t.variants.filter((v: any) => String(v?.name ?? '').trim()).slice(0, 12).map((v: any) => {
+        const id = it.variants.some((x: any) => x.id === Number(v.id)) ? Number(v.id) : dalsiVarianta++;
+        return { id, name: String(v.name).trim().slice(0, 80), price: cisloOd0(v.price), productId: `m:${it.id}:v${id}` };
+      });
+      it.priceFrom = it.variants.length > 0;
+      if (it.variants.length) it.price = Math.min(...it.variants.map((v: any) => v.price));
+    }
+    if (Array.isArray(t.modifierGroupIds)) it.modifierGroups = SKUPINY.filter(g => (t.modifierGroupIds as unknown[]).map(Number).includes(g.id));
+    return ok({ item: it });
+  }
+  if (r === '/modifier-groups') {
+    if (metoda === 'GET') return ok({ groups: SKUPINY.map(skupinaVystup) });
+    if (metoda === 'POST') {
+      if (!String(p.telo?.name ?? '').trim()) return chyba('Zadej název skupiny.');
+      const g = { id: dalsiSkupina++, name: '', min: 0, max: 1, modifiers: [] as any[] };
+      ulozSkupinu(g, p.telo); SKUPINY.push(g);
+      return ok({ group: skupinaVystup(g) }, 201);
+    }
+  }
+  const skup = r.match(/^\/modifier-groups\/(\d+)$/);
+  if (skup) {
+    const g = SKUPINY.find(x => x.id === Number(skup[1]));
+    if (!g) return chyba('Skupina příplatků nenalezena.', 404);
+    if (metoda === 'PUT') { ulozSkupinu(g, p.telo); return ok({ group: skupinaVystup(g) }); }
+    if (metoda === 'DELETE') {
+      SKUPINY.splice(SKUPINY.indexOf(g), 1);
+      for (const i of vsechnyPolozky()) i.modifierGroups = i.modifierGroups.filter((x: any) => x.id !== g.id);
+      return ok({ ok: true });
+    }
+  }
+  if (cesta === '/api/eet/certifikat') return chyba('Nenalezeno.', 404);
   if (r === '/day' && metoda === 'GET') return ok(den());
   if (r === '/cash-moves') {
     if (metoda === 'GET') { const d = den(); return ok({ day: d.day, moves: d.moves, cashIn: d.cashIn, cashOut: d.cashOut }); }
@@ -204,7 +261,32 @@ export const terminal: Obsluha = (p, k) => {
   }
   if (r === '/settings') {
     if (metoda === 'GET') return ok({ settings: SETTINGS });
-    if (metoda === 'PUT') { Object.assign(SETTINGS, p.telo ?? {}); return ok({ settings: SETTINGS }); }
+    if (metoda === 'PUT') {
+      const t = p.telo ?? {};
+      if ('posMode' in t) {
+        if (!['terminal', 'partner', 'none', 'auto'].includes(t.posMode)) return chyba('Neznámý zdroj tržeb.');
+        SETTINGS.posMode = t.posMode; SETTINGS.zdroj = t.posMode === 'auto' ? 'terminal' : t.posMode;
+        k.hlas('terminal-zdroj', { zdroj: SETTINGS.zdroj });
+      }
+      if ('payIban' in t) {
+        const raw = String(t.payIban ?? '').trim();
+        const iban = raw ? ibanZVstupu(raw) : null;
+        if (raw && !iban) return chyba('Číslo účtu nebo IBAN není platné.');
+        SETTINGS.payIban = iban;
+      }
+      if ('payAccountName' in t) SETTINGS.payAccountName = String(t.payAccountName ?? '').trim().slice(0, 35) || null;
+      if ('vatPayer' in t) SETTINGS.vatPayer = t.vatPayer === true;
+      if ('receiptFooter' in t) SETTINGS.receiptFooter = String(t.receiptFooter ?? '').trim().slice(0, 300) || null;
+      if ('cashRounding' in t) {
+        if (!['nearest', 'up', 'down', 'none'].includes(t.cashRounding)) return chyba('Neznámé zaokrouhlování.');
+        SETTINGS.cashRounding = t.cashRounding;
+      }
+      if ('terminalBoardId' in t) SETTINGS.terminalBoardId = t.terminalBoardId == null || t.terminalBoardId === '' ? null : Number(t.terminalBoardId);
+      if ('eetEnabled' in t) SETTINGS.eetEnabled = t.eetEnabled === true;
+      if ('eetProvozovna' in t) SETTINGS.eetProvozovna = String(t.eetProvozovna ?? '').trim().slice(0, 20) || null;
+      if ('eetPokladna' in t) SETTINGS.eetPokladna = String(t.eetPokladna ?? '').trim().slice(0, 20) || null;
+      return ok({ settings: SETTINGS });
+    }
   }
   if (r === '/batch' && metoda === 'POST') {
     const ops: any[] = Array.isArray(p.telo?.ops) ? p.telo.ops : [];
