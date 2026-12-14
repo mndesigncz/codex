@@ -310,3 +310,24 @@ export function rozhodniOfflinePlatbu(v: { offline: boolean; verzeKlient: number
   if (v.totalKlient != null && Math.abs(r) < 0.005) return { akce: 'prevzit-verzi', verze: v.verzeServer };
   return { akce: 'ke-kontrole', rozdil: Number.isFinite(r) ? r : 0 };
 }
+
+
+/** product_id prodeje: napojení na Storyous (pos_product_id), jinak vlastní `m:…`. Receptury a sklad jedou přes product_id. */
+export const idProduktu = (posProductId: unknown, vlastni: string): string => {
+  const p = typeof posProductId === 'string' ? posProductId.trim() : '';
+  return p || vlastni;
+};
+
+// ---- volná položka (S6) ----
+export const VOLNA_PRODUCT_ID = 'x:volna';
+export const VOLNA_CENA_MAX = 100_000;
+
+/** Vstup volné položky: název 1–80 znaků, cena 0–100 000 (na haléře). */
+export function overVolnou(raw: unknown): { ok: true; name: string; price: number } | { ok: false; error: string } {
+  const c = raw && typeof raw === 'object' ? raw as any : {};
+  const name = String(c.name ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length < 1 || name.length > 80) return { ok: false, error: 'Název volné položky musí mít 1 až 80 znaků.' };
+  const price = typeof c.price === 'string' ? Number(c.price.replace(',', '.')) : Number(c.price);
+  if (c.price === null || c.price === '' || !Number.isFinite(price) || price < 0 || price > VOLNA_CENA_MAX) return { ok: false, error: 'Cena volné položky musí být od 0 do 100 000.' };
+  return { ok: true, name, price: Math.round(price * 100) / 100 };
+}

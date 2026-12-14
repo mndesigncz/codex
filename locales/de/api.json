@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um.",
   "Na vrácení účtu nemáš oprávnění.": "Du darfst keine Rechnung zurückgeben.",
   "Položka se mezitím změnila. Načti účet znovu.": "Die Position hat sich inzwischen geändert. Lade die Rechnung neu.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Das Verringern der Menge ist ein Storno und dafür hast du keine Berechtigung.",
   "Identifikátor operace už patří jinému přesunu.": "Diese Vorgangs-ID gehört bereits zu einer anderen Verschiebung.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Die Rechnung hat sich inzwischen geändert. Lade sie neu und versuche die Verschiebung erneut.",
   "Neplatná verze účtu.": "Ungültige Version der Rechnung.",
@@ -311,5 +310,14 @@
   "Přesun nebo rozdělení účtu": "Rechnung verschieben oder teilen",
   "Vrácení zaplaceného účtu": "Rückerstattung einer bezahlten Rechnung",
   "Odebrání položky {nazev}": "Position {nazev} entfernen",
-  "Storno na účtu": "Storno auf der Rechnung"
+  "Storno na účtu": "Storno auf der Rechnung",
+  "Neznámá akce ke schválení.": "Unbekannte Aktion zur Freigabe.",
+  "PIN musí mít 4 až 6 číslic.": "Die PIN muss 4 bis 6 Ziffern haben.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Falsche PIN oder die Person hat keine Berechtigung.",
+  "Schválení teď nejde vydat.": "Die Freigabe kann gerade nicht erteilt werden.",
+  "Název volné položky musí mít 1 až 80 znaků.": "Der Name einer freien Position muss 1 bis 80 Zeichen haben.",
+  "Cena volné položky musí být od 0 do 100 000.": "Der Preis einer freien Position muss zwischen 0 und 100.000 liegen.",
+  "Pro novou položku není v menu žádná kategorie.": "Für die neue Position gibt es im Menü keine Kategorie.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Das Terminal hat kein Menü. Lege ein Menü im Kundenbereich an.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Die Storyous-Kasse ist nicht verbunden. Verbinde sie in den Einstellungen."
 }

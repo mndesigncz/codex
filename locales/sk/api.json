@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
   "Na vrácení účtu nemáš oprávnění.": "Na vrátenie účtu nemáš oprávnenie.",
   "Položka se mezitím změnila. Načti účet znovu.": "Položka sa medzitým zmenila. Načítaj účet znova.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Zníženie množstva je storno a na to nemáš oprávnenie.",
   "Identifikátor operace už patří jinému přesunu.": "Identifikátor operácie už patrí inému presunu.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Účet sa medzitým zmenil. Načítaj ho znova a skús presun zopakovať.",
   "Neplatná verze účtu.": "Neplatná verzia účtu.",
@@ -311,5 +310,14 @@
   "Přesun nebo rozdělení účtu": "Presun alebo rozdelenie účtu",
   "Vrácení zaplaceného účtu": "Vrátenie zaplateného účtu",
   "Odebrání položky {nazev}": "Odobratie položky {nazev}",
-  "Storno na účtu": "Storno na účte"
+  "Storno na účtu": "Storno na účte",
+  "Neznámá akce ke schválení.": "Neznáma akcia na schválenie.",
+  "PIN musí mít 4 až 6 číslic.": "PIN musí mať 4 až 6 číslic.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Nesprávny PIN, alebo osoba nemá oprávnenie.",
+  "Schválení teď nejde vydat.": "Schválenie sa teraz nedá vydať.",
+  "Název volné položky musí mít 1 až 80 znaků.": "Názov voľnej položky musí mať 1 až 80 znakov.",
+  "Cena volné položky musí být od 0 do 100 000.": "Cena voľnej položky musí byť od 0 do 100 000.",
+  "Pro novou položku není v menu žádná kategorie.": "Pre novú položku nie je v menu žiadna kategória.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminál nemá žiadne menu. Založ menu v klientskej sekcii.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Pokladnica Storyous nie je pripojená. Pripoj ju v Nastaveniach."
 }

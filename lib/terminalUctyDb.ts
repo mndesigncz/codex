@@ -13,19 +13,20 @@ import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
 import { audit } from './audit';
 import { businessDayOf, pragueToday } from './pragueTime';
-import { vyresPolozku } from './terminalKatalog';
+import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka } from './terminalKatalog';
+import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
-  overMnozstvi, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
+  overMnozstvi, overVolnou, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
 } from './terminalPravidla';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
-  normalizujZaokrouhleni, jeCerstva, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
+  normalizujZaokrouhleni, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
 const sql = neon(process.env.DATABASE_URL!);
 
-export type Chyba = { ok: false; status: number; error: string; code?: string };
+export type Chyba = { ok: false; status: number; error: string; code?: string; akce?: string };
 export type Ref = { id?: number | null; uid?: string | null };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -333,6 +334,24 @@ async function otevrenyUcet(teamId: number, ref: Ref): Promise<{ ok: true; bill:
 export interface PridaniVstup {
   uid?: unknown; menuItemId?: unknown; variantId?: unknown; modifierIds?: unknown; qty?: unknown; note?: unknown;
   source?: 'terminal' | 'guest';
+  /** Volná položka (S6): název a cena zadané obsluhou; product_id `x:volna`. */
+  custom?: unknown; saveToMenu?: unknown; sectionId?: unknown;
+  /** Smí jednající osoba zakládat položky v menu (menu.upravit)? Určuje route, ne klient. */
+  smiDoMenu?: boolean;
+}
+
+
+/** Kategorie pro novou položku: zvolená (z menu Terminálu), jinak první kategorie menu Terminálu. */
+async function sekceProVolnou(teamId: number, sectionId: unknown): Promise<number | null> {
+  const board = await menuProTerminal(teamId);
+  if (!board) return null;
+  const sid = Number(sectionId);
+  if (Number.isInteger(sid) && sid > 0) {
+    const [s] = await sql`SELECT id FROM menu_sections WHERE id = ${sid} AND board_id = ${board.id}` as any[];
+    if (s) return Number(s.id);
+  }
+  const [prvni] = await sql`SELECT id FROM menu_sections WHERE board_id = ${board.id} ORDER BY position, id LIMIT 1` as any[];
+  return prvni ? Number(prvni.id) : null;
 }
 
 /** Přidá položku na účet. Cena, název a DPH jdou z databáze; množství (celé 1–99) je jediné, co řídí klient. */
@@ -353,12 +372,32 @@ export async function pridejPolozku(teamId: number, userId: number | null, ref: 
   const q = overMnozstvi(v.qty == null || v.qty === '' ? 1 : v.qty);
   if (!q.ok) return { ok: false, status: 400, error: q.error };
   const qty = q.qty;
-  const menuItemId = Number(v.menuItemId);
-  if (!Number.isInteger(menuItemId) || menuItemId <= 0) return { ok: false, status: 400, error: 'Chybí položka z menu.' };
-  const variantId = v.variantId == null || v.variantId === '' ? null : Number(v.variantId);
-  const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { host: v.source === 'guest' });
-  if (!r.ok) return r;
-  const p = r.polozka;
+  let p: VyresenaPolozka;
+  if (v.custom != null && v.source !== 'guest') {
+    const vo = overVolnou(v.custom);
+    if (!vo.ok) return { ok: false, status: 400, error: vo.error };
+    p = { menuItemId: null as any, variantId: null, productId: VOLNA_PRODUCT_ID, name: vo.name, unitPrice: vo.price, vatRate: null, modifiers: [] };
+    if (v.saveToMenu === true) {
+      if (!v.smiDoMenu) return { ok: false, status: 403, error: 'Na úpravu menu nemáš oprávnění.' };
+      const sekceId = await sekceProVolnou(teamId, (v.custom as any)?.sectionId ?? v.sectionId);
+      if (!sekceId) return { ok: false, status: 400, error: 'Pro novou položku není v menu žádná kategorie.' };
+      const zapis = (await cenaKZapisu('menu_items.price', Math.round(vo.price))) ?? 0;
+      const [nova] = await sql`
+        INSERT INTO menu_items (section_id, name, price, on_terminal, on_menu, position)
+        VALUES (${sekceId}, ${vo.name}, ${zapis}, TRUE, FALSE, COALESCE((SELECT MAX(position) + 1 FROM menu_items WHERE section_id = ${sekceId}), 0))
+        RETURNING id` as any[];
+      p = { ...p, menuItemId: Number(nova.id), productId: `m:${Number(nova.id)}` };
+      await audit(teamId, userId, 'menu.polozka_pridana', 'menu_item', Number(nova.id), `${vo.name} (z Terminálu)`);
+      zrcadliPoZmeneMenu(teamId).catch(() => {});
+    }
+  } else {
+    const menuItemId = Number(v.menuItemId);
+    if (!Number.isInteger(menuItemId) || menuItemId <= 0) return { ok: false, status: 400, error: 'Chybí položka z menu.' };
+    const variantId = v.variantId == null || v.variantId === '' ? null : Number(v.variantId);
+    const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { host: v.source === 'guest' });
+    if (!r.ok) return r;
+    p = r.polozka;
+  }
   const zdroj = v.source === 'guest' ? 'guest' : 'terminal';
   // Jeden příkaz: verze účtu se zvedne jen u OTEVŘENÉHO účtu (zámek) a jen potom se vloží položka. Účet zaplacený
   // mezitím položku nepřijme (0 řádků), nic nezůstane viset na zaplaceném účtu.
@@ -407,12 +446,9 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   };
 
   if (v.void === true) {
-    // Překlep se opravuje na místě: položku přidanou před chvílí smí odebrat i obsluha bez oprávnění ke stornu
-    // (důvod se doplní sám, audit ji pozná podle „oprava"). Starší položka je storno a chce oprávnění i důvod.
-    const oprava = !prava.storno && jeCerstva(r.added_at, r.source);
-    if (!prava.storno && !oprava) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
-    const reason = text(v.reason, 120) || (oprava ? 'Oprava obsluhy' : '');
-    if (!reason) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
+    // Odebrání nezaplacené položky smí každý, kdo prodává (terminal.prodavat); důvod je volitelný, audit je vždy se jménem.
+    // Oprávnění ke stornu (terminal.storno) chce až vrácení zaplaceného účtu.
+    const reason = text(v.reason, 120) || 'Odebráno obsluhou';
     if (r.status === 'void') return hotovo();
     const rows = await sql`
       WITH b AS (UPDATE terminal_bills SET version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' RETURNING id)
@@ -420,7 +456,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
       WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active' AND EXISTS (SELECT 1 FROM b)
       RETURNING id` as any[];
     if (!rows.length) return prohra(pol => pol.status === 'void');
-    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}${oprava ? ' (oprava do 2 min)' : ''}`);
+    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
@@ -436,17 +472,14 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   const druh = druhZmenyMnozstvi(staraQty, novaQty);
   let reasonSnizeni = '';
   if (druh === 'snizeni') {
-    // Překlep (+ místo −) se opravuje na místě jako u odebrání položky: čerstvý řádek smí snížit i obsluha bez storna.
-    const oprava = !prava.storno && jeCerstva(r.added_at, r.source);
-    if (!prava.storno && !oprava) return { ok: false, status: 403, error: 'Snížení množství je storno, na to nemáš oprávnění.' };
-    reasonSnizeni = text(v.reason, 120) || (oprava ? 'Oprava obsluhy' : '');
-    if (!reasonSnizeni) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
+    // Snížení množství nezaplacené položky je totéž co odebrání: stačí prodávat, důvod je volitelný.
+    reasonSnizeni = text(v.reason, 120) || 'Odebráno obsluhou';
   }
   const nastavNote = v.note !== undefined;
   const note = nastavNote ? (text(v.note, 200) || null) : null;
   let nastavSlevu = false; let sleva: number | null = null;
   if (v.discountPct !== undefined) {
-    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.' };
+    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.', code: 'needs_approval', akce: 'sleva' };
     sleva = v.discountPct === null || v.discountPct === '' ? null : Number(v.discountPct);
     if (sleva != null && (!Number.isFinite(sleva) || sleva < 0 || sleva > 100)) return { ok: false, status: 400, error: 'Sleva musí být 0 až 100 %.' };
     nastavSlevu = true;
@@ -503,7 +536,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
   if (b.status !== 'open') return UCET_NEOTEVREN;
   const id = Number(b.id);
   if (v.void === true) {
-    if (!prava.storno) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
+    if (!prava.storno) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.', code: 'needs_approval', akce: 'storno' };
     const reason = text(v.reason, 120);
     if (!reason) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
     const res = await sql.transaction([
@@ -539,7 +572,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
   }
   let nastavPct = false, nastavAmt = false; let pct: number | null = null, amt: number | null = null;
   if (v.discountPct !== undefined || v.discountAmount !== undefined) {
-    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.' };
+    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.', code: 'needs_approval', akce: 'sleva' };
     if (v.discountPct !== undefined) { pct = v.discountPct === null || v.discountPct === '' ? null : Number(v.discountPct); nastavPct = true; }
     if (v.discountAmount !== undefined) { amt = v.discountAmount === null || v.discountAmount === '' ? null : Number(v.discountAmount); nastavAmt = true; }
     if ((pct != null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) || (amt != null && (!Number.isFinite(amt) || amt < 0 || amt > 10_000_000))) {
@@ -567,6 +600,8 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
 export interface PresunVstup {
   /** Položky k přesunu (celé, nebo část množství). */
   items?: unknown;
+  /** Totéž v tvaru kontraktu: `lines: [{ itemUid, qty }]` (část řádku = rozdělení řádku), nebo `itemUids: [uid]` (celé řádky). */
+  lines?: unknown; itemUids?: unknown;
   /** Cíl: existující účet, stůl (otevře se nový účet, nebo se použije první otevřený), nebo nový účet podle uid. */
   toBillId?: unknown; toBillUid?: unknown; toTableId?: unknown; newBillUid?: unknown; name?: unknown;
   /** Uid operace: s ním je přesun/rozdělení idempotentní (opakování po výpadku nic nepřesune podruhé). Bez něj se vezme `newBillUid`. */
@@ -601,14 +636,15 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
   const zdroj = zdrojRow;
 
   // Položky se dají vybrat podle id, nebo podle uid (offline vytvořené položky id ještě neznají).
-  const uidy = Array.isArray(v.items) ? (v.items as any[]).map(x => x?.uid).filter(jeUuid) : [];
+  const vstup: any[] = Array.isArray(v.items) ? v.items
+    : Array.isArray(v.lines) ? (v.lines as any[]).map(x => ({ id: x?.itemId ?? x?.id, uid: x?.itemUid ?? x?.uid, qty: x?.qty }))
+    : Array.isArray(v.itemUids) ? (v.itemUids as any[]).map(uid => ({ uid })) : [];
+  const uidy = vstup.map(x => x?.uid).filter(jeUuid);
   const poUid = new Map<string, number>();
   if (uidy.length) {
     for (const r of await sql`SELECT id, uid FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${zdrojId} AND uid = ANY(${uidy}::uuid[])` as any[]) poUid.set(String(r.uid), Number(r.id));
   }
-  const vyber = Array.isArray(v.items)
-    ? (v.items as any[]).map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }))
-    : [];
+  const vyber = vstup.map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }));
   if (!vyber.length || vyber.some(x => !Number.isInteger(x.id))) return { ok: false, status: 400, error: 'Vyber položky k přesunu.' };
 
   const op = opUid ?? randomUUID();

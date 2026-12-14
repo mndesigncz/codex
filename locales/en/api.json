@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings.",
   "Na vrácení účtu nemáš oprávnění.": "You are not allowed to refund a bill.",
   "Položka se mezitím změnila. Načti účet znovu.": "The item has changed in the meantime. Reload the bill.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Reducing the quantity is a void and you are not allowed to do that.",
   "Identifikátor operace už patří jinému přesunu.": "This operation ID already belongs to a different transfer.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "The bill has changed in the meantime. Reload it and try the transfer again.",
   "Neplatná verze účtu.": "Invalid bill version.",
@@ -311,5 +310,14 @@
   "Přesun nebo rozdělení účtu": "Moving or splitting the bill",
   "Vrácení zaplaceného účtu": "Refund of a paid bill",
   "Odebrání položky {nazev}": "Removing item {nazev}",
-  "Storno na účtu": "Void on the bill"
+  "Storno na účtu": "Void on the bill",
+  "Neznámá akce ke schválení.": "Unknown action to approve.",
+  "PIN musí mít 4 až 6 číslic.": "The PIN must have 4 to 6 digits.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Wrong PIN, or the person is not authorised.",
+  "Schválení teď nejde vydat.": "Approval cannot be issued right now.",
+  "Název volné položky musí mít 1 až 80 znaků.": "The name of a custom item must be 1 to 80 characters.",
+  "Cena volné položky musí být od 0 do 100 000.": "The price of a custom item must be between 0 and 100,000.",
+  "Pro novou položku není v menu žádná kategorie.": "There is no category in the menu for the new item.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "The Terminal has no menu. Create a menu in the client section.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "The Storyous register is not connected. Connect it in Settings."
 }

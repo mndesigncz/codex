@@ -19,21 +19,17 @@ import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { getConnection } from '@/lib/storyous';
 import { syncMenu } from '@/lib/posMirror';
-import { buildBoard, cleanPrice, DEFAULT_CURRENCY } from '@/lib/menu';
+import { buildBoard, DEFAULT_CURRENCY } from '@/lib/menu';
 import { VYCHOZI_THEME, zeSdilenehoVzhledu } from '@/lib/menuTheme';
-import { matchByName, sectionTitles, type PosCatalogItem } from '@/lib/menuPos';
+import { matchByName } from '@/lib/menuPos';
+import { doplnPolozky, katalogPokladny } from '@/lib/menuPosDoplneni';
 import { audit } from '@/lib/audit';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
-import { cenaKZapisu } from '@/lib/cenaSloupce';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const sql = neon(process.env.DATABASE_URL!);
-
-/** Stejné stropy jako při ukládání menu, ať se import nevejde tam, kde uložení ne. */
-const MAX_SECTIONS = 40;
-const MAX_ITEMS = 100;
 
 async function loadBoard(row: any) {
   const sections = await sql`SELECT * FROM menu_sections WHERE board_id = ${row.id} ORDER BY position, id`;
@@ -41,19 +37,6 @@ async function loadBoard(row: any) {
     ? await sql`SELECT * FROM menu_items WHERE section_id IN (SELECT id FROM menu_sections WHERE board_id = ${row.id}) ORDER BY position, id`
     : [];
   return buildBoard(row, sections as any[], items as any[]);
-}
-
-/** Katalog kasy ze zrcadla. Prodejné a viditelné produkty, seřazené jako v kase. */
-async function catalog(teamId: number): Promise<PosCatalogItem[]> {
-  const rows = await sql`
-    SELECT product_id, name, category, price FROM pos_products
-    WHERE team_id = ${teamId} AND active = TRUE AND show_in_pos IS NOT FALSE
-    ORDER BY category NULLS LAST, name` as any[];
-  return rows.map(r => ({
-    productId: String(r.product_id), name: String(r.name ?? '').trim(),
-    category: r.category ? String(r.category) : null,
-    price: r.price != null && Number.isFinite(Number(r.price)) ? Number(r.price) : null,
-  })).filter(p => p.name);
 }
 
 export async function POST(request: Request) {
@@ -73,7 +56,7 @@ export async function POST(request: Request) {
   try { await syncMenu(me.teamId, conn, body?.refresh === true); }
   catch { /* zrcadlo z minula je pořád lepší než nic */ }
 
-  const products = await catalog(me.teamId);
+  const products = await katalogPokladny(me.teamId);
   if (!products.length) {
     return NextResponse.json({ error: 'Katalog kasy je prázdný. Zkontroluj, že má připojené místo vyplněné menu.' }, { status: 400 });
   }
@@ -98,13 +81,6 @@ export async function POST(request: Request) {
   }
 
   // ---- new / fill: produkty do sekcí podle kategorií v kase --------------
-  const titles = sectionTitles(products.map(p => p.category ?? ''));
-  const groups = new Map<string, PosCatalogItem[]>();
-  for (const p of products) {
-    const key = titles.get(String(p.category ?? '').trim()) ?? 'Ostatní';
-    (groups.get(key) ?? groups.set(key, []).get(key)!).push(p);
-  }
-
   let boardRow: any;
   let taken = new Set<string>();
   if (mode === 'new') {
@@ -138,35 +114,7 @@ export async function POST(request: Request) {
 
   // Do stávajícího menu se doplňuje pod sekce, které tam už jsou; nová sekce
   // vznikne, až když pro produkt žádná není.
-  const existing = await sql`SELECT id, title, position FROM menu_sections WHERE board_id = ${boardRow.id} ORDER BY position, id` as any[];
-  const sectionByTitle = new Map<string, number>(existing.map(r => [String(r.title).trim().toLowerCase(), Number(r.id)]));
-  let nextPos = existing.length;
-
-  let added = 0, newSections = 0, skippedFull = 0;
-  for (const [title, list] of Array.from(groups.entries())) {
-    const fresh = list.filter(p => !taken.has(p.productId));
-    if (!fresh.length) continue;
-
-    let sectionId = sectionByTitle.get(title.trim().toLowerCase()) ?? null;
-    if (sectionId == null) {
-      if (nextPos >= MAX_SECTIONS) { skippedFull += fresh.length; continue; }
-      const [s] = await sql`
-        INSERT INTO menu_sections (board_id, title, column_no, position)
-        VALUES (${boardRow.id}, ${title.slice(0, 80)}, ${nextPos % 2 === 0 ? 1 : 2}, ${nextPos}) RETURNING id`;
-      sectionId = Number(s.id); sectionByTitle.set(title.trim().toLowerCase(), sectionId);
-      nextPos++; newSections++;
-    }
-
-    const [{ n }] = await sql`SELECT COUNT(*)::int AS n FROM menu_items WHERE section_id = ${sectionId}` as any[];
-    let pos = Number(n);
-    for (const p of fresh) {
-      if (pos >= MAX_ITEMS) { skippedFull++; continue; }
-      await sql`
-        INSERT INTO menu_items (section_id, name, price, description, sold_out, pos_product_id, position)
-        VALUES (${sectionId}, ${p.name.slice(0, 80)}, ${(await cenaKZapisu('menu_items.price', cleanPrice(p.price ?? 0))) ?? 0}, ${null}, ${false}, ${p.productId}, ${pos})`;
-      pos++; added++;
-    }
-  }
+  const { added, newSections, skippedFull } = await doplnPolozky(Number(boardRow.id), products.filter(p => !taken.has(p.productId)));
 
   audit(me.teamId, me.meId, 'menu.pos.import', 'menu', boardRow.id, `${mode}: ${added} položek, ${newSections} sekcí`);
   const [fresh] = await sql`SELECT * FROM menu_boards WHERE id = ${boardRow.id}`;
