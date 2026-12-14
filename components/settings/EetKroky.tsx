@@ -48,3 +48,16 @@ export default function EetKroky({ verze }: { verze: number }) {
     </div>
   );
 }
+
+/** Při vypnutém EET: čekající zprávy (např. vratky už evidovaných tržeb) se odešlou, až půjde certifikát a spojení; tady je to vidět. */
+export function EetCekajiciPriVypnuti({ verze }: { verze: number }) {
+  const t = useT('sprava');
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let zije = true;
+    fetch('/api/eet/stav', { cache: 'no-store' }).then(okJson).then(d => { if (zije) setN(Number(d?.cekajici) || 0); }).catch(() => undefined);
+    return () => { zije = false; };
+  }, [verze]);
+  if (n <= 0) return null;
+  return <p role="status" className="note note-wait mt-3 text-pretty" data-eet-cekajici>{t('V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.', { n })}</p>;
+}

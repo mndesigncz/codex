@@ -3211,5 +3211,6 @@
   "Uzávěrka — QR Platba": "Closing — QR payment",
   "Rozdíl QR Platba": "QR payment difference",
   "{hotove} hotově, {qr} QR Platbou": "{hotove} cash, {qr} by QR payment",
-  "Z Terminálu": "From the Terminal"
+  "Z Terminálu": "From the Terminal",
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "{n, plural, one {# record is} other {# records are}} waiting to be sent in sales reporting (e.g. a refund of an already reported sale). They will be sent once the certificate and settings are in order; do not remove the certificate or settings."
 }

@@ -28,6 +28,8 @@ export interface VstupTrzby {
   /** Přepsání nastavení podniku (jinak eet_provozovna / eet_pokladna z nastavení Terminálu). */
   provozovna?: string;
   pokladna?: string;
+  /** Vratka již evidované tržby: ukládá se do fronty i při vypnutém / rozbitém EET (v EET jinak zůstane vyšší tržba než skutečná). */
+  vynutit?: boolean;
 }
 
 export type VysledekZaevidovani =
@@ -142,12 +144,12 @@ async function odesliRadek(r: Radek, ulozeny: UlozenyCert | null, timeoutMs: num
 export async function zaevidujTrzbu(teamId: number, v: VstupTrzby): Promise<VysledekZaevidovani> {
   try {
     const n = await nastaveniTerminalu(teamId);
-    if (!n.eetEnabled) return { stav: 'vypnuto' };
+    if (!n.eetEnabled && !v.vynutit) return { stav: 'vypnuto' };
     const provozovna = (v.provozovna ?? n.eetProvozovna ?? '').trim() || null;
     const pokladna = (v.pokladna ?? pokladnaTymu(n)).trim() || null;
     const ulozeny = await nactiCertifikatTymu(teamId);
     // Volitelné EET: bez dokončeného nastavení se nic neukládá (platba proběhne, účtenka je beze změny).
-    if (!eetRozhodnuti({ zapnuto: true, certifikat: !!ulozeny, provozovna, pokladna: n.eetPokladna }).aktivni) return { stav: 'nenastaveno' };
+    if (!v.vynutit && !eetRozhodnuti({ zapnuto: true, certifikat: !!ulozeny, provozovna, pokladna: n.eetPokladna }).aktivni) return { stav: 'nenastaveno' };
     const eic = ulozeny?.cert.eic ?? null;
     const celk = castkaEet(v.castka);
     const kus = { eic, provozovna, pokladna, porad_cis: v.porad_cis, dat_trzby: v.cas, celk_trzba: celk };

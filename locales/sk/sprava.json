@@ -3211,5 +3211,6 @@
   "Uzávěrka — QR Platba": "Uzávierka — QR platba",
   "Rozdíl QR Platba": "Rozdiel QR platba",
   "{hotove} hotově, {qr} QR Platbou": "{hotove} v hotovosti, {qr} QR platbou",
-  "Z Terminálu": "Z Terminálu"
+  "Z Terminálu": "Z Terminálu",
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "V evidencii tržieb čaká na odoslanie {n, plural, one {# záznam} few {# záznamy} other {# záznamov}} (napr. vratka už evidovanej tržby). Odošlú sa, keď bude certifikát a nastavenie v poriadku; neodstraňuj certifikát ani údaje."
 }

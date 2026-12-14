@@ -18,7 +18,7 @@ import { VolbaRadek, VolbyRadky } from '../ui/Volby';
 import { ErrorState } from '../ui/ErrorState';
 import { Icon } from '../Icons';
 import EetCertifikat from './EetCertifikat';
-import EetKroky from './EetKroky';
+import EetKroky, { EetCekajiciPriVypnuti } from './EetKroky';
 import { useOpravneni } from '../role/useOpravneni';
 import { useNavigace } from '../widgety/NavigaceKontext';
 import { usePrice } from '../CurrencyProvider';
@@ -92,6 +92,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
       const r = await fetch(URL_NASTAVENI, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(telo) }).then(okJson);
       setData(r.settings as NastaveniTerminalu);
       hlas(hotovo);
+      if (typeof r.warning === 'string' && r.warning) hlas(r.warning, 'bad');
       return true;
     } catch (e) {
       hlas(apiMessage(e, t('Nastavení se nepodařilo uložit.')), 'bad');
@@ -278,6 +279,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
               <SwitchRow title={t('Chci evidovat tržby (EET)')} checked={data.eetEnabled} disabled={ukladam}
                 onChange={v => void uloz({ eetEnabled: v }, v ? t('Evidence tržeb je zapnutá.') : t('Evidence tržeb je vypnutá.')).then(() => setEetVerze(x => x + 1))} />
             </ul>
+            {!data.eetEnabled && <EetCekajiciPriVypnuti verze={eetVerze} />}
             {data.eetEnabled && (
               <>
                 <EetKroky verze={eetVerze} />

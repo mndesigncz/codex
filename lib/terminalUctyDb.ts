@@ -16,7 +16,7 @@ import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku } from './terminalKatalog';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
-  overMnozstvi, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka,
+  overMnozstvi, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
 } from './terminalPravidla';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
@@ -73,7 +73,19 @@ export async function nastaveniTerminalu(teamId: number): Promise<NastaveniTermi
 }
 
 /** Pokladna (řada čísel účtenek): v EET to je označení pokladny, jinak „main". */
+/** ID pokladny pro EET (jen štítek zprávy; s číselnou řadou účtenek nesouvisí, ta má vlastní registr `registrCisel`). */
 export const pokladnaTymu = (n: NastaveniTerminalu): string => (n.eetPokladna || 'main').slice(0, 20);
+
+/**
+ * Registr číselné řady účtenek: stabilní vnitřní hodnota nezávislá na `teams.eet_pokladna`.
+ * Kdo už čítač má (i pod dřívějším klíčem odvozeným z ID pokladny), pokračuje v něm, ať číslování nenaskočí od jedničky.
+ */
+export async function registrCisel(teamId: number): Promise<string> {
+  try {
+    const [r] = await sql`SELECT register FROM terminal_counters WHERE team_id = ${teamId} ORDER BY last_number DESC, register LIMIT 1` as any[];
+    return r?.register ? String(r.register) : 'main';
+  } catch { return 'main'; }
+}
 
 // ---- Tvar účtu pro klienta -----------------------------------------------------------
 
@@ -714,6 +726,9 @@ export interface PlatbaVstup {
   version?: unknown;
   /** Čas platby z tabletu (ISO), pro offline platby: nejvýš 24 h zpět a 5 min dopředu, jinak platí čas serveru. */
   paidAt?: unknown;
+  /** Platba z fronty tabletu (vznikla bez spojení) a částka účtu, kterou obsluha při placení viděla. */
+  offline?: unknown;
+  expectedTotal?: unknown;
 }
 
 export interface VysledekPlatby {
@@ -772,14 +787,20 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   }
 
   const token = randomBytes(24).toString('base64url');
-  const registr = pokladnaTymu(n);
+  const registr = await registrCisel(teamId);
   // Čas platby: z tabletu, když je rozumný (offline platba patří do dne, kdy proběhla, ne do dne synchronizace).
   const cas = casPlatby(v.paidAt, new Date(), b.opened_at ? new Date(iso(b.opened_at) ?? '') : null);
   const kdy = cas.kdy;
   const kdyIso = kdy.toISOString();
   const den = businessDayOf(kdy) || kdyIso.slice(0, 10);
-  const ocekavanaVerze = v.version === undefined || v.version === null || v.version === '' ? Number(b.version) || 0 : Number(v.version);
+  let ocekavanaVerze = v.version === undefined || v.version === null || v.version === '' ? Number(b.version) || 0 : Number(v.version);
   if (!Number.isInteger(ocekavanaVerze)) return { ok: false, status: 400, error: 'Neplatná verze účtu.' };
+  if (v.offline === true) {
+    // Offline platba z fronty: verze z tabletu je zastaralá hned, jak před ní ve frontě proběhla jiná operace účtu. Platba se nezahazuje.
+    const d = rozhodniOfflinePlatbu({ offline: true, verzeKlient: ocekavanaVerze, verzeServer: Number(b.version) || 0, totalKlient: v.expectedTotal == null || v.expectedTotal === '' ? null : Number(v.expectedTotal), totalServer: souhrn.total });
+    if (d.akce === 'prevzit-verzi') ocekavanaVerze = d.verze;
+    else if (d.akce === 'ke-kontrole') return { ok: false, status: 409, code: 'offline_review', error: `Platba z tabletu čeká na kontrolu: účet se mezitím změnil o ${d.rozdil} ${n.mena}. Účet zůstal otevřený.` };
+  }
   const platceDph = n.vatPayer;
   const billId = Number(b.id);
   const posId = `mgr-${billId}`;

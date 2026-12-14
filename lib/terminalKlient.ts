@@ -113,6 +113,8 @@ export interface TEet {
 }
 
 export interface TStav {
+  /** Podnik, kterému stav patří (tablet podle něj odděluje frontu a mezipaměť). */
+  teamId?: number;
   tables: TStul[]; bills: TPrehledUctu[]; enabled: boolean; zdroj: string; settings: TNastaveni; can: TPrava; eet: TEet | null;
 }
 
@@ -315,13 +317,13 @@ export function rozdelNaDavky(ops: readonly Op[], max = 100): { by: number | nul
   return out;
 }
 
-export interface VysledekOperace { index: number; type?: string; uid?: string | null; ok: boolean; duplicate?: boolean; error?: string; status?: number; billId?: number; number?: number; receiptUrl?: string; change?: number }
+export interface VysledekOperace { index: number; type?: string; uid?: string | null; ok: boolean; duplicate?: boolean; error?: string; status?: number; code?: string; billId?: number; number?: number; receiptUrl?: string; change?: number }
 
 export interface ZpracovanaDavka {
   /** Hotové (server je provedl, nebo už provedl dřív). */
   hotove: string[];
   /** Definitivně odmítnuté (4xx): z fronty mizí, obsluha se to dozví. */
-  odmitnute: { op: Op; error: string; status: number }[];
+  odmitnute: { op: Op; error: string; status: number; code?: string }[];
   /** Zůstávají ve frontě (výpadek serveru, 5xx, chybějící výsledek). */
   znovu: string[];
 }
@@ -336,7 +338,7 @@ export function zpracujDavku(poslane: readonly Op[], results: readonly VysledekO
     if (r.ok) { out.hotove.push(op.opId); return; }
     const status = Number(r.status) || 0;
     if (status >= 500 || status === 0) { out.znovu.push(op.opId); return; }
-    out.odmitnute.push({ op, error: String(r.error || 'Operaci se nepodařilo zapsat.'), status });
+    out.odmitnute.push({ op, error: String(r.error || 'Operaci se nepodařilo zapsat.'), status, code: r.code });
   });
   return out;
 }

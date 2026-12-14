@@ -50,6 +50,8 @@ export async function POST(req: Request) {
   if (zap) return zap;
   const b = await teloJson(req);
   const ops: any[] = Array.isArray(b.ops) ? b.ops : [];
+  // Fronta tabletu patří podniku, ve kterém vznikla; po přihlášení do jiného podniku se nesmí zapsat sem.
+  if (b.teamId != null && Number(b.teamId) !== c.teamId) return NextResponse.json({ error: 'Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.', code: 'team_mismatch' }, { status: 409 });
   if (!ops.length) return NextResponse.json({ error: 'Žádné operace k zapsání.' }, { status: 400 });
   if (ops.length > MAX_OPS) return NextResponse.json({ error: 'Operací je najednou moc. Pošli je po menších dávkách.' }, { status: 400 });
   // Storno, slevu a přesun rozhoduje role jednající osoby (za tabletem odpíchnutý člověk), ne účet tabletu.

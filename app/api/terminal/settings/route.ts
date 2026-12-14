@@ -89,13 +89,16 @@ export async function PUT(req: Request) {
   }
   if (ma('eetEnabled')) await sql`UPDATE teams SET eet_enabled = ${b.eetEnabled === true} WHERE id = ${id}`;
   if (ma('eetProvozovna')) await sql`UPDATE teams SET eet_provozovna = ${kratky(b.eetProvozovna, 20)} WHERE id = ${id}`;
+  let varovani: string | null = null;
   if (ma('eetPokladna')) {
-    // Pokladna je řada čísel účtenek (každá začíná od 1): po vydání první účtenky se při zapnutém EET nepřejmenovává.
+    // ID pokladny je jen štítek zprávy do EET; číselná řada účtenek je na něm nezávislá (registrCisel), takže jde změnit kdykoli.
     const nova = kratky(b.eetPokladna, 20);
-    const [t] = await sql`SELECT eet_pokladna, eet_enabled FROM teams WHERE id = ${id}` as any[];
-    if ((t?.eet_pokladna ?? null) !== nova && (t?.eet_enabled === true || b.eetEnabled === true)) {
-      const [pouzita] = await sql`SELECT 1 AS x FROM terminal_counters WHERE team_id = ${id} AND last_number > 0 LIMIT 1` as any[];
-      if (pouzita) return NextResponse.json({ error: 'Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.' }, { status: 409 });
+    const [t] = await sql`SELECT eet_pokladna FROM teams WHERE id = ${id}` as any[];
+    if ((t?.eet_pokladna ?? null) !== nova && t?.eet_pokladna) {
+      try {
+        const [odeslane] = await sql`SELECT 1 AS x FROM eet_records WHERE team_id = ${id} AND state = 'sent' LIMIT 1` as any[];
+        if (odeslane) varovani = 'ID pokladny je změněné, ale tržby už odeslané do EET šly pod původním ID. Další tržby půjdou pod novým.';
+      } catch { /* tabulka před migrací */ }
     }
     await sql`UPDATE teams SET eet_pokladna = ${nova} WHERE id = ${id}`;
   }
@@ -104,5 +107,5 @@ export async function PUT(req: Request) {
   if ((ma('posMode') || ma('terminalBoardId')) && (await zdrojTrzeb(id)) === 'terminal') {
     try { await zrcadliKatalog(id); } catch { /* dorovná se při načtení katalogu */ }
   }
-  return NextResponse.json({ settings: await tvar(id) });
+  return NextResponse.json({ settings: await tvar(id), ...(varovani ? { warning: varovani } : {}) });
 }

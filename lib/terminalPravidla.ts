@@ -296,3 +296,17 @@ export function variantyMeniCeny(ulozene: { id: number; price: number }[], odesl
   }
   return false;
 }
+
+/**
+ * Offline platba z fronty tabletu, jejíž `version` už na serveru nesedí (mezitím doběhly operace téhož účtu z fronty, host objednal, jiný tablet).
+ * Platbu nezahazujeme: když je částka účtu stejná, jakou obsluha při placení viděla, zapíše se s aktuální verzí.
+ * Jinak se nezapíše a klient ji nechá ve frontě „ke kontrole" (peníze už jsou vybrané, rozdíl musí posoudit člověk).
+ */
+export function rozhodniOfflinePlatbu(v: { offline: boolean; verzeKlient: number | null; verzeServer: number; totalKlient: number | null; totalServer: number }):
+  | { akce: 'verze-sedi'; verze: number } | { akce: 'prevzit-verzi'; verze: number } | { akce: 'ke-kontrole'; rozdil: number } {
+  if (v.verzeKlient == null || v.verzeKlient === v.verzeServer) return { akce: 'verze-sedi', verze: v.verzeServer };
+  if (!v.offline) return { akce: 'verze-sedi', verze: v.verzeKlient }; // online: nesedí → 409 a obsluha zopakuje
+  const r = Math.round((v.totalServer - (v.totalKlient ?? NaN)) * 100) / 100;
+  if (v.totalKlient != null && Math.abs(r) < 0.005) return { akce: 'prevzit-verzi', verze: v.verzeServer };
+  return { akce: 'ke-kontrole', rozdil: Number.isFinite(r) ? r : 0 };
+}

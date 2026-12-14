@@ -479,5 +479,9 @@
   "EET: zásah": "EET: treba zasiahnuť",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Tržby treba odoslať pred zákonnou lehotou, zostáva približne {h} hod. Rieši to vedenie v Nastavenia → Pokladnica.",
   "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Časť tržieb čaká na odoslanie do EET. Platby to neblokuje.",
-  "Uzavřít den → Uzávěrka": "Uzavrieť deň → Uzávierka"
+  "Uzavřít den → Uzávěrka": "Uzavrieť deň → Uzávierka",
+  "Platba vyžaduje kontrolu": "Platba vyžaduje kontrolu",
+  "Peníze od hosta zkontroluj a rozhodni.": "Peniaze od hosťa skontroluj a rozhodni.",
+  "Zaplatit podle nové částky": "Zaplatiť podľa novej sumy",
+  "Zrušit platbu, účet zůstane otevřený": "Zrušiť platbu, účet zostane otvorený"
 }
