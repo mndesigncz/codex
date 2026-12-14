@@ -1,5 +1,5 @@
 // Terminál: rozdělení účtu (vybrané položky do nového účtu u téhož stolu) — terminal.presun.
-//   POST { items: [{ id | uid, qty? }], newBillUid?, name? }   `newBillUid` je zároveň uid operace: opakování nic nepřesune podruhé.
+//   POST { items: [{ id | uid, qty? }] | lines: [{ itemUid, qty }] | itemUids: [uid], newBillUid?, name?, schvaleni? }   `newBillUid` je zároveň uid operace: opakování nic nepřesune podruhé.
 // Položka s menším množstvím, než je na účtu, se rozdělí na dva řádky. Zdrojový účet zůstává otevřený.
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';

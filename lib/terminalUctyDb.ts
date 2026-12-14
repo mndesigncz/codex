@@ -600,6 +600,8 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
 export interface PresunVstup {
   /** Položky k přesunu (celé, nebo část množství). */
   items?: unknown;
+  /** Totéž v tvaru kontraktu: `lines: [{ itemUid, qty }]` (část řádku = rozdělení řádku), nebo `itemUids: [uid]` (celé řádky). */
+  lines?: unknown; itemUids?: unknown;
   /** Cíl: existující účet, stůl (otevře se nový účet, nebo se použije první otevřený), nebo nový účet podle uid. */
   toBillId?: unknown; toBillUid?: unknown; toTableId?: unknown; newBillUid?: unknown; name?: unknown;
   /** Uid operace: s ním je přesun/rozdělení idempotentní (opakování po výpadku nic nepřesune podruhé). Bez něj se vezme `newBillUid`. */
@@ -634,14 +636,15 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
   const zdroj = zdrojRow;
 
   // Položky se dají vybrat podle id, nebo podle uid (offline vytvořené položky id ještě neznají).
-  const uidy = Array.isArray(v.items) ? (v.items as any[]).map(x => x?.uid).filter(jeUuid) : [];
+  const vstup: any[] = Array.isArray(v.items) ? v.items
+    : Array.isArray(v.lines) ? (v.lines as any[]).map(x => ({ id: x?.itemId ?? x?.id, uid: x?.itemUid ?? x?.uid, qty: x?.qty }))
+    : Array.isArray(v.itemUids) ? (v.itemUids as any[]).map(uid => ({ uid })) : [];
+  const uidy = vstup.map(x => x?.uid).filter(jeUuid);
   const poUid = new Map<string, number>();
   if (uidy.length) {
     for (const r of await sql`SELECT id, uid FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${zdrojId} AND uid = ANY(${uidy}::uuid[])` as any[]) poUid.set(String(r.uid), Number(r.id));
   }
-  const vyber = Array.isArray(v.items)
-    ? (v.items as any[]).map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }))
-    : [];
+  const vyber = vstup.map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }));
   if (!vyber.length || vyber.some(x => !Number.isInteger(x.id))) return { ok: false, status: 400, error: 'Vyber položky k přesunu.' };
 
   const op = opUid ?? randomUUID();
