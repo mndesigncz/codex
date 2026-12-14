@@ -276,5 +276,17 @@
   "Položka je vybraná dvakrát.": "Die Position ist doppelt ausgewählt.",
   "Vybraná položka na účtu není.": "Die ausgewählte Position ist nicht auf der Rechnung.",
   "Stornovanou položku nejde přesunout.": "Eine stornierte Position kann nicht verschoben werden.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um.",
+  "Chybí soubor certifikátu (.p12).": "Die Zertifikatsdatei (.p12) fehlt.",
+  "Chybí heslo k certifikátu.": "Das Zertifikatspasswort fehlt.",
+  "Soubor je příliš velký, certifikát má kolem 6 kB.": "Die Datei ist zu groß; ein Zertifikat hat etwa 6 kB.",
+  "Heslo k certifikátu nesedí.": "Das Zertifikatspasswort stimmt nicht.",
+  "V souboru chybí soukromý klíč RSA.": "Die Datei enthält keinen privaten RSA-Schlüssel.",
+  "V souboru chybí certifikát k soukromému klíči.": "Die Datei enthält kein Zertifikat zum privaten Schlüssel.",
+  "Soubor není platný PKCS#12.": "Die Datei ist kein gültiges PKCS#12.",
+  "Certifikát nemá v názvu (CN) evidenční identifikační číslo (EIČ) ve tvaru CZ a číslic.": "Der Zertifikatsname (CN) enthält keine Registrierkennnummer (EIČ) in der Form CZ plus Ziffern.",
+  "Certifikát už je prošlý.": "Das Zertifikat ist bereits abgelaufen.",
+  "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "Das Zertifikat kann nicht sicher gespeichert werden (dem Server fehlt der Verschlüsselungsschlüssel).",
+  "Běh selhal.": "Der Lauf ist fehlgeschlagen.",
+  "Odeslání tržeb se nepodařilo.": "Das Senden der Umsätze ist fehlgeschlagen."
 }

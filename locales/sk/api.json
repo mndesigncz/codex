@@ -276,5 +276,17 @@
   "Položka je vybraná dvakrát.": "Položka je vybraná dvakrát.",
   "Vybraná položka na účtu není.": "Vybraná položka na účte nie je.",
   "Stornovanou položku nejde přesunout.": "Stornovanú položku sa nedá presunúť.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
+  "Chybí soubor certifikátu (.p12).": "Chýba súbor certifikátu (.p12).",
+  "Chybí heslo k certifikátu.": "Chýba heslo k certifikátu.",
+  "Soubor je příliš velký, certifikát má kolem 6 kB.": "Súbor je príliš veľký, certifikát má okolo 6 kB.",
+  "Heslo k certifikátu nesedí.": "Heslo k certifikátu nesedí.",
+  "V souboru chybí soukromý klíč RSA.": "V súbore chýba súkromný kľúč RSA.",
+  "V souboru chybí certifikát k soukromému klíči.": "V súbore chýba certifikát k súkromnému kľúču.",
+  "Soubor není platný PKCS#12.": "Súbor nie je platný PKCS#12.",
+  "Certifikát nemá v názvu (CN) evidenční identifikační číslo (EIČ) ve tvaru CZ a číslic.": "Názov certifikátu (CN) neobsahuje evidenčné identifikačné číslo (EIČ) v tvare CZ a číslic.",
+  "Certifikát už je prošlý.": "Certifikát už vypršal.",
+  "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "Certifikát sa nedá bezpečne uložiť (na serveri chýba šifrovací kľúč).",
+  "Běh selhal.": "Beh zlyhal.",
+  "Odeslání tržeb se nepodařilo.": "Odoslanie tržieb sa nepodarilo."
 }

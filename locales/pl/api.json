@@ -276,5 +276,17 @@
   "Položka je vybraná dvakrát.": "Pozycja jest wybrana dwa razy.",
   "Vybraná položka na účtu není.": "Wybranej pozycji nie ma na rachunku.",
   "Stornovanou položku nejde přesunout.": "Anulowanej pozycji nie można przenieść.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminal nie jest włączony. Przełącz źródło przychodów w ustawieniach Terminala."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminal nie jest włączony. Przełącz źródło przychodów w ustawieniach Terminala.",
+  "Chybí soubor certifikátu (.p12).": "Brakuje pliku certyfikatu (.p12).",
+  "Chybí heslo k certifikátu.": "Brakuje hasła do certyfikatu.",
+  "Soubor je příliš velký, certifikát má kolem 6 kB.": "Plik jest za duży, certyfikat ma około 6 kB.",
+  "Heslo k certifikátu nesedí.": "Hasło do certyfikatu jest nieprawidłowe.",
+  "V souboru chybí soukromý klíč RSA.": "W pliku brakuje klucza prywatnego RSA.",
+  "V souboru chybí certifikát k soukromému klíči.": "W pliku brakuje certyfikatu do klucza prywatnego.",
+  "Soubor není platný PKCS#12.": "Plik nie jest prawidłowym PKCS#12.",
+  "Certifikát nemá v názvu (CN) evidenční identifikační číslo (EIČ) ve tvaru CZ a číslic.": "Nazwa certyfikatu (CN) nie zawiera numeru ewidencyjnego (EIČ) w postaci CZ i cyfr.",
+  "Certifikát už je prošlý.": "Certyfikat już wygasł.",
+  "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "Nie można bezpiecznie zapisać certyfikatu (na serwerze brakuje klucza szyfrowania).",
+  "Běh selhal.": "Uruchomienie nie powiodło się.",
+  "Odeslání tržeb se nepodařilo.": "Wysłanie utargów nie powiodło się."
 }

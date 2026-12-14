@@ -38,7 +38,10 @@ export async function POST(req: Request) {
   let cert;
   try { cert = nactiP12(bajty, heslo); }
   catch (e) {
-    if (e instanceof ChybaCertifikatu) return NextResponse.json({ error: e.message }, { status: 400 });
+    // Věty jsou tady, ne v knihovně: slovník serverových hlášek (locales/*/api.json) je hledá v routách.
+    if (e instanceof ChybaCertifikatu && e.kod === 'heslo') return NextResponse.json({ error: 'Heslo k certifikátu nesedí.' }, { status: 400 });
+    if (e instanceof ChybaCertifikatu && e.kod === 'bez_klice') return NextResponse.json({ error: 'V souboru chybí soukromý klíč RSA.' }, { status: 400 });
+    if (e instanceof ChybaCertifikatu && e.kod === 'bez_certifikatu') return NextResponse.json({ error: 'V souboru chybí certifikát k soukromému klíči.' }, { status: 400 });
     return NextResponse.json({ error: 'Soubor není platný PKCS#12.' }, { status: 400 });
   }
   if (!cert.eic) return NextResponse.json({ error: 'Certifikát nemá v názvu (CN) evidenční identifikační číslo (EIČ) ve tvaru CZ a číslic.' }, { status: 400 });

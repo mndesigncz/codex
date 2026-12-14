@@ -276,5 +276,17 @@
   "Položka je vybraná dvakrát.": "The item is selected twice.",
   "Vybraná položka na účtu není.": "The selected item is not on the bill.",
   "Stornovanou položku nejde přesunout.": "A voided item can't be moved.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings.",
+  "Chybí soubor certifikátu (.p12).": "The certificate file (.p12) is missing.",
+  "Chybí heslo k certifikátu.": "The certificate password is missing.",
+  "Soubor je příliš velký, certifikát má kolem 6 kB.": "The file is too large; a certificate is about 6 kB.",
+  "Heslo k certifikátu nesedí.": "The certificate password is incorrect.",
+  "V souboru chybí soukromý klíč RSA.": "The file contains no RSA private key.",
+  "V souboru chybí certifikát k soukromému klíči.": "The file contains no certificate for the private key.",
+  "Soubor není platný PKCS#12.": "The file is not a valid PKCS#12.",
+  "Certifikát nemá v názvu (CN) evidenční identifikační číslo (EIČ) ve tvaru CZ a číslic.": "The certificate name (CN) has no registration ID (EIČ) in the form CZ followed by digits.",
+  "Certifikát už je prošlý.": "The certificate has already expired.",
+  "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "The certificate cannot be stored securely (the server has no encryption key).",
+  "Běh selhal.": "The run failed.",
+  "Odeslání tržeb se nepodařilo.": "Sending the sales failed."
 }
