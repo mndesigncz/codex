@@ -110,12 +110,12 @@ function KioskShell({ user }: { user: KioskUser }) {
   // záblesk Skladu, který by po načtení zmizel); když načtení selže, ukážou
   // se všechny a rozhodne server — jako u widgetů.
   const smi = useSmi();
-  // Terminál (vlastní pokladna) je první záložka, ale jen když podnik prodává přes něj (pos_mode = terminal);
-  // vedení s oprávněním k nastavení ji vidí i jinak a dozví se, jak Terminál zapnout. Dokud stav není načtený
-  // (a není v mezipaměti tabletu), záložka není — ať neproblikne a nezmizí.
+  // Terminál (vlastní pokladna) je první záložka a tablet s oprávněním ji vidí vždy: když podnik ještě
+  // neprodává přes Terminál (pos_mode ≠ terminal), záložka vysvětlí, kde se zapíná. Schovaná nová funkce
+  // se nedá najít (Registr chyb #116); prodej sám hlídá server.
   const smiTerminal = smi('terminal.prodavat');
-  const terminalStav = useTerminalStav(smiTerminal);
-  const terminalVidet = !!terminalStav.stav && (terminalStav.stav.enabled || terminalStav.stav.can.settings);
+  useTerminalStav(smiTerminal); // spustí synchronizaci a offline frontu Terminálu hned po přihlášení tabletu
+  const terminalVidet = smiTerminal;
   const viditelne = useMemo(() => viditelneZalozky(TABS, smi).filter(z => z.id !== 'terminal' || terminalVidet), [smi, terminalVidet]);
   // Seznam pohledů pro widget Odkaz (výběr cíle): jen záložky, kam z plochy
   // vede cesta (a na které role má), pod id, kterému widgety rozumí.
