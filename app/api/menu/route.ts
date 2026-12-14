@@ -24,7 +24,7 @@ import { cistiAlergeny, cistiStitky } from '@/lib/alergeny';
 import { normalizeMenuTheme, zeSdilenehoVzhledu, VYCHOZI_THEME } from '@/lib/menuTheme';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { cenaKZapisu } from '@/lib/cenaSloupce';
-import { ulozRozsireniPolozky, maVarianty } from '@/lib/terminalMenuDb';
+import { ulozRozsireniPolozky, maVarianty, nactiRozsireni } from '@/lib/terminalMenuDb';
 import { zrcadliPoZmeneMenu } from '@/lib/terminalKatalog';
 
 export const dynamic = 'force-dynamic';
@@ -119,11 +119,13 @@ export async function GET(request: Request) {
   const boards = [];
   for (const r of rows) {
     const b = await loadBoard(r);
+    // Terminál: příznaky, barva, DPH, varianty a skupiny příplatků (prázdné před migrací).
+    const rozsireni = await nactiRozsireni(me.teamId, b.sections.flatMap(s => s.items.map(it => it.id)));
     boards.push({
       ...b,
       sections: b.sections.map(s => ({
         ...s,
-        items: s.items.map(it => ({ ...it, posPrice: it.posProductId != null ? cenyKasy.get(it.posProductId) ?? null : null })),
+        items: s.items.map(it => ({ ...it, ...(rozsireni.get(it.id) ?? {}), posPrice: it.posProductId != null ? cenyKasy.get(it.posProductId) ?? null : null })),
       })),
     });
   }
