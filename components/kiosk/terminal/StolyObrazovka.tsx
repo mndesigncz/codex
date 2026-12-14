@@ -2,7 +2,7 @@
 
 // Stoly: mapa podle půdorysu (client_tables x/y) nebo seznam, stav každého stolu (volný / otevřený účet
 // s částkou a minutami / objednávka hosta), „Rychlý účet" a pás otevřených účtů bez stolu. Třetí pohled je Pokladna.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Segmented, Chip } from '../../ui';
 import { Icon } from '../../Icons';
 import { usePrice } from '../../CurrencyProvider';
@@ -123,11 +123,22 @@ function Hoste({ n }: { n: number }) {
 function MapaStolu({ stoly, now, onStul, minuty }: { stoly: StavStolu[]; now: number; onStul: (s: StavStolu) => void; minuty: (n: number) => string }) {
   const t = useT('kiosk');
   const umistene = stoly.filter(s => s.stul.mapX != null && s.stul.mapY != null);
-  // Plánek zabere celou zbylou výšku a drží poměr 3 : 2 (jako editor půdorysu); šířka z výšky přes kontejnerové jednotky.
+  const obal = useRef<HTMLDivElement>(null);
+  const [rozmer, setRozmer] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    const el = obal.current;
+    if (!el) return;
+    const zmer = () => setRozmer({ w: el.clientWidth, h: el.clientHeight });
+    zmer();
+    const ro = new ResizeObserver(zmer);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // Plánek zabere celou zbylou výšku a drží poměr 3 : 2 (jako editor půdorysu); šířka se dopočítá z naměřené výšky.
   return (
-    <div className="flex-1 min-h-[340px]" style={{ containerType: 'size' }}>
-      <div className="relative mx-auto rounded-3xl border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
-        style={{ width: 'min(100cqw, 150cqh)', aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
+    <div ref={obal} className="flex-1 min-h-[340px] relative">
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
+        style={{ width: rozmer ? Math.floor(Math.min(rozmer.w, rozmer.h * 1.5)) : '100%', aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
         role="group" aria-label={t('Plánek stolů')}>
         {umistene.map(s => {
           const b = tableBox(mapTable(s.stul));

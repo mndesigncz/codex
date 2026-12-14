@@ -402,7 +402,7 @@ function KioskShell({ user }: { user: KioskUser }) {
         </KioskShiftGate>
       )}
 
-      <MessengerDock user={kioskUser} />
+      {!cela && <MessengerDock user={kioskUser} />}
 
       <KioskNastaveni open={nastaveniOtevreno} onClose={() => setNastaveniOtevreno(false)} />
 

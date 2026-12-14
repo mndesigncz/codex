@@ -140,6 +140,7 @@ export const ZELENE = [
   'k78-rozvrh-sklad',
   'k78-spolecne',
   'k73-sirky',
+  'terminal',
   'tisk-nahled',
   'ctecka',
   'k88-ctecka',
