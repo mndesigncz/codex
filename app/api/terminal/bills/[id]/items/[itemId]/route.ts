@@ -21,7 +21,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!ref || !pol) return NextResponse.json({ error: 'Položka nenalezena.' }, { status: 404 });
   const b = await teloJson(req);
   // Storno jde i přes PATCH { void: true, reason } (offline fronta), stejná oprávnění jako DELETE.
-  const kdo = await kdoJedna(c, req, b.actingAs);
+  const kdo = await kdoJedna(c, req, b.actingAs, b.schvaleni);
   const r = await upravPolozku(c.teamId, kdo.user, ref, pol, b, kdo.prava);
   if (!r.ok) return odpoved(r);
   return NextResponse.json({ bill: r.bill });

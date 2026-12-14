@@ -25,7 +25,7 @@ import {
 
 const sql = neon(process.env.DATABASE_URL!);
 
-export type Chyba = { ok: false; status: number; error: string; code?: string };
+export type Chyba = { ok: false; status: number; error: string; code?: string; akce?: string };
 export type Ref = { id?: number | null; uid?: string | null };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -440,7 +440,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   const note = nastavNote ? (text(v.note, 200) || null) : null;
   let nastavSlevu = false; let sleva: number | null = null;
   if (v.discountPct !== undefined) {
-    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.' };
+    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.', code: 'needs_approval', akce: 'sleva' };
     sleva = v.discountPct === null || v.discountPct === '' ? null : Number(v.discountPct);
     if (sleva != null && (!Number.isFinite(sleva) || sleva < 0 || sleva > 100)) return { ok: false, status: 400, error: 'Sleva musí být 0 až 100 %.' };
     nastavSlevu = true;
@@ -497,7 +497,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
   if (b.status !== 'open') return UCET_NEOTEVREN;
   const id = Number(b.id);
   if (v.void === true) {
-    if (!prava.storno) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
+    if (!prava.storno) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.', code: 'needs_approval', akce: 'storno' };
     const reason = text(v.reason, 120);
     if (!reason) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
     const res = await sql.transaction([
@@ -533,7 +533,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
   }
   let nastavPct = false, nastavAmt = false; let pct: number | null = null, amt: number | null = null;
   if (v.discountPct !== undefined || v.discountAmount !== undefined) {
-    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.' };
+    if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.', code: 'needs_approval', akce: 'sleva' };
     if (v.discountPct !== undefined) { pct = v.discountPct === null || v.discountPct === '' ? null : Number(v.discountPct); nastavPct = true; }
     if (v.discountAmount !== undefined) { amt = v.discountAmount === null || v.discountAmount === '' ? null : Number(v.discountAmount); nastavAmt = true; }
     if ((pct != null && (!Number.isFinite(pct) || pct < 0 || pct > 100)) || (amt != null && (!Number.isFinite(amt) || amt < 0 || amt > 10_000_000))) {

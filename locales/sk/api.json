@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
   "Na vrácení účtu nemáš oprávnění.": "Na vrátenie účtu nemáš oprávnenie.",
   "Položka se mezitím změnila. Načti účet znovu.": "Položka sa medzitým zmenila. Načítaj účet znova.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Zníženie množstva je storno a na to nemáš oprávnenie.",
   "Identifikátor operace už patří jinému přesunu.": "Identifikátor operácie už patrí inému presunu.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Účet sa medzitým zmenil. Načítaj ho znova a skús presun zopakovať.",
   "Neplatná verze účtu.": "Neplatná verzia účtu.",
@@ -300,5 +299,9 @@
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Bez internetu a bez uložených dát. Pripoj tablet k sieti.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu sa menu nedá upraviť. Skús to, keď sa tablet pripojí.",
   "Uložení se nepovedlo.": "Uloženie sa nepodarilo.",
-  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Fronta patrí inému podniku. Neodoslané operácie zostali na tablete."
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Fronta patrí inému podniku. Neodoslané operácie zostali na tablete.",
+  "Neznámá akce ke schválení.": "Neznáma akcia na schválenie.",
+  "PIN musí mít 4 až 6 číslic.": "PIN musí mať 4 až 6 číslic.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Nesprávny PIN, alebo osoba nemá oprávnenie.",
+  "Schválení teď nejde vydat.": "Schválenie sa teraz nedá vydať."
 }

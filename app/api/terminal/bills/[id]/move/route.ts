@@ -21,8 +21,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ref) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
   const b = await teloJson(req);
   // Přesun rozhoduje role jednající osoby (na tabletu odpíchnutý člověk), ne účet tabletu.
-  const kdo = await kdoJedna(c, req, b.actingAs);
-  if (!kdo.prava.presun) return NextResponse.json({ error: 'Na přesun a rozdělení účtu nemáš oprávnění.' }, { status: 403 });
+  const kdo = await kdoJedna(c, req, b.actingAs, b.schvaleni);
+  if (!kdo.prava.presun) return odpoved({ ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.', code: 'needs_approval', akce: 'presun' });
   const r = await presunNaUcet(c.teamId, kdo.user, ref, b, 'move');
   if (!r.ok) return odpoved(r);
   return NextResponse.json({ from: r.from, to: r.to, duplicate: r.duplicate });

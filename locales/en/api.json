@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings.",
   "Na vrácení účtu nemáš oprávnění.": "You are not allowed to refund a bill.",
   "Položka se mezitím změnila. Načti účet znovu.": "The item has changed in the meantime. Reload the bill.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Reducing the quantity is a void and you are not allowed to do that.",
   "Identifikátor operace už patří jinému přesunu.": "This operation ID already belongs to a different transfer.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "The bill has changed in the meantime. Reload it and try the transfer again.",
   "Neplatná verze účtu.": "Invalid bill version.",
@@ -300,5 +299,9 @@
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "No internet and no saved data. Connect the tablet to a network.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "The menu cannot be edited without internet. Try again once the tablet is online.",
   "Uložení se nepovedlo.": "Saving failed.",
-  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "The queue belongs to another business. Unsent operations stayed on the tablet."
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "The queue belongs to another business. Unsent operations stayed on the tablet.",
+  "Neznámá akce ke schválení.": "Unknown action to approve.",
+  "PIN musí mít 4 až 6 číslic.": "The PIN must have 4 to 6 digits.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Wrong PIN, or the person is not authorised.",
+  "Schválení teď nejde vydat.": "Approval cannot be issued right now."
 }

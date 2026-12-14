@@ -8,6 +8,7 @@ import {
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
 import { systemovaRole } from '../../lib/opravneni.ts';
+import { podepisSchvaleni, overSchvaleni, chybaSchvaleni, KLIC_SCHVALENI } from '../../lib/terminalSchvaleni.ts';
 import { efektivniSystemova, TERMINAL_ZAVEDEN } from '../../lib/roleUpravy.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -137,4 +138,18 @@ export default function ({ eq, ok }: Testy) {
   ok('S3: pozdější úprava platí doslova (bez terminal.*)', !nova.opravneni.some(k => k.startsWith('terminal.')));
   const nula = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 1, upravenoAt: null });
   ok('S3: úprava bez času je stará', nula.opravneni.includes('terminal.prodavat'));
+
+  // --- S4: token schválení vedoucím
+  const TAJ = 'tajemstvi-pro-test-1234567890', T0 = 1_800_000_000_000;
+  const tk = podepisSchvaleni(7, 42, 'sleva', TAJ, T0);
+  const ov = overSchvaleni(tk.token, TAJ, T0 + 30_000);
+  ok('S4: platný token nese podnik, osobu a akci', ov.ok && ov.obsah.teamId === 7 && ov.obsah.kdo === 42 && ov.obsah.akce === 'sleva');
+  eq('S4: po 60 s vyprší', overSchvaleni(tk.token, TAJ, T0 + 61_000), { ok: false, duvod: 'vyprsel' });
+  eq('S4: jiné tajemství = neplatný', overSchvaleni(tk.token, 'jine-tajemstvi-1234567890', T0), { ok: false, duvod: 'neplatny' });
+  const cizi = tk.token.replace('.sleva.', '.storno.');
+  eq('S4: podvržená akce = neplatný', overSchvaleni(cizi, TAJ, T0), { ok: false, duvod: 'neplatny' });
+  eq('S4: smetí = neplatný', overSchvaleni('abc', TAJ, T0), { ok: false, duvod: 'neplatny' });
+  ok('S4: dva tokeny mají různý nonce', podepisSchvaleni(7, 42, 'sleva', TAJ, T0).nonce !== tk.nonce);
+  eq('S4: vrácení vyžaduje terminal.storno', KLIC_SCHVALENI.vraceni, 'terminal.storno');
+  eq('S4: odpověď needs_approval', [chybaSchvaleni('presun', 'x').status, chybaSchvaleni('presun', 'x').code, chybaSchvaleni('presun', 'x').akce], [403, 'needs_approval', 'presun']);
 }
