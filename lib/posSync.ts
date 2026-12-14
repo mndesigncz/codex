@@ -4,6 +4,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { getConnection } from './storyous';
+import { zdrojTrzeb } from './zdrojTrzeb';
 import { audit } from './audit';
 import { ensureProductionTasks } from './production';
 import { pragueToday, dayPlus } from './pragueTime';
@@ -19,8 +20,10 @@ const sql = neon(process.env.DATABASE_URL!);
 const WRITE_OFF_WINDOW_DAYS = 7;
 
 export async function runPosSync(teamId: number, userId: number | null, force = false) {
-  const conn = await getConnection(teamId);
-  if (!conn) return { connected: false as const };
+  // Zdroj tržeb: Terminál píše pos_bills sám (bez připojení ke Storyous), partner potřebuje připojení.
+  const zdroj = await zdrojTrzeb(teamId);
+  if (zdroj === 'none') return { connected: false as const };
+  if (zdroj === 'partner' && !(await getConnection(teamId))) return { connected: false as const };
 
   // Večerní souhrn synchronizuje bez přihlášeného člověka. Historie skladu si
   // radši vezme vedoucího týmu, ať u pohybu někdo stojí.
@@ -37,7 +40,14 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
   // Zámek + škrticí klapka v jednom atomickém kroku: běží jen ten, kdo posune
   // last_sync_at. Dva odpisy vedle sebe by tytéž účtenky odepsaly dvakrát.
   try {
-    const claimed = force
+    const claimed = zdroj === 'terminal'
+      // Terminál nemá řádek v pos_connections; zámek drží teams.terminal_sync_at (jen proti souběhu, odpis je idempotentní).
+      ? await sql`
+          UPDATE teams SET terminal_sync_at = NOW()
+          WHERE id = ${teamId}
+            AND (terminal_sync_at IS NULL OR terminal_sync_at < NOW() - INTERVAL '5 seconds')
+          RETURNING id`
+      : force
       ? await sql`
           UPDATE pos_connections SET last_sync_at = NOW()
           WHERE team_id = ${teamId}
@@ -150,7 +160,7 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
       WHERE id = ${itemId} AND team_id = ${teamId}`);
     writes.push(sql`
       INSERT INTO inventory_log (item_id, user_id, old_quantity, new_quantity, old_open, new_open, note, created_at)
-      VALUES (${itemId}, ${actor}, ${oldQty}, ${next.qty}, ${oldOpen}, ${pkg > 0 ? next.open : null}, ${'Prodej (Storyous)'}, NOW())`);
+      VALUES (${itemId}, ${actor}, ${oldQty}, ${next.qty}, ${oldOpen}, ${pkg > 0 ? next.open : null}, ${zdroj === 'terminal' ? 'Prodej (Terminál)' : 'Prodej (Storyous)'}, NOW())`);
     deducted.push({ name: it.name, amount });
   }
   // Značky účtenek jedním příkazem (max. 400 účtenek na průchod), ať zápis

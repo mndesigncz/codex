@@ -13,7 +13,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
-import { getConnection } from '@/lib/storyous';
+import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
 import { billsOfDays } from '@/lib/posMirror';
 import { pragueHourOf, pragueDayOf, dayPlus, businessDayOf, NIGHT_CUTOFF_HOUR } from '@/lib/pragueTime';
 import { czCount } from '@/lib/czech';
@@ -38,8 +38,8 @@ export async function GET(req: NextRequest) {
   if (tarif) return tarif;
   // Texty rad ukazují částky a prahy v měně podniku, ne natvrdo v korunách.
   const mena = await menaPodniku(u.team_id);
-  const conn = await getConnection(u.team_id);
-  if (!conn) return NextResponse.json({ connected: false });
+  const { ma } = await pripojeniTrzeb(u.team_id);
+  if (!ma) return NextResponse.json({ connected: false });
 
   const month = String(new URL(req.url).searchParams.get('month') ?? '');
   if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: 'Neplatný měsíc' }, { status: 400 });

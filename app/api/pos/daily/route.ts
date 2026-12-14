@@ -15,7 +15,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
-import { getConnection, paymentLabel } from '@/lib/storyous';
+import { paymentLabel } from '@/lib/storyous';
+import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
 import { billsOfDays, productsFromMirror, mirrorCovers, soldLines, soldDays, type SoldLine } from '@/lib/posMirror';
 import { pragueToday, businessDayOf, dayPlus, pragueHourOf, NIGHT_CUTOFF_HOUR } from '@/lib/pragueTime';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -72,8 +73,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: lite ? 'Nejvýš 400 dní najednou.' : 'Nejvýš tři měsíce najednou.' }, { status: 400 });
   }
 
-  const conn = await getConnection(teamId);
-  if (!conn) return NextResponse.json({ connected: false });
+  const { conn, ma } = await pripojeniTrzeb(teamId);
+  if (!ma) return NextResponse.json({ connected: false });
 
   const days = new Map<string, DayRow>();
   const blank = (day: string): DayRow => ({
@@ -197,7 +198,7 @@ export async function GET(req: NextRequest) {
     const dl = Array.from(days.values()).sort((a, b) => a.day.localeCompare(b.day));
     const sm = <K extends keyof DayRow>(k: K) => dl.reduce((t, d) => t + (d[k] as number), 0);
     return NextResponse.json({
-      connected: true, from, to, today, placeName: conn.placeName ?? null, lastSyncAt: null,
+      connected: true, from, to, today, placeName: conn?.placeName ?? null, lastSyncAt: null,
       totals: { bills: sm('bills'), total: sm('total'), cash: sm('cash'), card: sm('card'), other: sm('other'), tips: sm('tips'), tipsCash: sm('tipsCash'), tipsCard: sm('tipsCard'),
         discounts: sm('discounts'), refundCount: sm('refundCount'), refundTotal: sm('refundTotal'), voidCount, voidTotal: Math.round(voidTotal), methods: [], avgBill: sm('bills') > 0 ? Math.round(sm('total') / sm('bills')) : 0, soldQty: 0, productRevenue: 0 },
       days: dl.map(d => ({ ...d, closings: 0, declared: null, diff: null })),
@@ -346,7 +347,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     connected: true,
     from, to, today,
-    placeName: conn.placeName ?? null,
+    placeName: conn?.placeName ?? null,
     menuError,
     lastSyncAt,
     totals: {

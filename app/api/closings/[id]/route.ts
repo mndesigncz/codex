@@ -3,7 +3,7 @@ import { audit } from '@/lib/audit';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { neon } from '@neondatabase/serverless';
 import { notifyUser } from '@/lib/push';
-import { getConnection } from '@/lib/storyous';
+import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
 import { menaPodniku } from '@/lib/menaPodniku';
 import { daySummaryFor } from '@/lib/posMirror';
 import { normalizeHandover, normalizeMovements } from '@/lib/closing';
@@ -233,8 +233,8 @@ export async function GET(_req: Request, props: { params: Promise<{ id: string }
   // nesedí. Buď přijdou čísla, nebo důvod, proč nejsou.
   let pos: any = null;
   if (sTrzbou) try {
-    const conn = await getConnection(teamId);
-    if (!conn) {
+    const { ma } = await pripojeniTrzeb(teamId);
+    if (!ma) {
       notes.push('Pokladna není připojená, takže není s čím tržbu porovnat.');
     } else {
       const s = await daySummaryFor(teamId, day);

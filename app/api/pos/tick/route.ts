@@ -24,7 +24,7 @@ export async function GET() {
     // Autorem synchronizace v auditu je jen účet vedení (typ účtu, ne
     // oprávnění) — tik z okna baristy nebo tabletu je „systém", ne jeho akce.
     const r = await runFullSync(c.teamId, c.role.typ === 'vedeni' ? c.meId : null, { force: false });
-    return NextResponse.json({ connected: r.bills.skipped !== 'not-connected', sync: r.bills, writeOff: r.writeOff ?? null });
+    return NextResponse.json({ connected: r.bills.skipped !== 'not-connected', terminal: r.bills.skipped === 'terminal', sync: r.bills, writeOff: r.writeOff ?? null });
   } catch {
     return NextResponse.json({ connected: true, error: 'Synchronizace se nepodařila.' }, { status: 502 });
   }

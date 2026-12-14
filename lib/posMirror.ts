@@ -17,6 +17,7 @@ import {
   type PosConnection, type BillHead, type DaySummary,
 } from './storyous';
 import { pragueToday, dayPlus } from './pragueTime';
+import { zdrojTrzeb } from './zdrojTrzeb';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -42,7 +43,7 @@ const OVERLAP_MS = 2 * 60 * 60 * 1000;
 
 export interface SyncStats {
   ok: boolean;
-  skipped?: 'throttled' | 'locked' | 'not-connected';
+  skipped?: 'throttled' | 'locked' | 'not-connected' | 'terminal';
   mode?: 'backfill' | 'incremental';
   billsSeen: number;
   billsChanged: number;
@@ -165,6 +166,10 @@ export async function syncMenu(teamId: number, conn: PosConnection, force = fals
  */
 export async function syncBills(teamId: number, opts: { force?: boolean; backfillDays?: number; throttleSec?: number } = {}): Promise<SyncStats> {
   const stats: SyncStats = { ok: true, billsSeen: 0, billsChanged: 0, itemsFetched: 0, itemsPending: 0, menuUpdated: false };
+  // Podnik s Terminálem (nebo bez pokladny) se z pokladny partnera nikdy nestahuje — tržby by se počítaly dvakrát.
+  const zdroj = await zdrojTrzeb(teamId);
+  if (zdroj === 'terminal') return { ...stats, skipped: 'terminal' };
+  if (zdroj === 'none') return { ...stats, ok: false, skipped: 'not-connected' };
   const conn = await getConnection(teamId);
   if (!conn) return { ...stats, ok: false, skipped: 'not-connected' };
 
@@ -288,6 +293,16 @@ export async function backfill(teamId: number, days: number): Promise<SyncStats>
 
 /** Celý cyklus: menu → účtenky → odpis skladu. Jedna cesta pro tick, cron, souhrn i webhook. */
 export async function runFullSync(teamId: number, actorId: number | null, opts: { force?: boolean } = {}) {
+  // Terminál píše účtenky přímo do pos_bills; z pokladny se nic nestahuje, jen se dožene odpis skladu.
+  if ((await zdrojTrzeb(teamId)) === 'terminal') {
+    let writeOff: any = null;
+    try {
+      const { runPosSync } = await import('./posSync');
+      writeOff = await runPosSync(teamId, actorId, !!opts.force);
+    } catch { /* odpis je best-effort */ }
+    const bills: SyncStats = { ok: true, skipped: 'terminal', billsSeen: 0, billsChanged: 0, itemsFetched: 0, itemsPending: 0, menuUpdated: false };
+    return { bills, writeOff };
+  }
   const bills = await syncBills(teamId, { force: opts.force });
   let writeOff: any = null;
   if (bills.ok && !bills.skipped) {
@@ -322,6 +337,8 @@ function rowToHead(r: any): BillHead {
 
 /** Má zrcadlo data pro tenhle den? (od kdy se synchronizuje) */
 export async function mirrorCovers(teamId: number, date: string): Promise<boolean> {
+  // Terminál zapisuje účtenky rovnou do zrcadla, takže ho pokrývá vždy (prázdný den je 0 Kč, ne „neznámo").
+  if ((await zdrojTrzeb(teamId)) === 'terminal') return true;
   try {
     const [c] = await sql`SELECT synced_from, bills_cursor FROM pos_connections WHERE team_id = ${teamId}`;
     if (!c?.bills_cursor) return false;
