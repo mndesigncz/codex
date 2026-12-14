@@ -337,7 +337,7 @@ export const OBLASTI_AUDITU: Readonly<Record<string, OblastAuditu>> = {
   // sklad, dodavatelé, účtenky
   inventory: 'sklad', supplier: 'sklad', receipt: 'sklad', order: 'sklad',
   // kasa a menu
-  pos: 'kasa', menu: 'kasa',
+  pos: 'kasa', menu: 'kasa', terminal: 'kasa', eet: 'kasa',
   // podklady pro účetní (export, odkaz, e-mail)
   ucetni: 'kasa',
   // uzávěrky
