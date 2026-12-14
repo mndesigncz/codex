@@ -1,0 +1,189 @@
+// Terminál — čistá pravidla (bez databáze, testuje je `npm test`): uid, množství, čas platby,
+// oprávnění jednající osoby, záporná účtenka při vrácení, rozpočet času dávky.
+//
+// Všechno, co rozhoduje o penězích a o idempotenci, je tady jako malá funkce; SQL v terminalUctyDb.ts
+// jen provádí, co tyhle funkce rozhodnou.
+
+import { createHash, createHmac } from 'node:crypto';
+
+// ---- uid -----------------------------------------------------------------------------
+
+/** UUID (verze 5, varianta a) složené z hexadecimálního hashe. */
+function uuidZHashe(hex: string): string {
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** Stabilní UUID z textu (stejný vstup → stejné uid). Nepředvídatelné NENÍ — pro uid hostů je `uidHosta`. */
+export function uidZTextu(s: string): string {
+  return uuidZHashe(createHash('sha1').update(s).digest('hex'));
+}
+
+/**
+ * Uid pro věci vzniklé ze serverové události (objednávka hosta): HMAC tajemstvím serveru + id podniku,
+ * takže si ho nikdo nespočítá předem a dva podniky se nikdy nepotkají.
+ */
+export function uidHosta(teamId: number, text: string, tajemstvi: string): string {
+  return uuidZHashe(createHmac('sha256', tajemstvi).update(`${teamId}|${text}`).digest('hex'));
+}
+
+/** Tajemství serveru pro `uidHosta` (bez něj by uid byla jen hash známého textu). */
+export function tajemstviServeru(): string {
+  return process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || process.env.DATABASE_URL || 'terminal-uid';
+}
+
+/** Uid řádku, který vznikl rozdělením (přesunem části množství): z operace a zdrojového řádku, ať opakování nezdvojí. */
+export function uidRozdelenehoRadku(teamId: number, opUid: string, zdrojUid: string): string {
+  return uidZTextu(`mgr-split-line|${teamId}|${opUid}|${zdrojUid}`);
+}
+
+/** Uid nového účtu, který vznikl přesunem na stůl (cíl bez uid od klienta), odvozené z operace. */
+export function uidNovehoUctuZOperace(teamId: number, opUid: string): string {
+  return uidZTextu(`mgr-split-bill|${teamId}|${opUid}`);
+}
+
+// ---- množství --------------------------------------------------------------------------
+
+/**
+ * Nejvyšší množství na jednom řádku. Menu zatím nezná jednotku („na váhu"), takže se prodává po celých kusech;
+ * zlomky (0,01 ks za 1 % ceny) by byly slevou obejitou kolem oprávnění.
+ */
+export const MAX_MNOZSTVI = 99;
+
+export type VysledekMnozstvi = { ok: true; qty: number } | { ok: false; error: string };
+
+/** Množství řádku: celé číslo 1 až MAX_MNOZSTVI. */
+export function overMnozstvi(v: unknown): VysledekMnozstvi {
+  if (typeof v === 'string' && !/^\s*\d{1,4}\s*$/.test(v)) return { ok: false, error: 'Neplatné množství.' };
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_MNOZSTVI) return { ok: false, error: 'Neplatné množství.' };
+  return { ok: true, qty: n };
+}
+
+export type ZmenaMnozstvi = 'beze-zmeny' | 'zvyseni' | 'snizeni';
+
+/** Zvýšení je prodej, snížení je (částečné) storno: chce oprávnění, důvod a zápis do auditu. */
+export function druhZmenyMnozstvi(stare: number, nove: number): ZmenaMnozstvi {
+  if (Math.abs(nove - stare) < 1e-9) return 'beze-zmeny';
+  return nove > stare ? 'zvyseni' : 'snizeni';
+}
+
+// ---- čas platby -------------------------------------------------------------------------
+
+export const PLATBA_NEJVIC_V_MINULOSTI_MS = 24 * 3600_000;
+export const PLATBA_NEJVIC_V_BUDOUCNU_MS = 5 * 60_000;
+
+/**
+ * Čas platby z tabletu (offline fronta): bere se čas z tabletu, když je rozumný — nejvýš 24 h v minulosti a nejvýš
+ * 5 min v budoucnosti vůči serveru; v budoucnosti se ořízne na „teď", před otevřením účtu na čas otevření.
+ * Nesmyslný nebo nečitelný čas (špatné hodiny tabletu) se ignoruje a platí čas serveru.
+ */
+export function casPlatby(klient: unknown, ted: Date, otevreno?: Date | null): { kdy: Date; zKlienta: boolean } {
+  const server = { kdy: ted, zKlienta: false };
+  if (klient == null || klient === '') return server;
+  const d = klient instanceof Date ? klient : new Date(String(klient));
+  const ms = d.getTime();
+  if (!Number.isFinite(ms)) return server;
+  if (ms > ted.getTime() + PLATBA_NEJVIC_V_BUDOUCNU_MS) return server;
+  if (ms < ted.getTime() - PLATBA_NEJVIC_V_MINULOSTI_MS) return server;
+  let kdy = Math.min(ms, ted.getTime());
+  if (otevreno && Number.isFinite(otevreno.getTime()) && otevreno.getTime() <= ted.getTime()) kdy = Math.max(kdy, otevreno.getTime());
+  return { kdy: new Date(kdy), zKlienta: true };
+}
+
+// ---- oprávnění jednající osoby --------------------------------------------------------------
+
+export interface PravaTerminalu { storno: boolean; sleva: boolean; presun: boolean; pokladna: boolean }
+
+/** Práva z množiny oprávnění role. */
+export function pravaZOpravneni(o: { has(k: string): boolean }): PravaTerminalu {
+  return { storno: o.has('terminal.storno'), sleva: o.has('terminal.sleva'), presun: o.has('terminal.presun'), pokladna: o.has('terminal.pokladna') };
+}
+
+/**
+ * Citlivé operace (storno, sleva, vrácení, přesun) rozhoduje role JEDNAJÍCÍ osoby. Účet tabletu sám je nikdy nemá
+ * (bílá listina tabletu: prodávat, přesun, pokladna); když za tabletem jedná odpíchnutý člověk, platí jeho role.
+ * `roleJednajiciho` je null, když se role nepodařilo načíst: pak sensitivní práva zůstávají zamčená.
+ */
+export function pravaPodleJednajiciho(
+  relace: { has(k: string): boolean },
+  jednaZaTablet: boolean,
+  roleJednajiciho: { has(k: string): boolean } | null,
+): PravaTerminalu {
+  if (!jednaZaTablet) return pravaZOpravneni(relace);
+  if (!roleJednajiciho) return { storno: false, sleva: false, presun: false, pokladna: relace.has('terminal.pokladna') };
+  // Pokladna (vklad/výběr) zůstává u bílé listiny tabletu, citlivé operace jdou podle osoby.
+  return { ...pravaZOpravneni(roleJednajiciho), pokladna: relace.has('terminal.pokladna') || roleJednajiciho.has('terminal.pokladna') };
+}
+
+// ---- vrácení účtu = záporná účtenka v den vrácení ---------------------------------------------
+
+export interface PosUctenkaRadek {
+  final_price?: unknown; without_tax?: unknown; tips?: unknown; rounding?: unknown; cash?: unknown; card?: unknown; other?: unknown;
+  other_methods?: unknown; tax_summaries?: unknown; payment_method?: unknown; currency?: unknown;
+}
+
+const cislo = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const zap = (v: number): number => (v === 0 ? 0 : Math.round(-v * 100) / 100);
+const zapMapa = (m: unknown): Record<string, number> | null => {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(m as Record<string, unknown>)) { const n = Number(v); if (Number.isFinite(n)) out[k] = zap(n); }
+  return out;
+};
+
+/** Hodnoty záporné účtenky (opak původní účtenky); den, čas a id doplní volající. Původní den se nemění. */
+export function zapornaUctenka(orig: PosUctenkaRadek) {
+  return {
+    finalPrice: zap(cislo(orig.final_price)),
+    withoutTax: orig.without_tax == null ? null : zap(cislo(orig.without_tax)),
+    tips: zap(cislo(orig.tips)),
+    rounding: zap(cislo(orig.rounding)),
+    cash: zap(cislo(orig.cash)),
+    card: zap(cislo(orig.card)),
+    other: zap(cislo(orig.other)),
+    otherMethods: zapMapa(orig.other_methods) ?? {},
+    taxSummaries: zapMapa(orig.tax_summaries),
+    paymentMethod: orig.payment_method == null ? null : String(orig.payment_method),
+    currency: orig.currency == null ? null : String(orig.currency),
+  };
+}
+
+/** Je účtenka v zrcadle vrácením z Terminálu (záporná, odkazuje na původní)? Počítá se do tržby (záporně), ne do počtu účtů. */
+export function jeVraceniTerminalu(b: { orderProvider?: string | null; refundedBillId?: string | null; finalPrice: number }): boolean {
+  return b.orderProvider === 'managero' && !!b.refundedBillId && b.finalPrice < 0;
+}
+
+// ---- rozpočet času dávky ---------------------------------------------------------------------
+
+/** Kolik času z limitu funkce se dávka smí „utratit", než přestane brát další operace. */
+export const DAVKA_ROZPOCET_MS = 40_000;
+
+/** Rozpočet dávky: dokud se vejde další operace, `smiPokracovat` je true. */
+export function rozpocetDavky(start: number, limitMs: number = DAVKA_ROZPOCET_MS, hodiny: () => number = Date.now) {
+  return {
+    zbyva: () => Math.max(0, limitMs - (hodiny() - start)),
+    smiPokracovat: () => hodiny() - start < limitMs,
+  };
+}
+
+// ---- přepnutí zdroje tržeb ----------------------------------------------------------------------
+
+/** Smí se zdroj tržeb přepnout? Otevřené účty Terminálu by po odchodu z Terminálu nešlo zaplatit ani stornovat (409). */
+export function smiPrepnoutZdroj(zdrojTed: string, zdrojPo: string, otevrenychUctu: number): { ok: true } | { ok: false; error: string } {
+  if (zdrojTed === 'terminal' && zdrojPo !== 'terminal' && otevrenychUctu > 0) {
+    return { ok: false, error: `V Terminálu je ${otevrenychUctu} otevřených účtů. Nejdřív je zaplať nebo stornuj, potom jde zdroj tržeb přepnout.` };
+  }
+  return { ok: true };
+}
+
+/**
+ * Smí se účtenka z pokladny partnera započítat? Po dobu, kdy tržby psal Terminál ([od, do), do = null znamená dosud),
+ * se účtenky partnera ignorují — jinak by se při zpětném načtení dne z partnera tržba spočítala dvakrát.
+ * Účtenky Terminálu (`managero`) se okno netýká.
+ */
+export function ucetPartneraMimoOknoTerminalu(cas: Date | null, od: Date | null, doKdy: Date | null): boolean {
+  if (!od || !cas) return true;
+  if (cas.getTime() < od.getTime()) return true;
+  if (doKdy && cas.getTime() >= doKdy.getTime()) return true;
+  return false;
+}

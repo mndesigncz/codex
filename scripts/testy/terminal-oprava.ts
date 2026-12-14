@@ -1,0 +1,96 @@
+// Terminál — opravy po nezávislé revizi: idempotence přesunu, množství, čas platby, oprávnění jednajícího,
+// záporná účtenka při vrácení, rozpočet dávky, přepnutí zdroje tržeb. Čisté funkce z lib/terminalPravidla.ts.
+import type { Testy } from './_testy.ts';
+import {
+  uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
+  pravaPodleJednajiciho, zapornaUctenka, jeVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
+} from '../../lib/terminalPravidla.ts';
+import { presunPolozky } from '../../lib/terminalUcet.ts';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const mnozina = (...k: string[]) => new Set(k);
+
+export default function ({ eq, ok }: Testy) {
+  // --- H1: uid řádku vzniklého rozdělením je odvozené, ne náhodné → opakování stejné operace nezdvojí
+  const op = '11111111-1111-4111-8111-111111111111', radek = '22222222-2222-4222-8222-222222222222';
+  eq('H1: uid rozděleného řádku je stabilní', uidRozdelenehoRadku(7, op, radek), uidRozdelenehoRadku(7, op, radek));
+  ok('H1: uid rozděleného řádku je UUID', UUID.test(uidRozdelenehoRadku(7, op, radek)));
+  ok('H1: jiná operace → jiné uid', uidRozdelenehoRadku(7, op, radek) !== uidRozdelenehoRadku(7, '33333333-3333-4333-8333-333333333333', radek));
+  ok('H1: jiný zdrojový řádek → jiné uid', uidRozdelenehoRadku(7, op, radek) !== uidRozdelenehoRadku(7, op, '44444444-4444-4444-8444-444444444444'));
+  ok('H1: jiný podnik → jiné uid', uidRozdelenehoRadku(7, op, radek) !== uidRozdelenehoRadku(8, op, radek));
+  eq('H1: uid nového účtu z operace je stabilní', uidNovehoUctuZOperace(7, op), uidNovehoUctuZOperace(7, op));
+  ok('H1: uid nového účtu se liší od uid řádku', uidNovehoUctuZOperace(7, op) !== uidRozdelenehoRadku(7, op, radek));
+  // Replay split: stejný vstup dvakrát na stejný stav dá stejný plán; po provedení by řádek s uid už existoval (ON CONFLICT DO NOTHING).
+  const plan1 = presunPolozky([{ id: 5, qty: 4 }], [{ id: 5, qty: 2 }]);
+  eq('H1: split 2 ze 4 nechá 2', plan1.zustava.map(r => r.qty), [2]);
+  eq('H1: split vybere 2', plan1.presunuto.map(r => r.qty), [2]);
+  // Bez ochrany by opakování (zdroj už má qty 2) přesunulo celý zbytek; ochrana je v tom, že uid operace už je zapsané.
+  const plan2 = presunPolozky([{ id: 5, qty: 2 }], [{ id: 5, qty: 2 }]);
+  eq('H1: kdyby se replay provedl naslepo, přesune se celý řádek (proto terminal_ops)', plan2.zustava.length, 0);
+
+  // --- M1: uid hostů nejsou předvídatelné a jsou per podnik
+  const t = 'tajne';
+  eq('M1: uid hosta je stabilní', uidHosta(1, 'mgr-ord-5', t), uidHosta(1, 'mgr-ord-5', t));
+  ok('M1: jiný podnik, jiné uid', uidHosta(1, 'mgr-ord-5', t) !== uidHosta(2, 'mgr-ord-5', t));
+  ok('M1: jiné tajemství, jiné uid (nejde předpočítat)', uidHosta(1, 'mgr-ord-5', t) !== uidHosta(1, 'mgr-ord-5', 'jine'));
+  ok('M1: neodpovídá holému hashi textu', uidHosta(1, 'mgr-ord-5', t) !== uidZTextu('mgr-ord-5'));
+  ok('M1: je to UUID', UUID.test(uidHosta(1, 'mgr-ord-5', t)));
+
+  // --- H2: množství
+  eq('H2: celé číslo projde', overMnozstvi(3), { ok: true, qty: 3 });
+  eq('H2: číslo jako text projde', overMnozstvi('4'), { ok: true, qty: 4 });
+  ok('H2: 0,01 se odmítne (99% sleva bokem)', !overMnozstvi(0.01).ok);
+  ok('H2: 1,5 se odmítne', !overMnozstvi(1.5).ok);
+  ok('H2: nula a záporné se odmítnou', !overMnozstvi(0).ok && !overMnozstvi(-2).ok);
+  ok('H2: strop', overMnozstvi(MAX_MNOZSTVI).ok && !overMnozstvi(MAX_MNOZSTVI + 1).ok);
+  ok('H2: nesmysl se odmítne', !overMnozstvi('abc').ok && !overMnozstvi(NaN).ok && !overMnozstvi('1e2').ok && !overMnozstvi(null).ok);
+  eq('H2: snížení je storno', [druhZmenyMnozstvi(5, 1), druhZmenyMnozstvi(1, 2), druhZmenyMnozstvi(2, 2)], ['snizeni', 'zvyseni', 'beze-zmeny']);
+
+  // --- M3: čas platby z tabletu
+  const ted = new Date('2026-12-15T07:10:00Z');
+  eq('M3: čas z tabletu (offline 23:40) platí', casPlatby('2026-12-14T22:40:00Z', ted).kdy.toISOString(), '2026-12-14T22:40:00.000Z');
+  eq('M3: ...a značí se jako z klienta', casPlatby('2026-12-14T22:40:00Z', ted).zKlienta, true);
+  eq('M3: starší než 24 h se ignoruje', casPlatby('2026-12-13T06:00:00Z', ted).kdy.toISOString(), ted.toISOString());
+  eq('M3: budoucnost nad 5 min se ignoruje', casPlatby('2026-12-15T07:30:00Z', ted).zKlienta, false);
+  eq('M3: do 5 min v budoucnosti se ořízne na teď', casPlatby('2026-12-15T07:13:00Z', ted).kdy.toISOString(), ted.toISOString());
+  eq('M3: nesmysl = čas serveru', casPlatby('včera', ted).kdy.toISOString(), ted.toISOString());
+  eq('M3: bez času = čas serveru', casPlatby(undefined, ted).zKlienta, false);
+  eq('M3: nikdy před otevřením účtu', casPlatby('2026-12-14T20:00:00Z', ted, new Date('2026-12-14T21:00:00Z')).kdy.toISOString(), '2026-12-14T21:00:00.000Z');
+
+  // --- H3: oprávnění jednajícího
+  const tablet = mnozina('terminal.prodavat', 'terminal.presun', 'terminal.pokladna');
+  const manazer = mnozina('terminal.prodavat', 'terminal.storno', 'terminal.sleva', 'terminal.presun');
+  const casnik = mnozina('terminal.prodavat');
+  eq('H3: tablet bez jednající osoby nemá storno ani slevu', pravaPodleJednajiciho(tablet, true, null), { storno: false, sleva: false, presun: false, pokladna: true });
+  eq('H3: za tabletem jedná manažer → storno a sleva podle něj', pravaPodleJednajiciho(tablet, true, manazer).storno && pravaPodleJednajiciho(tablet, true, manazer).sleva, true);
+  eq('H3: za tabletem jedná číšník → žádné storno, žádná sleva, žádný přesun', pravaPodleJednajiciho(tablet, true, casnik), { storno: false, sleva: false, presun: false, pokladna: true });
+  eq('H3: telefon (bez tabletu) = vlastní role', pravaPodleJednajiciho(manazer, false, null), { storno: true, sleva: true, presun: true, pokladna: false });
+
+  // --- M8: záporná účtenka
+  const z = zapornaUctenka({ final_price: '250.00', without_tax: '206.61', tips: '10', rounding: '-0.4', cash: '100', card: 0, other: '150', other_methods: { qr: 150 }, tax_summaries: { '21': 43.39 }, payment_method: 'mixed', currency: 'CZK' });
+  eq('M8: záporná částka', [z.finalPrice, z.cash, z.other, z.tips, z.rounding, z.withoutTax], [-250, -100, -150, -10, 0.4, -206.61]);
+  eq('M8: záporné DPH a platby po metodách', [z.taxSummaries, z.otherMethods], [{ '21': -43.39 }, { qr: -150 }]);
+  eq('M8: nula zůstane nulou (ne -0)', Object.is(zapornaUctenka({ final_price: 0, cash: 0 }).cash, 0), true);
+  eq('M8: neplátce nemá DPH', zapornaUctenka({ final_price: 10, tax_summaries: null }).taxSummaries, null);
+  ok('M8: poznáme vrácení z Terminálu', jeVraceniTerminalu({ orderProvider: 'managero', refundedBillId: 'mgr-5', finalPrice: -10 }));
+  ok('M8: obyčejná účtenka není vrácení', !jeVraceniTerminalu({ orderProvider: 'managero', refundedBillId: null, finalPrice: 10 }) && !jeVraceniTerminalu({ orderProvider: 'storyous', refundedBillId: 'x', finalPrice: -10 }));
+
+  // --- M4: rozpočet času dávky
+  let hodiny = 1000;
+  const r = rozpocetDavky(1000, 40_000, () => hodiny);
+  ok('M4: na začátku se pokračuje', r.smiPokracovat());
+  hodiny = 1000 + 39_999; ok('M4: těsně před limitem se ještě pokračuje', r.smiPokracovat());
+  hodiny = 1000 + 40_000; ok('M4: po limitu se přestane', !r.smiPokracovat());
+  eq('M4: zbývá 0, ne záporné', r.zbyva(), 0);
+
+  // --- M9: přepnutí zdroje
+  eq('M9: z Terminálu pryč s otevřenými účty se zakáže', smiPrepnoutZdroj('terminal', 'partner', 2).ok, false);
+  eq('M9: z Terminálu pryč bez otevřených účtů jde', smiPrepnoutZdroj('terminal', 'partner', 0).ok, true);
+  eq('M9: na Terminál jde vždy', smiPrepnoutZdroj('partner', 'terminal', 3).ok, true);
+  eq('M9: Terminál → Terminál (jiné nastavení) jde', smiPrepnoutZdroj('terminal', 'terminal', 3).ok, true);
+  const od = new Date('2026-12-14T10:00:00Z'), doK = new Date('2026-12-14T15:00:00Z');
+  ok('M9: účtenka partnera před přepnutím se počítá', ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T09:59:00Z'), od, null));
+  ok('M9: účtenka partnera za provozu Terminálu se nepočítá', !ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T12:00:00Z'), od, doK));
+  ok('M9: účtenka partnera po návratu k partnerovi se počítá', ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T15:00:00Z'), od, doK));
+  ok('M9: bez okna se počítá vše', ucetPartneraMimoOknoTerminalu(new Date('2026-12-14T12:00:00Z'), null, null));
+}

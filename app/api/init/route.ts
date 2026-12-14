@@ -1509,7 +1509,7 @@ export async function GET(request: Request) {
       CREATE TABLE IF NOT EXISTS terminal_bills (
         id SERIAL PRIMARY KEY,
         team_id INTEGER NOT NULL,
-        uid UUID NOT NULL UNIQUE,
+        uid UUID NOT NULL,
         table_id INTEGER,
         name TEXT,
         status TEXT NOT NULL DEFAULT 'open',
@@ -1548,7 +1548,7 @@ export async function GET(request: Request) {
         id SERIAL PRIMARY KEY,
         team_id INTEGER NOT NULL,
         bill_id INTEGER NOT NULL,
-        uid UUID NOT NULL UNIQUE,
+        uid UUID NOT NULL,
         menu_item_id INTEGER,
         variant_id INTEGER,
         product_id TEXT,
@@ -1569,6 +1569,28 @@ export async function GET(request: Request) {
         source TEXT NOT NULL DEFAULT 'terminal'
       )`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bill_items_team_bill ON terminal_bill_items (team_id, bill_id)`);
+    // uid je jedinečné PER PODNIK (ne globálně): cizí podnik si uid nemůže „zabrat" předem a ON CONFLICT (team_id, uid)
+    // nikdy nezasáhne řádek jiného podniku. Staré globální UNIQUE se zahodí až po vzniku nových indexů.
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_bills_team_uid ON terminal_bills (team_id, uid)`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_bill_items_team_uid ON terminal_bill_items (team_id, uid)`);
+    await ddl(sql`ALTER TABLE terminal_bills DROP CONSTRAINT IF EXISTS terminal_bills_uid_key`);
+    await ddl(sql`ALTER TABLE terminal_bill_items DROP CONSTRAINT IF EXISTS terminal_bill_items_uid_key`);
+    // Verze účtu: každá změna ji zvedne, platba ji hlídá (nezaplatí se jiná částka, než jakou obsluha viděla).
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 0`);
+    // Stav DPH platný v okamžiku zaplacení (účtenka se po přepnutí plátcovství nemění).
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS vat_payer BOOLEAN`);
+    // Záznam přesunů a rozdělení: opakování stejné operace (výpadek, dávka po timeoutu) se nezapíše podruhé.
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_ops (
+        team_id INTEGER NOT NULL,
+        uid UUID NOT NULL,
+        kind TEXT NOT NULL,
+        token TEXT NOT NULL,
+        from_bill_id INTEGER,
+        to_bill_id INTEGER,
+        created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (team_id, uid)
+      )`);
     await ddl(sql`
       CREATE TABLE IF NOT EXISTS terminal_counters (
         team_id INTEGER NOT NULL,
@@ -1588,7 +1610,8 @@ export async function GET(request: Request) {
         closing_id INTEGER
       )`);
     await ddl(sql`ALTER TABLE terminal_cash_moves ADD COLUMN IF NOT EXISTS uid UUID`);
-    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_uid ON terminal_cash_moves (uid)`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_team_uid ON terminal_cash_moves (team_id, uid)`);
+    await ddl(sql`DROP INDEX IF EXISTS terminal_cash_moves_uid`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
 
     // ---- One closing per person per day, enforced at the database ----
