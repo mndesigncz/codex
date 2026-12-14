@@ -1,0 +1,460 @@
+// Terminál na tabletu — úložiště: stav ze serveru, lokální účty, fronta operací a mezipaměť (kolo Terminál UI).
+//
+// Pravidla, podle kterých to celé funguje:
+//  1. Každá změna účtu se nejdřív provede LOKÁLNĚ (klepnutí na dlaždici odpoví hned) a zároveň se zařadí
+//     do fronty operací s `uid`. Fronta jde na server dávkou (POST /api/terminal/batch). Server operaci
+//     provede nejvýš jednou, takže opakování po výpadku nic nezdvojí.
+//  2. Obrazovka nikdy netvrdí, že se něco stalo, když se to nestalo: operace buď server potvrdil
+//     (zmizí z fronty), nebo čeká (účet nese `cekaNaOdeslani`, hlavička ukazuje počet), nebo ji server
+//     odmítl (zmizí z fronty a obsluha dostane hlášku, účty se srovnají se serverem).
+//  3. Fronta se NIKDY nezahazuje potichu: výpadek sítě, 5xx ani odmítnutí celé dávky (relace, tarif)
+//     z ní nic neodeberou — jen 4xx u jedné operace říká „tohle server nechce".
+//  4. Dokud je ve frontě cokoli, srovnání se serverem se nedělá (přepsalo by lokální změny).
+//  5. Otevřené účty, katalog a poslední stav se ukládají do localStorage (vzor lib/kioskOffline.ts):
+//     po obnovení stránky bez internetu tablet pokračuje. Účty patří podniku, ne člověku, proto klíč
+//     bez jména; kdo operaci provedl, nese každá operace zvlášť (`by` → `actingAs` dávky).
+//  6. Zaplacení jde mimo frontu přímo na server (POST …/pay), aby obrazovka dostala číslo a odkaz na
+//     účtenku. Jen když se nedovolá, zařadí se `bill.pay` do fronty a obrazovka řekne „čeká na odeslání".
+
+import { okJson, ApiError } from './api.ts';
+import { tg } from './i18n/stav.ts';
+import {
+  aplikuj, novaOperace, telaOperace, rozdelNaDavky, zpracujDavku, zaradDoFronty, aktivniPolozky,
+  najdiSlucitelnyRadek, najdiPolozku, novyUuid, zakladZeSpayd, spaydProUcet,
+  VYCHOZI_PRAVA, type Op, type TUcet, type TStav, type TKatalog, type UctyPodleUid, type ZakladSpayd, type VysledekOperace,
+  type KontextAplikace, type DruhOperace,
+} from './terminalKlient.ts';
+import type { Uhrada } from './terminalUcet.ts';
+
+const KLIC = 'managero-terminal-v1';
+const POLL_MS = 15_000;
+const POLL_VYPNUTO_MS = 120_000;
+const KATALOG_MS = 60_000;
+const MAX_ZAPLACENYCH = 20;
+
+export interface Hlaska { id: number; text: string; tone: 'ok' | 'bad' }
+
+/** Zaplacený účet pro obrazovku účtenky; `cekaNaOdeslani` = platba je jen ve frontě a číslo ještě nemáme. */
+export interface Zaplaceno {
+  uid: string;
+  bill: TUcet;
+  receiptUrl: string | null;
+  change: number;
+  cekaNaOdeslani: boolean;
+  loyalty: { ok: boolean; message?: string; error?: string } | null;
+}
+
+export interface DenTerminalu {
+  day: string; bills: number; total: number; cash: number; qr: number; tips: number; rounding: number; discounts: number;
+  moves: { id: number; kind: 'in' | 'out'; amount: number; note: string | null; at: string }[];
+  cashIn: number; cashOut: number; expectedCash: number; openBills: number; openTotal: number;
+}
+
+export interface TerminalSnap {
+  /** Je co ukázat (ze serveru, nebo z mezipaměti). */
+  nacteno: boolean;
+  nacitam: boolean;
+  /** První načtení selhalo a mezipaměť není. */
+  chyba: string | null;
+  offline: boolean;
+  /** Fronta stojí, protože server dávku odmítl jako celek (relace, tarif, vypnutý Terminál). */
+  blokovano: string | null;
+  stav: TStav | null;
+  katalog: TKatalog | null;
+  /** Lokální pohled na účty: stav ze serveru + ještě neodeslané operace. */
+  ucty: UctyPodleUid;
+  fronta: Op[];
+  odesilam: boolean;
+  hlasky: Hlaska[];
+  zaplacene: Record<string, Zaplaceno>;
+  den: DenTerminalu | null;
+}
+
+const PRAZDNY: TerminalSnap = {
+  nacteno: false, nacitam: false, chyba: null, offline: false, blokovano: null, stav: null, katalog: null, ucty: {}, fronta: [],
+  odesilam: false, hlasky: [], zaplacene: {}, den: null,
+};
+
+export type VysledekPlatby =
+  | { druh: 'zaplaceno'; zaplaceno: Zaplaceno }
+  | { druh: 'ceka'; zaplaceno: Zaplaceno }
+  | { druh: 'chyba'; text: string };
+
+const jeSit = (e: unknown) => !(e instanceof ApiError);
+
+function cist(): any | null {
+  try {
+    const raw = localStorage.getItem(KLIC);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d && d.v === 1 ? d : null;
+  } catch { return null; }
+}
+function psat(d: unknown) {
+  try {
+    const s = JSON.stringify(d);
+    if (s.length < 4_000_000) localStorage.setItem(KLIC, s);
+  } catch { /* soukromé okno, plné úložiště: tablet jede dál jen z paměti */ }
+}
+
+class TerminalStore {
+  snap: TerminalSnap = PRAZDNY;
+  private listeners = new Set<() => void>();
+  private odberatele = 0;
+  private casovac: ReturnType<typeof setInterval> | null = null;
+  private ulozit: ReturnType<typeof setTimeout> | null = null;
+  private bezi = false;
+  private flushuje = false;
+  private znovuFlush = false;
+  private odeslane = new Set<string>();
+  /** Zvyšuje se při každé lokální změně; srovnání se serverem, které začalo dřív, se zahodí. */
+  private verze = 0;
+  private katalogOd = 0;
+  private hlaskaId = 0;
+  private qrZaklad: ZakladSpayd | null = null;
+  private obnovuji: Promise<void> | null = null;
+
+  subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
+  getSnapshot = () => this.snap;
+  getServerSnapshot = () => PRAZDNY;
+
+  private set(cast: Partial<TerminalSnap>) {
+    this.snap = { ...this.snap, ...cast };
+    this.listeners.forEach(f => f());
+    if (this.ulozit) clearTimeout(this.ulozit);
+    this.ulozit = setTimeout(() => this.zapis(), 250);
+  }
+
+  private zapis() {
+    const s = this.snap;
+    if (!s.nacteno) return;
+    psat({
+      v: 1, ulozeno: new Date().toISOString(), stav: s.stav, katalog: s.katalog, ucty: s.ucty, fronta: s.fronta, qrZaklad: this.qrZaklad,
+      zaplacene: s.zaplacene, den: s.den,
+    });
+  }
+
+  private kontext(): KontextAplikace {
+    return { katalog: this.snap.katalog, stoly: this.snap.stav?.tables ?? [], platceDph: !!this.snap.stav?.settings?.vatPayer };
+  }
+
+  // ----- životní cyklus -----
+
+  /** Spustí načítání a obnovování; volá se z každé komponenty, která store čte, a vrací zastavení. */
+  start(tempo: 'rychle' | 'pomalu' = 'rychle'): () => void {
+    this.odberatele++;
+    if (!this.bezi) {
+      this.bezi = true;
+      const c = cist();
+      if (c && !this.snap.nacteno) {
+        this.qrZaklad = c.qrZaklad ?? null;
+        this.snap = {
+          ...this.snap, nacteno: !!c.stav, stav: c.stav ?? null, katalog: c.katalog ?? null, ucty: c.ucty ?? {}, fronta: Array.isArray(c.fronta) ? c.fronta : [],
+          zaplacene: c.zaplacene ?? {}, den: c.den ?? null,
+        };
+        this.listeners.forEach(f => f());
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener('online', this.poPripojeni);
+        document.addEventListener('visibilitychange', this.poZobrazeni);
+      }
+      this.casovac = setInterval(() => { if (document.visibilityState !== 'hidden') void this.tik(); }, tempo === 'rychle' ? POLL_MS : POLL_VYPNUTO_MS);
+      void this.tik(true);
+    }
+    return () => {
+      this.odberatele = Math.max(0, this.odberatele - 1);
+      if (this.odberatele === 0 && this.bezi) {
+        this.bezi = false;
+        if (this.casovac) clearInterval(this.casovac);
+        this.casovac = null;
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('online', this.poPripojeni);
+          document.removeEventListener('visibilitychange', this.poZobrazeni);
+        }
+        this.zapis();
+      }
+    };
+  }
+
+  private poPripojeni = () => { void this.tik(true); };
+  private poZobrazeni = () => { if (document.visibilityState === 'visible') void this.tik(); };
+
+  /** Jeden obrat: nejdřív odeslat frontu, pak (když je prázdná) srovnat se serverem. */
+  private async tik(prvni = false) {
+    if (this.snap.fronta.length) await this.flush();
+    if (!this.snap.fronta.length) await this.obnov(prvni);
+  }
+
+  // ----- načítání ze serveru -----
+
+  obnov(prvni = false): Promise<void> {
+    if (this.obnovuji) return this.obnovuji;
+    this.obnovuji = this.obnovImpl(prvni).finally(() => { this.obnovuji = null; });
+    return this.obnovuji;
+  }
+
+  private async obnovImpl(prvni: boolean) {
+    if (this.snap.fronta.length || this.flushuje) return;
+    const verze = this.verze;
+    if (!this.snap.nacteno) this.set({ nacitam: true });
+    try {
+      const stav: TStav = normalizujStav(await fetch('/api/terminal/state', { cache: 'no-store' }).then(okJson));
+      let katalog = this.snap.katalog;
+      if (stav.enabled && (!katalog || Date.now() - this.katalogOd > KATALOG_MS || prvni)) {
+        katalog = await fetch('/api/terminal/catalog', { cache: 'no-store' }).then(okJson);
+        this.katalogOd = Date.now();
+      }
+      // Úplné účty: čteme jen ty, které se liší od lokálních (nové, změněné jinde, hosté).
+      const ucty: UctyPodleUid = {};
+      const koho: string[] = [];
+      for (const s of stav.enabled ? stav.bills : []) {
+        const m = this.snap.ucty[s.uid];
+        const sedi = m && m.status === 'open' && m.summary.total === s.total && aktivniPolozky(m).length === s.items && m.id != null && !m.cekaNaOdeslani;
+        if (sedi) ucty[s.uid] = m; else koho.push(s.uid);
+      }
+      const nactene = await Promise.all(koho.map(uid => fetch(`/api/terminal/bills/${uid}`, { cache: 'no-store' }).then(okJson).then(r => r.bill as TUcet).catch(() => null)));
+      nactene.forEach((b, i) => { if (b && b.status === 'open') ucty[b.uid] = b; else if (!b && this.snap.ucty[koho[i]]) ucty[koho[i]] = this.snap.ucty[koho[i]]; });
+      // Něco se mezitím změnilo na tabletu: tohle srovnání je zastaralé, příští tik ho udělá znovu.
+      if (verze !== this.verze || this.snap.fronta.length) { this.set({ nacitam: false }); return; }
+      this.set({ stav, katalog, ucty, nacteno: true, nacitam: false, chyba: null, offline: false });
+      void this.nactiQrZaklad();
+    } catch (e) {
+      if (jeSit(e)) { this.set({ offline: true, nacitam: false, chyba: this.snap.nacteno ? null : tg('Bez internetu a bez uložených dat. Připoj tablet k síti.') }); return; }
+      const text = e instanceof ApiError ? tg(e.message) : tg('Načtení se nepovedlo.');
+      this.set({ nacitam: false, offline: false, chyba: this.snap.nacteno ? null : text });
+      if (this.snap.nacteno) this.hlaska(text, 'bad');
+    }
+  }
+
+  /** Údaje příjemce QR Platby uložíme jednou, ať jde QR sestavit i bez internetu (SPAYD si tablet složí sám). */
+  private async nactiQrZaklad() {
+    if (this.qrZaklad || !this.snap.stav?.settings?.qrReady) return;
+    const b = Object.values(this.snap.ucty).find(x => x.status === 'open' && x.id != null && x.summary.total > 0);
+    if (!b) return;
+    try {
+      const j = await fetch(`/api/terminal/bills/${b.uid}/qr?format=json`, { cache: 'no-store' }).then(okJson);
+      const z = zakladZeSpayd(String(j.spayd ?? ''));
+      if (z) { this.qrZaklad = z; this.zapis(); }
+    } catch { /* příště */ }
+  }
+
+  async nactiDen(): Promise<void> {
+    try {
+      const den = await fetch('/api/terminal/day', { cache: 'no-store' }).then(okJson);
+      this.set({ den, offline: false });
+    } catch (e) {
+      if (jeSit(e)) this.set({ offline: true });
+      else this.hlaska(e instanceof ApiError ? tg(e.message) : tg('Načtení se nepovedlo.'), 'bad');
+    }
+  }
+
+  // ----- hlášky -----
+
+  hlaska(text: string, tone: 'ok' | 'bad' = 'bad') {
+    const id = ++this.hlaskaId;
+    if (this.snap.hlasky.some(h => h.text === text)) return;
+    this.set({ hlasky: [...this.snap.hlasky.slice(-2), { id, text, tone }] });
+  }
+  zavriHlasku(id: number) { this.set({ hlasky: this.snap.hlasky.filter(h => h.id !== id) }); }
+
+  // ----- operace a fronta -----
+
+  /** Provede operaci lokálně a zařadí ji k odeslání. */
+  dispatch(druh: DruhOperace, telo: Record<string, any>, by: number | null): Op {
+    const op = novaOperace(druh, telo, by);
+    this.verze++;
+    this.set({ ucty: aplikuj(this.snap.ucty, op, this.kontext()), fronta: zaradDoFronty(this.snap.fronta, op, this.odeslane) });
+    void this.flush();
+    return op;
+  }
+
+  /** Počká, až se fronta odešle (nebo to nejde). Vrací, jestli je prázdná. */
+  async odesli(): Promise<boolean> {
+    if (this.snap.fronta.length) await this.flush();
+    while (this.flushuje) await new Promise(r => setTimeout(r, 40));
+    return this.snap.fronta.length === 0;
+  }
+
+  private async flush(): Promise<void> {
+    if (this.flushuje) { this.znovuFlush = true; return; }
+    this.flushuje = true;
+    this.set({ odesilam: true });
+    try {
+      do {
+        this.znovuFlush = false;
+        const fronta = this.snap.fronta;
+        if (!fronta.length) break;
+        let pokracovat = true;
+        for (const davka of rozdelNaDavky(fronta)) {
+          davka.ops.forEach(o => this.odeslane.add(o.opId));
+          let res: Response;
+          try {
+            res = await fetch('/api/terminal/batch', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ops: davka.ops.map(telaOperace), ...(davka.by != null ? { actingAs: davka.by } : {}) }),
+            });
+          } catch {
+            davka.ops.forEach(o => this.odeslane.delete(o.opId));
+            this.set({ offline: true });
+            pokracovat = false;
+            break;
+          }
+          let telo: any = null;
+          try { telo = await res.json(); } catch { /* HTML od proxy */ }
+          if (!res.ok || !Array.isArray(telo?.results)) {
+            davka.ops.forEach(o => this.odeslane.delete(o.opId));
+            // Dávku server nevzal jako celek: nic z fronty nemažeme, hlavička řekne proč.
+            const text = typeof telo?.error === 'string' ? tg(telo.error) : tg('Server právě nestíhá.');
+            this.set({ blokovano: res.status >= 500 ? null : text, offline: res.status >= 500 });
+            pokracovat = false;
+            break;
+          }
+          const z = zpracujDavku(davka.ops, telo.results as VysledekOperace[]);
+          const hotovo = new Set([...z.hotove, ...z.odmitnute.map(x => x.op.opId)]);
+          davka.ops.forEach(o => this.odeslane.delete(o.opId));
+          const zaplacene = { ...this.snap.zaplacene };
+          davka.ops.forEach((op, i) => {
+            const r = (telo.results as VysledekOperace[]).find(x => x.index === i);
+            if (op.type === 'bill.pay' && r?.ok && zaplacene[op.billUid]) {
+              zaplacene[op.billUid] = { ...zaplacene[op.billUid], receiptUrl: r.receiptUrl ?? zaplacene[op.billUid].receiptUrl, cekaNaOdeslani: false,
+                bill: { ...zaplacene[op.billUid].bill, number: r.number ?? zaplacene[op.billUid].bill.number, cekaNaOdeslani: false } };
+            }
+          });
+          this.set({ fronta: this.snap.fronta.filter(o => !hotovo.has(o.opId)), zaplacene, offline: false, blokovano: null });
+          for (const x of z.odmitnute) this.hlaska(tg(x.error), 'bad');
+          // Odmítnutí = lokální odhad nesedí se serverem; po vyprázdnění fronty se účty načtou znovu.
+          if (z.odmitnute.length) this.katalogOd = 0;
+        }
+        if (!pokracovat) break;
+      } while (this.znovuFlush);
+    } finally {
+      this.flushuje = false;
+      this.set({ odesilam: false });
+    }
+    if (!this.snap.fronta.length) void this.obnov();
+  }
+
+  // ----- vyšší akce pro obrazovky -----
+
+  /** Přidá dlaždici na účet (a účet případně otevře). Opakované klepnutí na stejný řádek jen přičte kus. */
+  pridej(by: number | null, billUid: string, v: { menuItemId: number; variantId?: number | null; modifierIds?: number[]; note?: string | null; qty?: number }, koncept: { tableId?: number | null; name?: string | null }): void {
+    const katalog = this.snap.katalog;
+    const p = najdiPolozku(katalog, v.menuItemId);
+    if (!p) return;
+    let b = this.snap.ucty[billUid];
+    if (!b) { this.dispatch('bill.open', { uid: billUid, tableId: koncept.tableId ?? null, name: koncept.name ?? null }, by); b = this.snap.ucty[billUid]; }
+    if (!b) return;
+    const slucit = !v.note ? najdiSlucitelnyRadek(b, p, v.variantId ?? null, v.modifierIds ?? []) : null;
+    if (slucit) this.dispatch('item.update', { billUid, itemUid: slucit.uid, qty: slucit.qty + (v.qty ?? 1) }, by);
+    else this.dispatch('item.add', { uid: novyUuid(), billUid, menuItemId: p.id, variantId: v.variantId ?? undefined, modifierIds: v.modifierIds?.length ? v.modifierIds : undefined, qty: v.qty && v.qty !== 1 ? v.qty : undefined, note: v.note || undefined }, by);
+  }
+
+  otevri(by: number | null, v: { tableId?: number | null; name?: string | null }): string {
+    const uid = novyUuid();
+    this.dispatch('bill.open', { uid, tableId: v.tableId ?? null, name: v.name ?? null }, by);
+    return uid;
+  }
+
+  /** Rychlá úprava dlaždice (cena, vyprodáno) — jde přímo na server, v menu je jediný zdroj pravdy. */
+  async upravDlazdici(id: number, zmena: { price?: number; soldOut?: boolean; variantId?: number | null }): Promise<boolean> {
+    try {
+      await fetch(`/api/terminal/catalog/items/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zmena) }).then(okJson);
+      const katalog: TKatalog = await fetch('/api/terminal/catalog', { cache: 'no-store' }).then(okJson);
+      this.katalogOd = Date.now();
+      this.set({ katalog, offline: false });
+      return true;
+    } catch (e) {
+      if (jeSit(e)) { this.set({ offline: true }); this.hlaska(tg('Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.'), 'bad'); }
+      else this.hlaska(e instanceof ApiError ? tg(e.message) : tg('Uložení se nepovedlo.'), 'bad');
+      return false;
+    }
+  }
+
+  /** Částka v QR kódu: z účtu na serveru (JSON se SPAYD), bez internetu složený z uložených údajů příjemce. */
+  async qr(b: TUcet, castka: number, tip: number): Promise<{ spayd: string; vs: string; offline: boolean } | { chyba: string; kod?: string }> {
+    const doSpayd = (z: ZakladSpayd) => spaydProUcet(z, Math.round((castka + tip) * 100) / 100, b);
+    const zLokalni = (): { spayd: string; vs: string; offline: boolean } | { chyba: string } => {
+      if (!this.qrZaklad) return { chyba: tg('Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.') };
+      try { return { spayd: doSpayd(this.qrZaklad), vs: b.id != null ? String(b.id) : '', offline: true }; } catch (e) { return { chyba: tg((e as Error).message) }; }
+    };
+    if (b.id == null || b.cekaNaOdeslani) {
+      // Účet ještě není na serveru, nebo má neodeslané změny: částka by nesedela. QR si složí tablet.
+      return zLokalni();
+    }
+    try {
+      const j = await fetch(`/api/terminal/bills/${b.uid}/qr?format=json&qr=${castka.toFixed(2)}&tip=${tip.toFixed(2)}`, { cache: 'no-store' }).then(okJson);
+      const z = zakladZeSpayd(String(j.spayd ?? ''));
+      if (z && !this.qrZaklad) { this.qrZaklad = z; this.zapis(); }
+      return { spayd: String(j.spayd), vs: String(j.vs ?? b.id), offline: false };
+    } catch (e) {
+      if (e instanceof ApiError) return { chyba: tg(e.message), kod: typeof e.data?.code === 'string' ? e.data.code : undefined };
+      return zLokalni();
+    }
+  }
+
+  /**
+   * Zaplacení účtu. Nejdřív se odešle fronta (server musí mít všechny položky), pak jde platba přímo,
+   * aby obrazovka dostala číslo účtenky a odkaz. Bez spojení se platba zařadí do fronty a obrazovka
+   * řekne, že čeká na odeslání (nikdy ne, že je hotovo).
+   */
+  async zaplat(by: number | null, billUid: string, p: { method: 'cash' | 'qr' | 'mixed'; qr?: number; tendered?: number; tip?: number; customerId?: number | null }, uhrada: Uhrada): Promise<VysledekPlatby> {
+    const lokalni = this.snap.ucty[billUid];
+    if (!lokalni || lokalni.status !== 'open') return { druh: 'chyba', text: tg('Účet už není otevřený.') };
+    await this.odesli();
+    const telo: Record<string, any> = { method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined, actingAs: by ?? undefined };
+    if (!this.snap.fronta.length && !this.snap.offline) {
+      try {
+        const r = await fetch(`/api/terminal/bills/${billUid}/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(telo) }).then(okJson);
+        const bill: TUcet = r.bill;
+        const zaplaceno: Zaplaceno = { uid: billUid, bill, receiptUrl: r.receiptUrl ?? null, change: Number(r.change) || 0, cekaNaOdeslani: false, loyalty: r.loyalty ?? null };
+        this.verze++;
+        const ucty = { ...this.snap.ucty }; delete ucty[billUid];
+        this.set({ ucty, zaplacene: pridejZaplacene(this.snap.zaplacene, zaplaceno), offline: false });
+        void this.obnov();
+        return { druh: 'zaplaceno', zaplaceno };
+      } catch (e) {
+        if (e instanceof ApiError) {
+          // Účet se na serveru mezitím změnil (host objednal u stolu): načíst znovu a nechat obsluhu zkontrolovat.
+          if (e.status === 409) { this.katalogOd = 0; void this.obnov(); }
+          return { druh: 'chyba', text: tg(e.message) };
+        }
+        this.set({ offline: true });
+      }
+    }
+    // Bez spojení (nebo s neodeslanou frontou): platba jde do fronty, lokálně je účet zaplacený.
+    const op = this.dispatch('bill.pay', {
+      billUid, method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined,
+      hotovoLokalne: { hotove: uhrada.hotove, qr: uhrada.qr, zaokrouhleni: uhrada.zaokrouhleni, uctovano: uhrada.uctovano, spropitne: uhrada.spropitne, zmena: p.tendered != null ? Math.max(0, Math.round((p.tendered - uhrada.hotoveCelkem) * 100) / 100) : 0 },
+    }, by);
+    const bill = this.snap.ucty[billUid] ?? { ...lokalni, status: 'paid' as const };
+    const zaplaceno: Zaplaceno = { uid: billUid, bill, receiptUrl: null, change: bill.change ?? 0, cekaNaOdeslani: this.snap.fronta.some(o => o.opId === op.opId), loyalty: null };
+    const ucty = { ...this.snap.ucty }; delete ucty[billUid];
+    this.set({ ucty, zaplacene: pridejZaplacene(this.snap.zaplacene, zaplaceno) });
+    return { druh: 'ceka', zaplaceno };
+  }
+
+  /** Znovu načte stav po akci, kterou server udělal mimo frontu (vrácení účtu apod.). */
+  async pozadujObnovu() { this.katalogOd = 0; await this.obnov(); }
+}
+
+function pridejZaplacene(z: Record<string, Zaplaceno>, n: Zaplaceno): Record<string, Zaplaceno> {
+  const out = { ...z, [n.uid]: n };
+  const klice = Object.keys(out);
+  if (klice.length <= MAX_ZAPLACENYCH) return out;
+  for (const k of klice.slice(0, klice.length - MAX_ZAPLACENYCH)) delete out[k];
+  return out;
+}
+
+/** Odpověď /state z neúplné odpovědi (starší server, ukázka): doplní, co chybí. */
+function normalizujStav(d: any): TStav {
+  return {
+    tables: Array.isArray(d?.tables) ? d.tables : [],
+    bills: Array.isArray(d?.bills) ? d.bills : [],
+    enabled: d?.enabled === true,
+    zdroj: String(d?.zdroj ?? ''),
+    settings: { teamName: '', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: false, receiptFooter: null, ...(d?.settings ?? {}) },
+    can: { ...VYCHOZI_PRAVA, ...(d?.can ?? {}) },
+  };
+}
+
+export const terminalStore = new TerminalStore();
