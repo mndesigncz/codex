@@ -178,14 +178,14 @@ export async function GET(request: Request) {
       // --- POS (Storyous) real revenue, when connected ---
       let posLine: string | null = null;
       try {
-        const { getConnection } = await import('@/lib/storyous');
+        const { pripojeniTrzeb } = await import('@/lib/zdrojTrzeb');
         const { daySummaryFor } = await import('@/lib/posMirror');
-        const conn = await getConnection(Number(team.id));
-        if (conn) {
+        const { conn, ma } = await pripojeniTrzeb(Number(team.id));
+        if (ma) {
           const ps = await daySummaryFor(Number(team.id), today);
-          if (ps.bills > 0) posLine = `Pokladna: ${czk(ps.total)} (${ps.bills} účtenek, hotově ${czk(ps.cash)} / kartou ${czk(ps.card + ps.other)})`;
+          if (ps.bills > 0) posLine = `Pokladna: ${czk(ps.total)} (${ps.bills} účtenek, hotově ${czk(ps.cash)} / ${conn ? 'kartou' : 'QR'} ${czk(ps.card + ps.other)})`;
           // Refunds deserve an eye the same evening, not at the month's end.
-          try {
+          if (conn) try {
             const { listRefunds } = await import('@/lib/storyous');
             const rf = await listRefunds(conn, today);
             if (rf.count > 0) posLine = `${posLine ? posLine + ' · ' : ''}⚠️ ${rf.count}× refundace (${czk(rf.total)})`;

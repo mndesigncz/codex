@@ -308,3 +308,31 @@ export function hostNaCtecce(): any {
     nextTierAt: null, nextTierLabel: null, nextTierUnit: 'visits',
   };
 }
+
+// ---- Editor menu v ukázce: úpravy se drží v paměti stránky (GET /api/menu je po uložení vrací) ----
+let menuStav: any[] | null = null;
+let dalsiPolozka = 900, dalsiSekce = 90, dalsiVariantaMenu = 500;
+const ROZSIRENI_POLOZKY = { onTerminal: true, onMenu: true, color: null, vatRate: null, variants: [] as any[], modifierGroupIds: [] as number[] };
+
+/** Menu pro editor (`GET /api/menu`): menu hostů + pole Terminálu (příznaky, barva, DPH, varianty, příplatky). */
+export function menuEditor(): any[] {
+  if (!menuStav) {
+    menuStav = menuDesky().map(b => ({ ...b, sections: b.sections.map((s: any) => ({ ...s, items: s.items.map((i: any) => ({ ...ROZSIRENI_POLOZKY, ...i })) })) }));
+  }
+  return JSON.parse(JSON.stringify(menuStav));
+}
+
+/** Uložení menu (`PUT /api/menu`): nahradí sekce a položky, novým dá id, variantám taky. */
+export function ulozMenuEditor(telo: any): any | null {
+  menuEditor();
+  const b = menuStav!.find(x => x.id === Number(telo?.id));
+  if (!b) return null;
+  b.sections = (Array.isArray(telo.sections) ? telo.sections : []).map((s: any) => ({
+    ...s, id: s.id ?? dalsiSekce++,
+    items: (Array.isArray(s.items) ? s.items : []).filter((i: any) => String(i?.name ?? '').trim()).map((i: any) => ({
+      ...ROZSIRENI_POLOZKY, ...i, id: i.id ?? dalsiPolozka++,
+      variants: (Array.isArray(i.variants) ? i.variants : []).filter((v: any) => String(v?.name ?? '').trim()).map((v: any) => ({ id: v.id ?? dalsiVariantaMenu++, name: String(v.name).trim(), price: Number(v.price) || 0 })),
+    })),
+  }));
+  return JSON.parse(JSON.stringify(b));
+}

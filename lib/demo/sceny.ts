@@ -55,6 +55,11 @@ export const SCENY = {
     pohled: {},
     popis: 'Tablet u baru: kdo je na směně a co je potřeba udělat',
   },
+  terminal: {
+    vychoziRole: 'kiosk',
+    pohled: { kiosk: 'terminal' },
+    popis: 'Terminál: stoly na mapě, otevřené účty, přidání položek a platba hotově nebo QR',
+  },
 } as const satisfies Record<string, Scena>;
 
 export type IdScenyDema = keyof typeof SCENY;

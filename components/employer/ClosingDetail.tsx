@@ -67,6 +67,8 @@ interface Detail {
   products: { name: string | null; qty: number }[];
   notes: string[];
   day: string;
+  /** Zdroj tržeb podniku: u Terminálu je nehotová tržba QR Platba, ne karta. */
+  zdroj?: 'terminal' | 'partner' | 'none';
 }
 
 const hhmm = dbTimeHM;
@@ -128,6 +130,7 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
   const [d, setD] = useState<Detail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const qr = d?.zdroj === 'terminal';
 
   const load = useCallback(async () => {
     const t = tRef.current;
@@ -189,11 +192,11 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
         ${skryta ? '' : row(t('Skutečný stav kasy'), money(c.closing_cash), true)}
         ${skryta ? '' : row(diff === 0 ? t('Kasa sedí') : diff > 0 ? t('Přebytek') : t('Manko'), (diff > 0 ? '+' : '') + money(diff), true)}
         ${skryta ? '' : Number(c.final_removal) ? row(t('Odvod na konci směny'), '− ' + money(Number(c.final_removal))) + row(t('Zůstalo v kase'), money(cashLeft(c))) : ''}
-        ${skryta ? '' : row(t('Tržba kartou'), money(c.card_revenue))}
+        ${skryta ? '' : row(qr ? t('QR Platba') : t('Tržba kartou'), money(c.card_revenue))}
         ${skryta ? '' : row(t('Spropitné hotově'), money(cashTips))}
-        ${skryta ? '' : row(t('Spropitné kartou'), money(Number(c.tips_card) || 0))}
+        ${skryta ? '' : row(qr ? t('Spropitné QR Platbou') : t('Spropitné kartou'), money(Number(c.tips_card) || 0))}
         ${row(t('Zákazníků'), String(c.customers))}
-        ${d?.pos ? row(t('Pokladna — hotovost'), money(d.pos.cash)) + row(t('Pokladna — karta'), money(d.pos.card)) : ''}
+        ${d?.pos ? row(t('Pokladna — hotovost'), money(d.pos.cash)) + row(qr ? t('Pokladna — QR Platba') : t('Pokladna — karta'), money(d.pos.card)) : ''}
       </tbody></table>
       ${c.notes ? `<p class="note">${esc(t('Poznámka: {text}', { text: c.notes }))}</p>` : ''}`;
     const ok = openPrint({
@@ -290,7 +293,7 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5">
                   <Row label={t('Kasa na začátku')} value={money(c.opening_cash)} />
                   {!skryta && <Row label={t('Tržba hotově')} value={money(c.cash_revenue)} />}
-                  {!skryta && <Row label={t('Tržba kartou')} value={money(c.card_revenue)} />}
+                  {!skryta && <Row label={qr ? t('QR Platba') : t('Tržba kartou')} value={money(c.card_revenue)} />}
                   {!skryta && Array.isArray((c as any).event_breakdown) && (c as any).event_breakdown.length > 0 && (
                     // „Podřadná uzávěrka" akce: kolik z denní tržby spadlo do
                     // okna akce (z účtenek pokladny). Jen rozpis, nic se nemění.
@@ -305,7 +308,7 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
                     </div>
                   )}
                   {!skryta && <Row label={t('Spropitné hotově')} value={money(cashTips)} />}
-                  {!skryta && <Row label={t('Spropitné kartou')} value={money(Number(c.tips_card) || 0)} />}
+                  {!skryta && <Row label={qr ? t('Spropitné QR Platbou') : t('Spropitné kartou')} value={money(Number(c.tips_card) || 0)} />}
                   <Row label={t('Výdaje z kasy')} value={money(c.expenses)} />
                   <Row label={t('Odloženo ven')} value={money(c.cash_removed)} />
                   {payDailyCash && <Row label={cizimVyplata ? t('Výplaty z kasy') : t('Výplata zaměstnance')} value={money(c.self_payout)} />}
@@ -402,16 +405,16 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
                     <Row label={t('Rozdíl hotovost')} value={`${d.pos.diffCash > 0 ? '+' : ''}${money(d.pos.diffCash)}`}
                       tone={d.pos.diffCash === 0 ? undefined : d.pos.diffCash > 0 ? 'plus' : 'minus'} />
                     <div className="border-t border-black/[0.07] my-1" />
-                    <Row label={t('Pokladna — karta')} value={money(d.pos.card)} />
-                    <Row label={t('Uzávěrka — karta')} value={money(d.pos.dayCard)} />
-                    <Row label={t('Rozdíl karta')} value={`${d.pos.diffCard > 0 ? '+' : ''}${money(d.pos.diffCard)}`}
+                    <Row label={qr ? t('Pokladna — QR Platba') : t('Pokladna — karta')} value={money(d.pos.card)} />
+                    <Row label={qr ? t('Uzávěrka — QR Platba') : t('Uzávěrka — karta')} value={money(d.pos.dayCard)} />
+                    <Row label={qr ? t('Rozdíl QR Platba') : t('Rozdíl karta')} value={`${d.pos.diffCard > 0 ? '+' : ''}${money(d.pos.diffCard)}`}
                       tone={d.pos.diffCard === 0 ? undefined : d.pos.diffCard > 0 ? 'plus' : 'minus'} />
                     {(d.pos.other > 0 || d.pos.tips > 0) && (
                       <div className="border-t border-black/[0.07] my-1 pt-1">
                         {d.pos.other > 0 && <Row label={t('Pokladna — jiná platba')} value={money(d.pos.other)} />}
                         {d.pos.tips > 0 && (
                           <Row label={t('Pokladna — spropitné')}
-                            value={`${money(d.pos.tips)} (${t('{hotove} hotově, {kartou} kartou', { hotove: money(d.pos.tipsCash), kartou: money(d.pos.tipsCard) })}${d.pos.tipsOther ? `, ${t('{castka} neurčeno', { castka: money(d.pos.tipsOther) })}` : ''})`} />
+                            value={`${money(d.pos.tips)} (${qr ? t('{hotove} hotově, {qr} QR Platbou', { hotove: money(d.pos.tipsCash), qr: money(d.pos.tipsCard) }) : t('{hotove} hotově, {kartou} kartou', { hotove: money(d.pos.tipsCash), kartou: money(d.pos.tipsCard) })}${d.pos.tipsOther ? `, ${t('{castka} neurčeno', { castka: money(d.pos.tipsOther) })}` : ''})`} />
                         )}
                       </div>
                     )}
@@ -445,6 +448,7 @@ export default function ClosingDetail({ id, onClose, onChanged, payDailyCash, ma
                             )}
                             {m.kind === 'payout' && (m.userName || m.userId != null) && m.note ? ' · ' : ''}
                             {m.note || (m.kind === 'payout' && (m.userName || m.userId != null) ? '' : '—')}
+                            {m.src === 'terminal' && <span className="text-black/45"> · {t('Z Terminálu')}</span>}
                           </span>
                           <span className="shrink-0 font-semibold text-[#16181A] tabular-nums">{spec?.sign === 1 ? '+' : '−'}{money(m.amount)}</span>
                         </div>

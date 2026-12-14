@@ -32,7 +32,7 @@ import http from 'node:http';
 import { browser, tvrdi, konec, BASE, OUT, dokud } from './k68-spolecne.mjs';
 
 const b = await browser();
-const SCENY = ['prehled', 'rozvrh', 'uzaverka', 'sklad', 'ukoly', 'tym', 'kiosk'];
+const SCENY = ['prehled', 'rozvrh', 'uzaverka', 'sklad', 'ukoly', 'tym', 'kiosk', 'terminal'];
 
 /**
  * Zaznamenává každý přístup ke SKUTEČNÉMU úložišti a cookies. Paměťové úložiště a

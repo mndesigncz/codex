@@ -10,7 +10,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
-import { getConnection, menuProducts } from '@/lib/storyous';
+import { menuProducts } from '@/lib/storyous';
+import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
 import { productsFromMirror, soldLines, type SoldLine } from '@/lib/posMirror';
 import { pragueToday } from '@/lib/pragueTime';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -47,8 +48,8 @@ export async function GET(req: NextRequest) {
   const month = String(new URL(req.url).searchParams.get('month') ?? pragueToday().slice(0, 7));
   if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: 'Neplatný měsíc' }, { status: 400 });
 
-  const conn = await getConnection(teamId);
-  if (!conn) return NextResponse.json({ connected: false });
+  const { conn, ma } = await pripojeniTrzeb(teamId);
+  if (!ma) return NextResponse.json({ connected: false });
 
   // ---- what sold ----
   let sales: SoldLine[] = [];
@@ -109,7 +110,8 @@ export async function GET(req: NextRequest) {
     priceById = new Map(Array.from(mirrored.entries()).map(([id, p]) => [id, { price: p.price, category: p.category, name: p.name }]));
   } else {
     try {
-      const products = await menuProducts(conn);
+      // Terminál nemá co stahovat z pokladny — katalog je v zrcadle (pos_products), prázdný = menu bez cen.
+      const products = conn ? await menuProducts(conn) : [];
       priceById = new Map(products.map(p => [p.productId, { price: p.price ?? null, category: p.category ?? null, name: p.name }]));
     } catch { menuError = 'Menu z pokladny se nepodařilo načíst — ceny chybí.'; }
   }

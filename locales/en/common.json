@@ -40,7 +40,6 @@
   "Moje směny|nav": "My shifts",
   "Motiv, písmo a pohyb": "Theme, text size and motion",
   "Nahlášený obsah": "Reported content",
-  "Napojení Storyous": "Storyous connection",
   "Nastala chyba při ukládání.": "Something went wrong while saving.",
   "Nastala chyba při změně hesla.": "Something went wrong while changing the password.",
   "Nastavení": "Settings",
@@ -225,5 +224,7 @@
   "Najít podnik": "Find a place",
   "Moje karty a rezervace": "My cards and reservations",
   "Načítání…": "Loading…",
-  "Pro účetní|nav": "For accountant"
+  "Pro účetní|nav": "For accountant",
+  "Pokladna|nav": "Till",
+  "Zdroj tržeb a Terminál": "Revenue source and Terminal"
 }

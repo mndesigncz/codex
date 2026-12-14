@@ -537,7 +537,7 @@ const UI = {
     titulek: 'Venkovní menu', logo: 'Logo podniku', jazyk: 'Jazyk',
     qrPopisek: 'Menu do mobilu', qrPodtitul: 'Naskenuj a odnes si ho s sebou',
     vyprodano: 'vyprodáno', heslo: 'heslo', poznamka: '*Alergeny a složení na vyžádání u obsluhy',
-    alergeny: 'Alergeny', bezAlergenu: 'Bez alergenu', filtrNapoveda: 'Skrýt položky, které obsahují:',
+    od: 'od', alergeny: 'Alergeny', bezAlergenu: 'Bez alergenu', filtrNapoveda: 'Skrýt položky, které obsahují:',
     filtrZrusit: 'Zrušit výběr', filtrNeuplne: 'Položky bez vyplněných alergenů zůstávají vidět.',
     alergenyNeuplne: 'U některých položek alergeny nejsou vyplněny — zeptejte se obsluhy.',
     denNoc: 'Přepnout den / noc', celaObrazovka: 'Celá obrazovka',
@@ -553,7 +553,7 @@ const UI = {
     titulek: 'Outdoor menu', logo: 'Business logo', jazyk: 'Language',
     qrPopisek: 'Menu on your phone', qrPodtitul: 'Scan it and take it with you',
     vyprodano: 'sold out', heslo: 'password', poznamka: '*Allergens and ingredients on request from our staff',
-    alergeny: 'Allergens', bezAlergenu: 'Allergen filter', filtrNapoveda: 'Hide items that contain:',
+    od: 'from', alergeny: 'Allergens', bezAlergenu: 'Allergen filter', filtrNapoveda: 'Hide items that contain:',
     filtrZrusit: 'Clear selection', filtrNeuplne: 'Items without allergen information stay visible.',
     alergenyNeuplne: 'Allergens are not filled in for some items — please ask our staff.',
     denNoc: 'Switch day / night', celaObrazovka: 'Full screen',
@@ -569,7 +569,7 @@ const UI = {
     titulek: 'Speisekarte', logo: 'Logo des Betriebs', jazyk: 'Sprache',
     qrPopisek: 'Karte aufs Handy', qrPodtitul: 'Scannen und einfach mitnehmen',
     vyprodano: 'ausverkauft', heslo: 'Passwort', poznamka: '*Allergene und Zutaten auf Anfrage beim Service',
-    alergeny: 'Allergene', bezAlergenu: 'Allergenfilter', filtrNapoveda: 'Artikel ausblenden, die enthalten:',
+    od: 'ab', alergeny: 'Allergene', bezAlergenu: 'Allergenfilter', filtrNapoveda: 'Artikel ausblenden, die enthalten:',
     filtrZrusit: 'Auswahl aufheben', filtrNeuplne: 'Artikel ohne Allergenangaben bleiben sichtbar.',
     alergenyNeuplne: 'Bei manchen Artikeln sind die Allergene nicht angegeben – bitte fragen Sie das Servicepersonal.',
     denNoc: 'Tag / Nacht umschalten', celaObrazovka: 'Vollbild',
@@ -585,7 +585,7 @@ const UI = {
     titulek: 'Vonkajšie menu', logo: 'Logo podniku', jazyk: 'Jazyk',
     qrPopisek: 'Menu do mobilu', qrPodtitul: 'Naskenuj a odnes si ho so sebou',
     vyprodano: 'vypredané', heslo: 'heslo', poznamka: '*Alergény a zloženie na požiadanie u obsluhy',
-    alergeny: 'Alergény', bezAlergenu: 'Filter alergénov', filtrNapoveda: 'Skryť položky, ktoré obsahujú:',
+    od: 'od', alergeny: 'Alergény', bezAlergenu: 'Filter alergénov', filtrNapoveda: 'Skryť položky, ktoré obsahujú:',
     filtrZrusit: 'Zrušiť výber', filtrNeuplne: 'Položky bez vyplnených alergénov zostávajú viditeľné.',
     alergenyNeuplne: 'Pri niektorých položkách nie sú alergény vyplnené — opýtajte sa obsluhy.',
     denNoc: 'Prepnúť deň / noc', celaObrazovka: 'Celá obrazovka',
@@ -601,7 +601,7 @@ const UI = {
     titulek: 'Menu plenerowe', logo: 'Logo lokalu', jazyk: 'Język',
     qrPopisek: 'Menu na telefon', qrPodtitul: 'Zeskanuj i zabierz je ze sobą',
     vyprodano: 'wyprzedane', heslo: 'hasło', poznamka: '*Alergeny i skład na życzenie u obsługi',
-    alergeny: 'Alergeny', bezAlergenu: 'Filtr alergenów', filtrNapoveda: 'Ukryj pozycje, które zawierają:',
+    od: 'od', alergeny: 'Alergeny', bezAlergenu: 'Filtr alergenów', filtrNapoveda: 'Ukryj pozycje, które zawierają:',
     filtrZrusit: 'Wyczyść wybór', filtrNeuplne: 'Pozycje bez podanych alergenów pozostają widoczne.',
     alergenyNeuplne: 'Przy niektórych pozycjach nie podano alergenów — prosimy zapytać obsługę.',
     denNoc: 'Przełącz dzień / noc', celaObrazovka: 'Pełny ekran',
@@ -715,8 +715,11 @@ function render(){
         '<div class="row">' +
           '<span class="name">' + cz(p.name) + stitky + '</span>' +
           '<span class="dots" aria-hidden="true"></span>' +
-          '<span class="price">' + cenaHtml(p.price) + '</span>' +
+          '<span class="price">' + (Array.isArray(p.varianty) && p.varianty.length ? esc(T('od')) + ' ' : '') + cenaHtml(p.price) + '</span>' +
         '</div>' +
+        (Array.isArray(p.varianty) && p.varianty.length
+          ? '<p class="desc">' + p.varianty.map(v => cz(v.name) + ' ' + cenaHtml(v.price)).join(' · ') + '</p>'
+          : '') +
         (p.desc ? '<p class="desc">' + cz(p.desc) + '</p>' : '') +
         algHtml +
       '</li>';

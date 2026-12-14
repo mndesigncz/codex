@@ -99,7 +99,7 @@ export const ZACHAZENI_TABULEK: Record<string, Zachazeni> = {
   extra_claims: 'smazat',
   daily_reports: 'ponechat', recipes: 'ponechat', guides: 'ponechat', procedures: 'ponechat', polls: 'ponechat',
   stocktakes: 'ponechat', share_links: 'ponechat', menu_boards: 'ponechat', roles: 'ponechat', role_upravy: 'ponechat',
-  pos_bills: 'ponechat', client_broadcasts: 'ponechat', client_pravidla_verze: 'ponechat',
+  pos_bills: 'ponechat', terminal_bills: 'ponechat', terminal_bill_items: 'ponechat', terminal_cash_moves: 'ponechat', client_broadcasts: 'ponechat', client_pravidla_verze: 'ponechat',
   // stav publikování rozvrhu (kolo 7): kdo publikoval, zůstane anonymně jako u směn
   schedule_publications: 'ponechat',
   // výplaty (kolo 8): označení „vyplaceno“ a uzavřená období jsou účetní záznam podniku; autor zůstane anonymní
@@ -149,7 +149,9 @@ export const TYMOVE_TABULKY = [
   'receipts', 'announcements', 'time_off_requests', 'orders', 'suggestions', 'shift_reviews', 'billing_interest', 'share_links',
   'menu_boards', 'shift_review_items', 'stocktakes', 'suppliers', 'rewards_catalog', 'reward_redemptions', 'wage_adjustments', 'point_awards', 'team_members', 'roles',
   'role_upravy', 'polls', 'audit_log', 'events', 'pos_connections', 'pos_product_map', 'pos_sales', 'pos_processed_bills',
-  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'item_recipes', 'purchase_flags', 'client_profiles', 'client_tables',
+  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops',
+  'eet_certificates', 'eet_records',
+  'menu_item_variants', 'menu_modifier_groups', 'menu_modifiers', 'menu_item_modifier_groups', 'item_recipes', 'purchase_flags', 'client_profiles', 'client_tables',
   'client_memberships', 'client_reservations', 'client_orders', 'client_coupons', 'client_coupon_claims', 'client_loyalty_ledger',
   'client_stamp_progress', 'client_stamp_events', 'client_scan_actions', 'client_kasa_idem', 'client_stamp_campaigns', 'client_bill_awards', 'client_groups', 'client_group_members', 'client_reviews',
   'client_broadcasts', 'client_pravidla_verze', 'client_member_notes', 'client_automatizace', 'client_automatizace_log', 'client_promos', 'client_banners', 'client_banner_stats', 'rozlozeni_stranek', 'content_reports', 'client_importy', 'client_vouchers', 'client_voucher_uses', 'client_bonus_rules',
@@ -281,6 +283,7 @@ export function planUzivatele(u: { id: number; email: string; role: string; hash
     k.push(volitelny('odpojit a zablokovat fyzické karty hosta', `UPDATE client_card_aliases SET customer_id = NULL, stav = 'blokovana', blocked_at = NOW() WHERE customer_id = $1`, [id]));
     // Účet v pokladně patří podniku; jen se odpojí od hosta, kterého k němu věrnost přiřadila.
     k.push(volitelny('odpojit účty z pokladny od hosta', `UPDATE pos_bills SET customer_id = NULL WHERE customer_id = $1`, [id]));
+    k.push(volitelny('odpojit účty z Terminálu od hosta', `UPDATE terminal_bills SET customer_id = NULL WHERE customer_id = $1`, [id]));
     // Budoucí rezervace se zruší (podnik s nimi nepočítá s anonymem), minulým zmizí poznámka.
     k.push(volitelny('zrušit budoucí rezervace', `UPDATE client_reservations SET status = 'cancelled', note = NULL WHERE customer_id = $1 AND date >= $2 AND status IN ('requested', 'confirmed')`, [id, u.dnes]));
     k.push(volitelny('vymazat poznámky rezervací', `UPDATE client_reservations SET note = NULL WHERE customer_id = $1`, [id]));

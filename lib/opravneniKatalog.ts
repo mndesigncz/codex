@@ -1625,6 +1625,62 @@ export const KATALOG: Opravneni[] = [
   ]
  },
  {
+  "id": "terminal.prodavat",
+  "oblast": "Pokladna",
+  "nazev": "Prodávat na Terminálu",
+  "popis": "Otevřít účet, přidat položky, přijmout platbu hotově nebo QR Platbou a vydat účtenku v Terminálu (vlastní pokladna Managera).",
+  "citlivost": "střední",
+  "vyzaduje": []
+ },
+ {
+  "id": "terminal.storno",
+  "oblast": "Pokladna",
+  "nazev": "Storno na Terminálu",
+  "popis": "Stornovat položku nebo celý účet s důvodem a vrátit zaplacený účet.",
+  "citlivost": "vysoká",
+  "vyzaduje": [
+   "terminal.prodavat"
+  ]
+ },
+ {
+  "id": "terminal.sleva",
+  "oblast": "Pokladna",
+  "nazev": "Slevy na Terminálu",
+  "popis": "Dát slevu (procenta nebo částku) na položku nebo celý účet.",
+  "citlivost": "vysoká",
+  "vyzaduje": [
+   "terminal.prodavat"
+  ]
+ },
+ {
+  "id": "terminal.presun",
+  "oblast": "Pokladna",
+  "nazev": "Přesun a rozdělení účtu",
+  "popis": "Přesunout položky na jiný stůl nebo účet a rozdělit účet na víc plateb.",
+  "citlivost": "nízká",
+  "vyzaduje": [
+   "terminal.prodavat"
+  ]
+ },
+ {
+  "id": "terminal.pokladna",
+  "oblast": "Pokladna",
+  "nazev": "Vklad a výběr hotovosti",
+  "popis": "Zapsat vklad do pokladny nebo výběr z ní a vidět přehled dne (hotově, QR, počet účtů).",
+  "citlivost": "střední",
+  "vyzaduje": [
+   "terminal.prodavat"
+  ]
+ },
+ {
+  "id": "terminal.nastavit",
+  "oblast": "Pokladna",
+  "nazev": "Nastavit Terminál",
+  "popis": "Zdroj tržeb podniku (Terminál, pokladna partnera, žádná), účet pro QR Platbu, plátcovství DPH, patička účtenky a údaje pro EET.",
+  "citlivost": "vysoká",
+  "vyzaduje": []
+ },
+ {
   "id": "podnik.nastaveni",
   "oblast": "Nastavení podniku",
   "nazev": "Nastavení podniku",
@@ -1864,6 +1920,12 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "stoly.qr",
    "stoly.upravit",
    "stoly.zobrazit",
+   "terminal.nastavit",
+   "terminal.pokladna",
+   "terminal.presun",
+   "terminal.prodavat",
+   "terminal.sleva",
+   "terminal.storno",
    "tresty.sazebnik",
    "tresty.udelit",
    "tresty.zobrazit_tym",
@@ -2001,6 +2063,11 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "sklad.zobrazit",
    "stoly.qr",
    "stoly.zobrazit",
+   "terminal.pokladna",
+   "terminal.presun",
+   "terminal.prodavat",
+   "terminal.sleva",
+   "terminal.storno",
    "tresty.sazebnik",
    "tresty.udelit",
    "tresty.zobrazit_tym",
@@ -2058,6 +2125,8 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "sklad.navrhnout",
    "sklad.zapsat_stav",
    "sklad.zobrazit",
+   "terminal.presun",
+   "terminal.prodavat",
    "uzaverky.mazat_vlastni",
    "uzaverky.predavka",
    "uzaverky.vytvorit",
@@ -2215,6 +2284,9 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "sklad.navrhnout",
    "sklad.zapsat_stav",
    "sklad.zobrazit",
+   "terminal.pokladna",
+   "terminal.presun",
+   "terminal.prodavat",
    "ukoly.plnit",
    "ukoly.zobrazit_tym",
    "uzaverky.predavka",

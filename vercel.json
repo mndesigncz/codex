@@ -1,6 +1,8 @@
 {
   "framework": "nextjs",
-  "regions": ["fra1"],
+  "regions": [
+    "fra1"
+  ],
   "buildCommand": "npm run build",
   "installCommand": "npm install",
   "crons": [
@@ -47,6 +49,10 @@
     {
       "path": "/api/ucetni/cron",
       "schedule": "17 5 3-10 * *"
+    },
+    {
+      "path": "/api/eet/cron",
+      "schedule": "50 4 * * *"
     }
   ]
 }

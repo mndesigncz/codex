@@ -36,6 +36,8 @@ export interface ZalozkaTabletu {
 
 /** Záložky v pořadí, jak jdou v pásu nahoře. Klíče jsou z KIOSK_BILA_LISTINA (lib/opravneni.ts). */
 export const ZALOZKY_TABLETU = [
+  // Terminál (vlastní pokladna) je první, ale na tabletu se kreslí jen u podniku s pos_mode = terminal (KioskApp).
+  { id: 'terminal',   icon: 'coins',     klic: 'terminal.prodavat' },
   { id: 'shift',      icon: 'clock' },
   { id: 'tasks',      icon: 'check',     klic: 'ukoly.zobrazit_tym' },
   { id: 'procedures', icon: 'clipboard', klic: 'postupy.zobrazit' },

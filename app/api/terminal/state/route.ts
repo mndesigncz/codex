@@ -1,0 +1,36 @@
+// Terminál: stav pro obrazovku Stoly — stoly s otevřenými účty, seznam otevřených účtů, nastavení a oprávnění.
+import { NextResponse } from 'next/server';
+import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
+import { stavTerminalu, nastaveniTerminalu } from '@/lib/terminalUctyDb';
+import { ibanZVstupu } from '@/lib/spayd';
+import { kdoJedna } from '@/lib/terminalRoute';
+import { eetProTablet } from '@/lib/terminalEet';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request) {
+  const c = await pozaduj('terminal.prodavat');
+  if (jeOdpoved(c)) return c;
+  const [zdroj, n, stav] = await Promise.all([zdrojTrzeb(c.teamId), nastaveniTerminalu(c.teamId), stavTerminalu(c.teamId)]);
+  // `can` ukazuje, co smí JEDNAJÍCÍ osoba: za tabletem odpíchnutý člověk (?actingAs= nebo cookie), jinak přihlášený.
+  const kdo = await kdoJedna(c, req, new URL(req.url).searchParams.get('actingAs'));
+  const o = c.role.opravneni;
+  const eet = await eetProTablet(c.teamId, n); // null, když je EET vypnuté; `aktivni` říká, jestli evidence opravdu běží
+  return NextResponse.json({
+    ...stav,
+    teamId: c.teamId,
+    enabled: zdroj === 'terminal',
+    eet,
+    zdroj,
+    settings: {
+      teamName: n.nazev, currency: n.mena, vatPayer: n.vatPayer, cashRounding: n.cashRounding,
+      qrReady: !!ibanZVstupu(n.payIban), receiptFooter: n.receiptFooter,
+    },
+    can: {
+      sell: true, storno: kdo.prava.storno, discount: kdo.prava.sleva, move: kdo.prava.presun,
+      cash: kdo.prava.pokladna, settings: o.has('terminal.nastavit'),
+      prices: o.has('menu.ceny'), soldOut: o.has('menu.vyprodano'), editMenu: o.has('menu.upravit'),
+    },
+  });
+}

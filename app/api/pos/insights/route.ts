@@ -13,7 +13,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
-import { getConnection } from '@/lib/storyous';
+import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
+import { jeVraceniTerminalu } from '@/lib/terminalPravidla';
 import { billsOfDays } from '@/lib/posMirror';
 import { pragueHourOf, pragueDayOf, dayPlus, businessDayOf, NIGHT_CUTOFF_HOUR } from '@/lib/pragueTime';
 import { czCount } from '@/lib/czech';
@@ -38,8 +39,8 @@ export async function GET(req: NextRequest) {
   if (tarif) return tarif;
   // Texty rad ukazují částky a prahy v měně podniku, ne natvrdo v korunách.
   const mena = await menaPodniku(u.team_id);
-  const conn = await getConnection(u.team_id);
-  if (!conn) return NextResponse.json({ connected: false });
+  const { ma } = await pripojeniTrzeb(u.team_id);
+  if (!ma) return NextResponse.json({ connected: false });
 
   const month = String(new URL(req.url).searchParams.get('month') ?? '');
   if (!/^\d{4}-\d{2}$/.test(month)) return NextResponse.json({ error: 'Neplatný měsíc' }, { status: 400 });
@@ -71,7 +72,8 @@ export async function GET(req: NextRequest) {
       if (!b.refunded && bizDay >= from && bizDay < till) {
         const cur = posByDay.get(bizDay) ?? { cash: 0, card: 0, total: 0, bills: 0 };
         cur.cash += b.buckets.cash; cur.card += b.buckets.card + b.buckets.other;
-        cur.total += price; cur.bills++;
+        // Vrácení z Terminálu (záporná účtenka) snižuje tržbu, ale není další účet.
+        cur.total += price; if (!jeVraceniTerminalu(b)) cur.bills++;
         posByDay.set(bizDay, cur);
       }
 
@@ -79,6 +81,7 @@ export async function GET(req: NextRequest) {
       // s tím, co ukazuje pokladna sama.
       if (calDay != null && (calDay < from || calDay >= till)) continue;
       if (b.refunded) { refundCount++; refundTotal += price; continue; }
+      if (jeVraceniTerminalu(b)) { refundCount++; refundTotal += -price; total += price; tips += b.tips; if (h != null) hours[h] += price; continue; }
       bills++;
       total += price;
       tips += b.tips;

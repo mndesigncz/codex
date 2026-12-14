@@ -140,6 +140,7 @@ export const ZELENE = [
   'k78-rozvrh-sklad',
   'k78-spolecne',
   'k73-sirky',
+  'terminal',
   'tisk-nahled',
   'ctecka',
   'k88-ctecka',
@@ -208,6 +209,8 @@ export const ZELENE = [
   'sprava-host',
   // podklady pro účetní (2026-11): pohled Pro účetní, náhled, ZIP, odkaz, e-mail, nastavení; doklad u příjmu objednávky
   'ucetni-export',
+  // Terminál (2026-12): správa pro vedení v ukázce — Nastavení → Pokladna (zdroj tržeb, účet, QR) a editor menu (varianty, příplatky)
+  'terminal-nastaveni',
 ];
 
 const MIMO = new Set(['spust', 'pruchod', 'cookie-role', 'fixtury-k53', 'fixtury-navody', 'k68-spolecne', 'k69-mereni-jadro', 'import-karticka', 'w1-razitka', 'w5-host-bannery', 'poukazy', 'urovne', 'bannery', 'bannery-sprava', 'pruchod-hloubka', 'razitka-kasa', 'vernost-pravidla', 'w6-poukazy-bannery', 'k81-clenove-zpravy', 'preteceni-jadro']);

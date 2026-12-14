@@ -31,7 +31,8 @@ export default function ({ eq, ok }: Testy) {
   ok('záložky: Směna klíč nemá (tam se píchá), ostatní ano', zalozky.filter(z => !z.klic).map(z => z.id).join() === 'shift' && klice.length === zalozky.length - 1);
   eq('záložky: Sklad má sklad.zobrazit, Uzávěrka uzaverky.vytvorit', zalozky.filter(z => z.id === 'inventory' || z.id === 'closing').map(z => z.klic), ['sklad.zobrazit', 'uzaverky.vytvorit']);
   const bezSkladu = viditelneZalozky(ZALOZKY_TABLETU, k => k !== 'sklad.zobrazit');
-  eq('záložky: role bez sklad.zobrazit nemá Sklad, pořadí ostatních drží', bezSkladu.map(z => z.id), ['shift', 'tasks', 'procedures', 'orders', 'closing', 'guides']);
+  eq('záložky: role bez sklad.zobrazit nemá Sklad, pořadí ostatních drží', bezSkladu.map(z => z.id), ['terminal', 'shift', 'tasks', 'procedures', 'orders', 'closing', 'guides']);
+  eq('záložky: Terminál je první a chce terminal.prodavat', [ZALOZKY_TABLETU[0].id, (ZALOZKY_TABLETU[0] as ZalozkaTabletu).klic], ['terminal', 'terminal.prodavat']);
   eq('záložky: před načtením oprávnění (smi = ano) jsou všechny', viditelneZalozky(ZALOZKY_TABLETU, () => true).length, ZALOZKY_TABLETU.length);
   eq('záložky: role jen s dochazka.tablet má jen Směnu', viditelneZalozky(ZALOZKY_TABLETU, () => false).map(z => z.id), ['shift']);
   eq('záložky: aktivní Sklad po odebrání klíče → Směna', zalozkaPoOmezeni('inventory', bezSkladu), 'shift');

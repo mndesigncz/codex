@@ -14,6 +14,7 @@ import { tvarOdpovedi, vyresRozlozeni, zVychozich } from '@/lib/widgety/rozlozen
 import type { Divak, PolozkaRozlozeni, RadekRozlozeni } from '@/lib/widgety/typy';
 import { ROZLOZENI_DEMA } from '../data/rozlozeni';
 import { casDnes, posunDen } from '../cas';
+import { demoPosSouhrn } from './terminal';
 import { detailAkce, popisAkce } from '@/lib/auditPopisky';
 
 const PLAN = planInfoOf({ plan: 'max', subscription_status: 'active', subscription_interval: 'month', had_subscription: true });
@@ -32,7 +33,8 @@ export function mojeRole(stav: DemoStav) {
     // Předplatné a fakturace jsou prodej, ne ukázka provozu: záložka Nastavení →
     // Předplatné (ceny, „Předplatit", odkaz na doporučení) se bez tohoto
     // oprávnění nevykreslí a nic v ukázce nevede k platbě.
-    opravneni: r.opravneni.filter(k => !OPRAVNENI_MIMO_UKAZKU.has(k)),
+    // Tablet v ukázce prodává přes Terminál (bílá listina tabletu: prodávat, přesouvat, pokladna); role z fixtur sond je ještě nezná.
+    opravneni: [...new Set([...r.opravneni.filter(k => !OPRAVNENI_MIMO_UKAZKU.has(k)), ...(r.typ === 'kiosk' ? ['terminal.prodavat', 'terminal.presun', 'terminal.pokladna'] : [])])],
   };
 }
 
@@ -191,7 +193,7 @@ export const zaklad: Obsluha = (p, k) => {
   }
 
   // ---- Pokladna ----
-  if (cesta === '/api/pos/summary') return ok(posSouhrn());
+  if (cesta === '/api/pos/summary') return ok(demoPosSouhrn(p.q.get('date') ?? '') ?? posSouhrn());
   if (cesta === '/api/pos' && metoda === 'GET') {
     return ok({ connected: true, placeName: NAZEV_PODNIKU, merchantId: 'ukazka', clientIdMasked: 'ukaz…0001' });
   }

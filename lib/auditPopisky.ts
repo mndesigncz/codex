@@ -157,6 +157,12 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'pos.connect': 'Připojena kasa',
   'pos.disconnect': 'Odpojena kasa',
   'pos.sync': 'Odepsány prodeje ze skladu',
+  'terminal.storno': 'Storno položky v Terminálu',
+  'terminal.storno_uctu': 'Storno účtu v Terminálu',
+  'terminal.vraceni': 'Vrácen zaplacený účet v Terminálu',
+  'terminal.sleva': 'Sleva v Terminálu',
+  'eet.certifikat_nahran': 'Nahrán certifikát pokladny pro EET',
+  'eet.certifikat_smazan': 'Smazán certifikát pokladny pro EET',
   'pos.recipe': 'Změněna receptura produktu z kasy',
   'pos.recipe.navrh': 'Navržena úprava receptury z kasy',
   'pos.recipe.schvaleno': 'Schválen návrh úpravy receptury',
@@ -331,7 +337,7 @@ export const OBLASTI_AUDITU: Readonly<Record<string, OblastAuditu>> = {
   // sklad, dodavatelé, účtenky
   inventory: 'sklad', supplier: 'sklad', receipt: 'sklad', order: 'sklad',
   // kasa a menu
-  pos: 'kasa', menu: 'kasa',
+  pos: 'kasa', menu: 'kasa', terminal: 'kasa', eet: 'kasa',
   // podklady pro účetní (export, odkaz, e-mail)
   ucetni: 'kasa',
   // uzávěrky

@@ -6,6 +6,7 @@ import { neon } from '@neondatabase/serverless';
 import { checkCron } from '@/lib/cronAuth';
 import { runFullSync, syncMenu } from '@/lib/posMirror';
 import { getConnection } from '@/lib/storyous';
+import { zdrojTrzeb, tymyTerminalu } from '@/lib/zdrojTrzeb';
 import { poDavkach } from '@/lib/cronDavky';
 import { zapisBehCronu } from '@/lib/cronSouhrn';
 
@@ -19,7 +20,12 @@ export async function GET(request: Request) {
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
   let teams: any[] = [];
-  try { teams = await sql`SELECT team_id FROM pos_connections`; } catch (e) {
+  try {
+    // Podniky s Terminálem nemají pos_connections: z pokladny se nic nestahuje, ale odpis skladu se dožene.
+    const terminaly = await tymyTerminalu();
+    teams = await sql`SELECT team_id FROM pos_connections`;
+    teams = [...teams.filter((t: any) => !terminaly.includes(Number(t.team_id))), ...terminaly.map(id => ({ team_id: id }))];
+  } catch (e) {
     // Bez tabulky (nemigrovaná databáze) není co synchronizovat — ale ať je to v logu.
     console.error('pos/cron: seznam připojení se nenačetl', (e as { code?: string })?.code ?? e);
     return NextResponse.json({ ok: true, teams: 0 });
@@ -31,7 +37,7 @@ export async function GET(request: Request) {
   const davky = await poDavkach(teams, async (t: any) => {
     const teamId = Number(t.team_id);
     try {
-      const conn = await getConnection(teamId);
+      const conn = (await zdrojTrzeb(teamId)) === 'partner' ? await getConnection(teamId) : null;
       if (conn) { try { await syncMenu(teamId, conn, true); } catch { /* menu zvlášť */ } }
       const r = await runFullSync(teamId, null, { force: true });
       out.push({ teamId, ...r.bills, writeOff: r.writeOff?.processed ?? null });

@@ -4,6 +4,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { getConnection } from './storyous';
+import { zdrojTrzeb } from './zdrojTrzeb';
 import { audit } from './audit';
 import { ensureProductionTasks } from './production';
 import { pragueToday, dayPlus } from './pragueTime';
@@ -19,8 +20,10 @@ const sql = neon(process.env.DATABASE_URL!);
 const WRITE_OFF_WINDOW_DAYS = 7;
 
 export async function runPosSync(teamId: number, userId: number | null, force = false) {
-  const conn = await getConnection(teamId);
-  if (!conn) return { connected: false as const };
+  // Zdroj tržeb: Terminál píše pos_bills sám (bez připojení ke Storyous), partner potřebuje připojení.
+  const zdroj = await zdrojTrzeb(teamId);
+  if (zdroj === 'none') return { connected: false as const };
+  if (zdroj === 'partner' && !(await getConnection(teamId))) return { connected: false as const };
 
   // Večerní souhrn synchronizuje bez přihlášeného člověka. Historie skladu si
   // radši vezme vedoucího týmu, ať u pohybu někdo stojí.
@@ -34,10 +37,20 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
     } catch { /* zůstane null */ }
   }
 
+  let drziZamek = false;
   // Zámek + škrticí klapka v jednom atomickém kroku: běží jen ten, kdo posune
   // last_sync_at. Dva odpisy vedle sebe by tytéž účtenky odepsaly dvakrát.
   try {
-    const claimed = force
+    const claimed = zdroj === 'terminal'
+      // Terminál nemá řádek v pos_connections; zámek drží teams.terminal_sync_at jako ZAPŮJČENÝ po dobu běhu (2 min,
+      // na konci se uvolní do 5s škrticí klapky). Odpis NENÍ idempotentní (absolutní stav skladu, přičítání do pos_sales),
+      // takže dva souběžné běhy nesmějí nikdy vzít tytéž účtenky.
+      ? await sql`
+          UPDATE teams SET terminal_sync_at = NOW()
+          WHERE id = ${teamId}
+            AND (terminal_sync_at IS NULL OR terminal_sync_at < NOW() - INTERVAL '120 seconds')
+          RETURNING id`
+      : force
       ? await sql`
           UPDATE pos_connections SET last_sync_at = NOW()
           WHERE team_id = ${teamId}
@@ -49,8 +62,21 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
             AND (last_sync_at IS NULL OR last_sync_at < NOW() - INTERVAL '3 minutes')
           RETURNING team_id`;
     if (!claimed.length) return { connected: true as const, throttled: true as const };
+    drziZamek = zdroj === 'terminal';
   } catch { /* sloupec chybí — jede se dál */ }
 
+  try {
+    return await odepisProdeje(teamId, actor, zdroj);
+  } finally {
+    // Zapůjčený zámek Terminálu se uvolní hned po běhu, ale tak, aby další běh přišel nejdřív za 5 s (škrticí klapka).
+    if (drziZamek) {
+      try { await sql`UPDATE teams SET terminal_sync_at = NOW() - INTERVAL '115 seconds' WHERE id = ${teamId}`; } catch { /* zámek vyprší sám */ }
+    }
+  }
+}
+
+/** Vlastní odpis (běží jen s držením zámku). */
+async function odepisProdeje(teamId: number, actor: number | null, zdroj: 'terminal' | 'partner') {
   let mappings: any[] = [];
   try {
     mappings = await sql`SELECT product_id, item_id, amount_per_sale FROM pos_product_map WHERE team_id = ${teamId}`;
@@ -150,7 +176,7 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
       WHERE id = ${itemId} AND team_id = ${teamId}`);
     writes.push(sql`
       INSERT INTO inventory_log (item_id, user_id, old_quantity, new_quantity, old_open, new_open, note, created_at)
-      VALUES (${itemId}, ${actor}, ${oldQty}, ${next.qty}, ${oldOpen}, ${pkg > 0 ? next.open : null}, ${'Prodej (Storyous)'}, NOW())`);
+      VALUES (${itemId}, ${actor}, ${oldQty}, ${next.qty}, ${oldOpen}, ${pkg > 0 ? next.open : null}, ${zdroj === 'terminal' ? 'Prodej (Terminál)' : 'Prodej (Storyous)'}, NOW())`);
     deducted.push({ name: it.name, amount });
   }
   // Značky účtenek jedním příkazem (max. 400 účtenek na průchod), ať zápis

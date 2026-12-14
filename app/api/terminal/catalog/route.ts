@@ -1,0 +1,26 @@
+// Terminál: katalog pro tablet — oddíly menu → položky s variantami (velikostmi) a skupinami příplatků.
+// `?all=1` (jen s menu.upravit) vrátí i položky skryté z Terminálu, pro editor.
+import { NextResponse } from 'next/server';
+import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
+import { nactiKatalog, zrcadliKatalog } from '@/lib/terminalKatalog';
+
+export const dynamic = 'force-dynamic';
+
+/** Zrcadlo do pos_products se při čtení katalogu dorovná nejvýš jednou za minutu na podnik. */
+const zrcadleno = new Map<number, number>();
+
+export async function GET(req: Request) {
+  const c = await pozaduj('terminal.prodavat');
+  if (jeOdpoved(c)) return c;
+  const vse = new URL(req.url).searchParams.get('all') === '1';
+  if (vse && !c.role.opravneni.has('menu.upravit')) {
+    return NextResponse.json({ error: 'Na úpravu menu nemáš oprávnění.' }, { status: 403 });
+  }
+  const katalog = await nactiKatalog(c.teamId, { vse });
+  if ((zrcadleno.get(c.teamId) ?? 0) < Date.now() - 60_000 && (await zdrojTrzeb(c.teamId)) === 'terminal') {
+    zrcadleno.set(c.teamId, Date.now());
+    try { await zrcadliKatalog(c.teamId); } catch { /* receptury a marže se dorovnají příště */ }
+  }
+  return NextResponse.json(katalog);
+}

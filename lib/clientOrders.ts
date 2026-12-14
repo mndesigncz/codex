@@ -13,6 +13,7 @@ import { poznamkaRazitek } from './bonusAkce';
 import { sql, award, stampVisit, ensureProfile } from './client';
 import { clenoveSOpravnenim } from './opravneniDb';
 import { normName } from './menuPos';
+import { zdrojTrzeb } from './zdrojTrzeb';
 import { getConnection, createTableOrder, confirmTableOrder, tableOrderState, StoryousError } from './storyous';
 import { notifyUser, notifyUsers } from './push';
 import { pragueToday, pragueDayOf, parseDbTime } from './pragueTime';
@@ -91,6 +92,19 @@ export async function buildLines(teamId: number, menuSlug: string | null, lines:
     SELECT i.id, i.name, i.price, i.sold_out, i.pos_product_id FROM menu_items i
     JOIN menu_sections s ON s.id = i.section_id WHERE s.board_id = ${board.id} AND i.id = ANY(${ids})` as any[];
   const byId = new Map(rows.map(r => [Number(r.id), r]));
+  // Položka s velikostmi (Terminál) se přes web objednat nedá: host by zaplatil cenu bez výběru velikosti.
+  // Skrytá z menu (on_menu = false) taky ne. Bez migrace Terminálu se nic z toho nehlídá.
+  try {
+    const zakazane = await sql`
+      SELECT i.id FROM menu_items i JOIN menu_sections s ON s.id = i.section_id
+      WHERE s.board_id = ${board.id} AND i.id = ANY(${ids})
+        AND (i.on_menu = FALSE OR EXISTS (SELECT 1 FROM menu_item_variants v WHERE v.item_id = i.id))` as any[];
+    const zakazId = new Set(zakazane.map(r => Number(r.id)));
+    for (const l of lines) {
+      const r = byId.get(Math.trunc(Number(l.id)));
+      if (r && zakazId.has(Number(r.id))) return { lines: [], total: 0, error: `${r.name} se objednává u obsluhy.` };
+    }
+  } catch { /* sloupce a tabulky Terminálu ještě nejsou */ }
   const out: OrderLine[] = [];
   for (const l of lines) {
     const r = byId.get(Math.trunc(Number(l.id)));
@@ -132,6 +146,14 @@ export async function sendToPos(teamId: number, id: number): Promise<{ posOk: bo
           pos_state = COALESCE(${state}, pos_state), updated_at = NOW()
       WHERE id = ${id}`;
   };
+
+  // Zdroj tržeb Terminál: objednávka padne na otevřený účet stolu (položky 'guest'), ne do Storyous.
+  if ((await zdrojTrzeb(teamId)) === 'terminal') {
+    const { pridejObjednavkuNaUcet } = await import('./terminalHost');
+    const r = await pridejObjednavkuNaUcet(teamId, o as any);
+    await save(r.note, r.ok && r.billId ? `mgr-bill-${r.billId}` : null, r.ok ? 'TERMINAL' : null);
+    return { posOk: r.ok, posNote: r.note };
+  }
 
   const conn = await getConnection(teamId);
   if (!conn) {
@@ -280,6 +302,8 @@ export async function setOrderStatus(teamId: number, id: number, next: string): 
 /** Dotáhne stav z pokladny pro potvrzenou objednávku (pokladna může zamítnout). */
 export async function refreshPosState(teamId: number, order: any): Promise<string | null> {
   if (!order?.storyous_order_id || order.status !== 'confirmed') return order?.pos_state ?? null;
+  // Objednávka na účtu Terminálu nemá stav v cizí pokladně.
+  if (String(order.storyous_order_id).startsWith('mgr-')) return order.pos_state ?? null;
   try {
     const conn = await getConnection(teamId);
     if (!conn) return order.pos_state ?? null;

@@ -40,7 +40,6 @@
   "Moje směny|nav": "Meine Schichten",
   "Motiv, písmo a pohyb": "Design, Schrift und Bewegung",
   "Nahlášený obsah": "Gemeldete Inhalte",
-  "Napojení Storyous": "Storyous-Anbindung",
   "Nastala chyba při ukládání.": "Beim Speichern ist ein Fehler aufgetreten.",
   "Nastala chyba při změně hesla.": "Beim Ändern des Passworts ist ein Fehler aufgetreten.",
   "Nastavení": "Einstellungen",
@@ -225,5 +224,7 @@
   "Najít podnik": "Betrieb finden",
   "Moje karty a rezervace": "Meine Karten und Reservierungen",
   "Načítání…": "Wird geladen …",
-  "Pro účetní|nav": "Für Buchhaltung"
+  "Pro účetní|nav": "Für Buchhaltung",
+  "Pokladna|nav": "Kasse",
+  "Zdroj tržeb a Terminál": "Umsatzquelle und Terminal"
 }
