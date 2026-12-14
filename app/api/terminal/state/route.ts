@@ -4,13 +4,16 @@ import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
 import { stavTerminalu, nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { ibanZVstupu } from '@/lib/spayd';
+import { kdoJedna } from '@/lib/terminalRoute';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: Request) {
   const c = await pozaduj('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const [zdroj, n, stav] = await Promise.all([zdrojTrzeb(c.teamId), nastaveniTerminalu(c.teamId), stavTerminalu(c.teamId)]);
+  // `can` ukazuje, co smí JEDNAJÍCÍ osoba: za tabletem odpíchnutý člověk (?actingAs= nebo cookie), jinak přihlášený.
+  const kdo = await kdoJedna(c, req, new URL(req.url).searchParams.get('actingAs'));
   const o = c.role.opravneni;
   return NextResponse.json({
     ...stav,
@@ -21,8 +24,8 @@ export async function GET() {
       qrReady: !!ibanZVstupu(n.payIban), receiptFooter: n.receiptFooter,
     },
     can: {
-      sell: true, storno: o.has('terminal.storno'), discount: o.has('terminal.sleva'), move: o.has('terminal.presun'),
-      cash: o.has('terminal.pokladna'), settings: o.has('terminal.nastavit'),
+      sell: true, storno: kdo.prava.storno, discount: kdo.prava.sleva, move: kdo.prava.presun,
+      cash: kdo.prava.pokladna, settings: o.has('terminal.nastavit'),
       prices: o.has('menu.ceny'), soldOut: o.has('menu.vyprodano'), editMenu: o.has('menu.upravit'),
     },
   });

@@ -21,7 +21,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
-import { teloJson, jednajici, prava, terminalZapnuty } from '@/lib/terminalRoute';
+import { teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -44,9 +44,9 @@ export async function POST(req: Request) {
   const ops: any[] = Array.isArray(b.ops) ? b.ops : [];
   if (!ops.length) return NextResponse.json({ error: 'Žádné operace k zapsání.' }, { status: 400 });
   if (ops.length > MAX_OPS) return NextResponse.json({ error: 'Operací je najednou moc. Pošli je po menších dávkách.' }, { status: 400 });
-  const user = await jednajici(c, req, b.actingAs);
-  const p = prava(c);
-  const pokladna = c.role.opravneni.has('terminal.pokladna');
+  // Storno, slevu a přesun rozhoduje role jednající osoby (za tabletem odpíchnutý člověk), ne účet tabletu.
+  const { user, prava: p } = await kdoJedna(c, req, b.actingAs);
+  const pokladna = p.pokladna;
   const results: any[] = [];
   for (let i = 0; i < ops.length; i++) {
     const o = ops[i] ?? {};
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
           if (!p.presun) { r = { ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.' }; break; }
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
           r = await presunNaUcet(c.teamId, user, ucet, o, o.type === 'bill.split' ? 'split' : 'move');
-          if (r.ok) { out.billId = r.from.id; out.toBillId = r.to.id; }
+          if (r.ok) { out.billId = r.from.id; out.toBillId = r.to.id; out.duplicate = r.duplicate; }
           break;
         }
         case 'bill.pay': {
