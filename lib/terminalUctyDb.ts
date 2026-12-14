@@ -992,6 +992,24 @@ export async function prehledDne(teamId: number, den?: string): Promise<PrehledD
   };
 }
 
+/** Hotovostní pohyby obchodního dne s uid a jménem toho, kdo je zapsal (zdroj pro uzávěrku). */
+export async function pohybyDne(teamId: number, day: string): Promise<import('./uzaverkaTerminal').PohybTerminaluRadek[]> {
+  const rows = await sql`
+    SELECT m.id, m.uid::text AS uid, m.kind, m.amount, m.note, m."at", u.name AS by_name
+    FROM terminal_cash_moves m LEFT JOIN users u ON u.id = m.by_user
+    WHERE m.team_id = ${teamId} AND (((m."at" AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague') - INTERVAL '6 hours')::date = ${day}::date
+    ORDER BY m."at", m.id` as any[];
+  return rows.map(m => ({ id: Number(m.id), uid: m.uid ?? null, kind: m.kind === 'out' ? 'out' as const : 'in' as const, amount: Number(m.amount) || 0, note: m.note ?? null, at: iso(m.at), by: m.by_name ?? null }));
+}
+
+/** Nezaplacené (otevřené) účty Terminálu: počet a součet. */
+export async function otevreneUcty(teamId: number): Promise<{ pocet: number; castka: number }> {
+  const [o] = await sql`SELECT id FROM terminal_bills WHERE team_id = ${teamId} AND status = 'open' LIMIT 1` as any[];
+  if (!o) return { pocet: 0, castka: 0 };
+  const st = await stavTerminalu(teamId);
+  return { pocet: st.bills.length, castka: naKoruny(st.bills.reduce((a, b) => a + naHalere(b.total), 0)) };
+}
+
 // ---- Veřejná účtenka ------------------------------------------------------------------------------
 
 export interface VerejnaUctenka {

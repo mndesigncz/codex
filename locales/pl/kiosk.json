@@ -326,7 +326,6 @@
   "Otevřeno: {n}": "Otwarte: {n}",
   "Otevřené účty": "Otwarte rachunki",
   "Otevřít nastavení": "Otwórz ustawienia",
-  "Otevřít uzávěrku": "Otwórz zamknięcie dnia",
   "Označit jako vyprodané": "Oznacz jako wyprzedane",
   "Platba čeká na odeslání": "Płatność czeka na wysłanie",
   "Plánek stolů": "Plan stolików",
@@ -479,5 +478,6 @@
   "EET: čeká {n}": "EET: oczekuje {n}",
   "EET: zásah": "EET: wymagana interwencja",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Sprzedaż trzeba wysłać przed ustawowym terminem, zostało około {h} godz. Zajmuje się tym kierownictwo w Ustawienia → Kasa fiskalna.",
-  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Część sprzedaży czeka na wysłanie do EET. Płatności to nie blokuje."
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Część sprzedaży czeka na wysłanie do EET. Płatności to nie blokuje.",
+  "Uzavřít den → Uzávěrka": "Zamknij dzień → Zamknięcie dnia"
 }

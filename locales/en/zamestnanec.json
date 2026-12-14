@@ -450,5 +450,18 @@
   "Zapsat navíc": "Log extra",
   "strop {strop} b — nasbíral/a {nasbirano}": "cap {strop} pts — earned {nasbirano}",
   "Napiš částku pohybu.": "Enter the amount.",
-  "Detail dne {den}": "Details for {den}"
+  "Detail dne {den}": "Details for {den}",
+  "Rozdíl přesně odpovídá tržbě QR Platbou — nespletla se hotovost s QR Platbou?": "The difference matches the QR payment revenue exactly — were cash and QR payment mixed up?",
+  "Z Terminálu": "From the Terminal",
+  "QR Platba": "QR payment",
+  "Co za směnu přišlo — hotově, QR Platbou a spropitné.": "What came in during the shift — cash, QR payment and tips.",
+  "vráceno": "undone",
+  "{n, plural, one {# pohyb v kase} few {# pohyby v kase} other {# pohybů v kase}}": "{n, plural, one {# cash movement} other {# cash movements}}",
+  "Předvyplněno z Terminálu": "Prefilled from the Terminal",
+  "Použít": "Apply",
+  "{n, plural, one {Na Terminálu je # nezaplacený účet} few {Na Terminálu jsou # nezaplacené účty} other {Na Terminálu je # nezaplacených účtů}}": "{n, plural, one {There is # unpaid bill on the Terminal} other {There are # unpaid bills on the Terminal}}",
+  "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "They count towards revenue only once paid — pay or cancel them before you submit the closing.",
+  "Otevřít Terminál": "Open the Terminal",
+  "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # sale is waiting to be sent to the Financial Administration.} other {EET: # sales are waiting to be sent to the Financial Administration.}}",
+  "Z toho QR Platbou": "Of which by QR payment"
 }

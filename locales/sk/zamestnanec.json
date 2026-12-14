@@ -450,5 +450,18 @@
   "Zapsat navíc": "Zapísať navyše",
   "strop {strop} b — nasbíral/a {nasbirano}": "strop {strop} b — nazbieral/a {nasbirano}",
   "Napiš částku pohybu.": "Napíš sumu pohybu.",
-  "Detail dne {den}": "Detail dňa {den}"
+  "Detail dne {den}": "Detail dňa {den}",
+  "Rozdíl přesně odpovídá tržbě QR Platbou — nespletla se hotovost s QR Platbou?": "Rozdiel presne zodpovedá tržbe QR platbou — nezamenila sa hotovosť s QR platbou?",
+  "Z Terminálu": "Z Terminálu",
+  "QR Platba": "QR platba",
+  "Co za směnu přišlo — hotově, QR Platbou a spropitné.": "Čo prišlo za zmenu — hotovosť, QR platba a sprepitné.",
+  "vráceno": "vrátené",
+  "{n, plural, one {# pohyb v kase} few {# pohyby v kase} other {# pohybů v kase}}": "{n, plural, one {# pohyb v pokladni} few {# pohyby v pokladni} other {# pohybov v pokladni}}",
+  "Předvyplněno z Terminálu": "Predvyplnené z Terminálu",
+  "Použít": "Použiť",
+  "{n, plural, one {Na Terminálu je # nezaplacený účet} few {Na Terminálu jsou # nezaplacené účty} other {Na Terminálu je # nezaplacených účtů}}": "{n, plural, one {Na Terminále je # nezaplatený účet} few {Na Terminále sú # nezaplatené účty} other {Na Terminále je # nezaplatených účtov}}",
+  "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "Do tržby sa započítajú až po zaplatení — zaplať ich alebo zruš, kým uzávierku odošleš.",
+  "Otevřít Terminál": "Otvoriť Terminál",
+  "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # tržba čaká na odoslanie finančnej správe.} few {EET: # tržby čakajú na odoslanie finančnej správe.} other {EET: # tržieb čaká na odoslanie finančnej správe.}}",
+  "Z toho QR Platbou": "Z toho QR platbou"
 }

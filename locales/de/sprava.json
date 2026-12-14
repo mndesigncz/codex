@@ -3205,5 +3205,11 @@
   "EET 2.0 (volitelné)": "EET 2.0 (optional)",
   "Zatím nepovinné": "Noch nicht verpflichtend",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Umsatzerfassung nach Gesetz Nr. 180/2026 Slg. Das Terminal funktioniert auch ohne sie voll. Schalte sie ein, wenn du Umsätze erfassen willst; die Checkliste unten führt durch die Einrichtung.",
-  "Chci evidovat tržby (EET)": "Ich möchte Umsätze erfassen (EET)"
+  "Chci evidovat tržby (EET)": "Ich möchte Umsätze erfassen (EET)",
+  "Spropitné QR Platbou": "Trinkgeld per QR-Zahlung",
+  "Pokladna — QR Platba": "Kasse — QR-Zahlung",
+  "Uzávěrka — QR Platba": "Abschluss — QR-Zahlung",
+  "Rozdíl QR Platba": "Differenz QR-Zahlung",
+  "{hotove} hotově, {qr} QR Platbou": "{hotove} bar, {qr} per QR-Zahlung",
+  "Z Terminálu": "Vom Terminal"
 }

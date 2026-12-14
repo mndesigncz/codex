@@ -326,7 +326,6 @@
   "Otevřeno: {n}": "Offen: {n}",
   "Otevřené účty": "Offene Rechnungen",
   "Otevřít nastavení": "Einstellungen öffnen",
-  "Otevřít uzávěrku": "Abschluss öffnen",
   "Označit jako vyprodané": "Als ausverkauft markieren",
   "Platba čeká na odeslání": "Zahlung wartet auf Übertragung",
   "Plánek stolů": "Tischplan",
@@ -479,5 +478,6 @@
   "EET: čeká {n}": "EET: {n} ausstehend",
   "EET: zásah": "EET: Eingriff nötig",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Die Umsätze müssen vor der gesetzlichen Frist gesendet werden, noch etwa {h} Std. Die Leitung klärt das unter Einstellungen → Kasse.",
-  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Einige Umsätze warten auf die Übermittlung an EET. Zahlungen werden dadurch nicht blockiert."
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Einige Umsätze warten auf die Übermittlung an EET. Zahlungen werden dadurch nicht blockiert.",
+  "Uzavřít den → Uzávěrka": "Tag abschließen → Abschluss"
 }

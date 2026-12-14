@@ -237,9 +237,17 @@ v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, 
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,
   `mirrorCovers` je vždy pravda. Konzumenti: `/api/pos/{summary,daily,insights,margins}`, digest, uzávěrka, export pro účetní.
+- **Uzávěrka (Kasa)**: tržby z Terminálu tečou do uzávěrky samy (`lib/uzaverkaTerminal.ts`, čisté funkce, test `scripts/testy/terminal-uzaverka.ts`).
+  - `GET /api/pos/summary?date=` pro `zdroj = terminal` vrací `{ connected: true, source: 'terminal', date, bills, total, cash, card: 0, other, qr, tips, tipsCash, tipsQr, tipsCard, tipsOther: 0, discounts, refundCount, refundTotal, openBills, openTotal, moves: [{ uid, kind: 'in'|'out', amount, note, at, by }], eet: { pending } | null }`.
+    `other` = `qr` (QR Platba je „nehotová“ tržba), `tipsCard` = `tipsQr` (spropitné placené QR se v uzávěrce vede jako nehotové), `tipsCash` = zbytek. `openBills` / `openTotal` jsou nezaplacené účty právě teď, `eet` je jen při aktivním EET.
+    Pro partnera (Storyous) zůstává odpověď beze změny (bez `source`); `daySummaryFor` je čte ze zrcadla `pos_bills` jako dřív.
+  - **Formulář** (`components/employee/CashClosing.tsx`): při načtení se samo vyplní hotově, QR Platba, spropitné (QR spropitné = „Z toho QR Platbou“) a hotovostní pohyby dne přibudou do „Pohybů v kase“ (vklad → vklad do kasy, výběr → odloženo ven, štítek „Z Terminálu“). Pohyb nese `uid` z `terminal_cash_moves` a `src: 'terminal'` (`normalizeMovements` je drží), takže se při znovunačtení, obnově rozepsané uzávěrky ani změně dne nepřidá dvakrát. Když už formulář obsahuje vlastní čísla (rozepsaná nebo obnovená uzávěrka), nepřepíše se: ukáže se banner „Z Terminálu: … — Použít“.
+  - Kolonka nehotové tržby se v uzávěrce, souhrnu kroku, nápovědě k rozdílu i ve schvalování (`/api/closings/[id]` vrací `zdroj`, detail uzávěrky v Přehledu) jmenuje **QR Platba**; u partnera zůstává Karta. Při schvalování se QR z `pos_bills` porovná s `card_revenue` uzávěrky (`naQrPorovnani`), aby nevznikl falešný rozdíl.
+  - **Varování**: nezaplacené účty (`Na Terminálu jsou 2 nezaplacené účty`, na tabletu s tlačítkem „Otevřít Terminál“) a EET se záznamy čekajícími na odeslání.
+  - Tablet: v Pokladně tlačítko „Uzavřít den → Uzávěrka“ přepne na záložku Uzávěrka.
 - **Objednávky hostů** (`client_orders`): po potvrzení obsluhou při `terminal` padnou položky (`source: 'guest'`) na otevřený účet stolu (nebo nový). Host velikost ani povinné příplatky nevybírá: bez volby se účtuje cena z menu, kterou viděl; uid řádků jsou odvozená HMAC tajemstvím serveru. Když se na účet dostal aspoň jeden řádek, objednávka je odeslaná (chybějící řádky v poznámce).
 - **Odpis skladu** (`runPosSync`) drží pro Terminál zapůjčený zámek po celý běh (`teams.terminal_sync_at`, 120 s, uvolní se na konci).
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
-- **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše.
+- **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše; `/api/pos/summary` vrací terminálový tvar jen ve scéně `terminal` (`demoPosSouhrn`), ostatní scény dál Storyous.
 - **EET 2.0**: platba i vrácení se evidují (viz „EET 2.0“); sloupce `terminal_bills.eet_*` se nepoužívají, stav je v `eet_records`.
 - **Zatím není**: e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).

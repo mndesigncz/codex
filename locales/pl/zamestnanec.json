@@ -450,5 +450,18 @@
   "Zapsat navíc": "Zapisz ekstra",
   "strop {strop} b — nasbíral/a {nasbirano}": "limit {strop} pkt — zebrano {nasbirano}",
   "Napiš částku pohybu.": "Wpisz kwotę.",
-  "Detail dne {den}": "Szczegóły dnia {den}"
+  "Detail dne {den}": "Szczegóły dnia {den}",
+  "Rozdíl přesně odpovídá tržbě QR Platbou — nespletla se hotovost s QR Platbou?": "Różnica dokładnie odpowiada utargowi płatnością QR — czy nie pomylono gotówki z płatnością QR?",
+  "Z Terminálu": "Z Terminala",
+  "QR Platba": "Płatność kodem QR",
+  "Co za směnu přišlo — hotově, QR Platbou a spropitné.": "Co wpłynęło podczas zmiany — gotówka, płatność QR i napiwki.",
+  "vráceno": "cofnięte",
+  "{n, plural, one {# pohyb v kase} few {# pohyby v kase} other {# pohybů v kase}}": "{n, plural, one {# ruch w kasie} few {# ruchy w kasie} many {# ruchów w kasie} other {# ruchu w kasie}}",
+  "Předvyplněno z Terminálu": "Wstępnie wypełnione z Terminala",
+  "Použít": "Zastosuj",
+  "{n, plural, one {Na Terminálu je # nezaplacený účet} few {Na Terminálu jsou # nezaplacené účty} other {Na Terminálu je # nezaplacených účtů}}": "{n, plural, one {W Terminalu jest # nieopłacony rachunek} few {W Terminalu są # nieopłacone rachunki} many {W Terminalu jest # nieopłaconych rachunków} other {W Terminalu jest # nieopłaconego rachunku}}",
+  "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "Wliczają się do utargu dopiero po opłaceniu — opłać je lub anuluj, zanim wyślesz zamknięcie.",
+  "Otevřít Terminál": "Otwórz Terminal",
+  "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # sprzedaż czeka na wysłanie do Administracji Finansowej.} few {EET: # sprzedaże czekają na wysłanie do Administracji Finansowej.} many {EET: # sprzedaży czeka na wysłanie do Administracji Finansowej.} other {EET: # sprzedaży czeka na wysłanie do Administracji Finansowej.}}",
+  "Z toho QR Platbou": "W tym płatnością QR"
 }

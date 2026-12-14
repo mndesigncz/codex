@@ -180,7 +180,7 @@ const kategorie = (p, nazev) => p.locator('nav[aria-label="Kategorie"] button', 
   await p.getByRole('tab', { name: 'Pokladna' }).click();
   await p.getByText('Hotovost v pokladně').waitFor();
   const pok = await p.locator('body').innerText();
-  tvrdi('T8 pokladna: tržby hotově / QR / počet účtů a odkaz na uzávěrku', /Hotově/.test(pok) && /QR Platba/.test(pok) && /Účtů/.test(pok) && /Otevřít uzávěrku/.test(pok));
+  tvrdi('T8 pokladna: tržby hotově / QR / počet účtů a odkaz na uzávěrku', /Hotově/.test(pok) && /QR Platba/.test(pok) && /Účtů/.test(pok) && /Uzavřít den/.test(pok));
   await p.getByRole('button', { name: 'Vklad', exact: true }).click();
   await p.locator('#pohyb-castka').fill('500');
   await p.getByRole('button', { name: 'Zapsat vklad' }).click();

@@ -3205,5 +3205,11 @@
   "EET 2.0 (volitelné)": "EET 2.0 (optional)",
   "Zatím nepovinné": "Not required yet",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Sales recording under Act No. 180/2026 Coll. The Terminal works fully without it. Turn it on when you want to record sales; the checklist below guides the setup.",
-  "Chci evidovat tržby (EET)": "I want to record sales (EET)"
+  "Chci evidovat tržby (EET)": "I want to record sales (EET)",
+  "Spropitné QR Platbou": "Tips by QR payment",
+  "Pokladna — QR Platba": "Register — QR payment",
+  "Uzávěrka — QR Platba": "Closing — QR payment",
+  "Rozdíl QR Platba": "QR payment difference",
+  "{hotove} hotově, {qr} QR Platbou": "{hotove} cash, {qr} by QR payment",
+  "Z Terminálu": "From the Terminal"
 }

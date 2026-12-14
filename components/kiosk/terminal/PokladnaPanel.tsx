@@ -74,7 +74,7 @@ export default function PokladnaPanel({ snap, by, jdiNaUzaverku }: { snap: Termi
       <section className="card p-5 space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h2 className="t-section">{t('Dnešní tržby z Terminálu')}</h2>
-          <Button variant="secondary" icon="trend" onClick={jdiNaUzaverku}>{t('Otevřít uzávěrku')}</Button>
+          <Button variant="primary" icon="trend" onClick={jdiNaUzaverku}>{t('Uzavřít den → Uzávěrka')}</Button>
         </div>
         <StatRow>
           <Stat label={t('Hotově')} value={price(den.cash)} icon="coins" tone="ok" />

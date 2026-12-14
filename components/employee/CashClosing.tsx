@@ -47,6 +47,7 @@ import { useSkrytyNastroj } from '@/lib/useSkrytyNastroj';
 import { fmtDatum } from '@/lib/i18n/format';
 import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import type { PovinnaPolozka } from '@/lib/povinnePredUzaverkou';
+import { jeTerminal, planPredvyplneni, chybejiciPohyby, type SouhrnTerminalu } from '@/lib/uzaverkaTerminal';
 import { UDALOST_ZMENA_POVINNYCH } from '../PredUzaverkou';
 import { ZamekUzaverky, URL_POVINNE, vyberStavZamku, stavZOdmitnuti, type StavZamku } from './ZamekUzaverky';
 
@@ -124,7 +125,7 @@ const popisekRadkuKasy = (t: PrekladFn, label: string): string => {
   return m[label] ?? label;
 };
 /** Stejné nápovědy jako explainDifference v lib/closing, jen přeložené. */
-function vysvetliRozdil(t: PrekladFn, diff: number, c: ExpectedInput & { card_revenue?: number; final_removal?: number | null }, movements: Movement[]): string[] {
+function vysvetliRozdil(t: PrekladFn, diff: number, c: ExpectedInput & { card_revenue?: number; final_removal?: number | null }, movements: Movement[], qr = false): string[] {
   const out: string[] = [];
   const d = Math.round(diff);
   if (d === 0) return out;
@@ -141,7 +142,7 @@ function vysvetliRozdil(t: PrekladFn, diff: number, c: ExpectedInput & { card_re
       : t('Manko přesně odpovídá výplatě — nevyplatilo se z kasy dvakrát?'));
   }
   if (hit(c.opening_cash)) out.push(t('Rozdíl přesně odpovídá počátečnímu stavu — nezačínala kasa jinou částkou?'));
-  if (hit(c.card_revenue)) out.push(t('Rozdíl přesně odpovídá tržbě kartou — nespletla se hotovost s kartou?'));
+  if (hit(c.card_revenue)) out.push(qr ? t('Rozdíl přesně odpovídá tržbě QR Platbou — nespletla se hotovost s QR Platbou?') : t('Rozdíl přesně odpovídá tržbě kartou — nespletla se hotovost s kartou?'));
   if (d < 0 && hit(Number(c.final_removal) || 0)) {
     out.push(t('Manko přesně odpovídá odvodu na konci — nezadal se stav kasy až po odložení ven? Kasa se počítá před odvodem.'));
   }
@@ -381,6 +382,7 @@ function MovementEditor({ movements, setMovements, payDailyCash, money, symbol, 
             return (
               <div key={i} className="flex items-center gap-2.5 py-2" data-pohyb={m.kind} data-komu={m.userId ?? undefined}>
                 <Chip tone={spec?.sign === 1 ? 'ok' : 'muted'} size="sm" className="shrink-0">{popisekPohybu(t, m.kind)}</Chip>
+                {m.src === 'terminal' && <Chip tone="info" size="sm" icon="qr" className="shrink-0">{t('Z Terminálu')}</Chip>}
                 <span className="min-w-0 flex-1 truncate text-sm text-black/60">
                   {komuText ? <span className="font-medium text-[#16181A]">{komuText}</span> : null}
                   {komuText && m.note ? ' · ' : ''}
@@ -572,6 +574,8 @@ type PropsUzaverky = {
   hideHistory?: boolean;
   onSubmitted?: () => void;
   initialDate?: string;
+  /** Tablet: přepne na záložku Terminál (nezaplacené účty). */
+  jdiNaTerminal?: () => void;
 };
 
 /**
@@ -601,7 +605,7 @@ function StrankaUzaverky({ user }: { user: PropsUzaverky['user'] }) {
   );
 }
 
-function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: PropsUzaverky & {
+function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlose = false }: PropsUzaverky & {
   /** Nástroj plochy: hlavičku kreslí plocha, výzvu a historii widgety. */
   vPlose?: boolean;
 }) {
@@ -698,6 +702,13 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
   const navicZNabidky = (n: NabidkaNavic) => navicPoUzaverce && setOknoNavic({ closingId: navicPoUzaverce.closingId, day: navicPoUzaverce.day, offerId: n.id, text: n.title });
   // Real numbers from the POS (Storyous), when the team connected one.
   const [pos, setPos] = useState<any | null>(null);
+  // Terminál (vlastní pokladna Managera): nehotová tržba je QR Platba, ne karta.
+  const jeTerm = jeTerminal(pos);
+  const terminal = jeTerm ? (pos as SouhrnTerminalu) : null;
+  // Rozepsaný koncept je obnovený (nebo ne) — až potom se čísla z Terminálu smí vyplnit sama.
+  const [obnoveno, setObnoveno] = useState(false);
+  const terminalZpracovan = useRef<string | null>(null);
+  const nehotove = jeTerm ? t('QR Platba') : t('kartou');
   // Counting the drawer by denomination instead of typing one total. When the
   // counter is on, the counted total drives form.closingCash.
   const [countMode, setCountMode] = useState(false);
@@ -873,7 +884,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
         sessionStorage.removeItem(KLIC_VYPLNIT);
       } catch { /* soukromé okno: formulář se otevře na výchozí směně */ }
     }
-    void load().then(obnovRozpracovane);
+    void load().then(obnovRozpracovane).finally(() => setObnoveno(true));
     // Jednorázově při připojení; `vPlose` se za života formuláře nemění.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -999,7 +1010,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
     ? 0
     : Math.max(0, n(form.closingCash) - n(leaveCash));
   const leaveTooHigh = leaveCash !== '' && form.closingCash !== '' && n(leaveCash) > n(form.closingCash);
-  const hints = diff == null || diff === 0 ? [] : vysvetliRozdil(t, diff, { ...preview, final_removal: finalRemoval }, movements);
+  const hints = diff == null || diff === 0 ? [] : vysvetliRozdil(t, diff, { ...preview, final_removal: finalRemoval }, movements, jeTerm);
 
   useEffect(() => {
     if (!form.date) return;
@@ -1009,6 +1020,28 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
       .catch(() => { if (alive) setPos(null); });
     return () => { alive = false; };
   }, [form.date]);
+
+  // Terminál: čísla dne se vyplní sama a pohyby v kase se přidají (jednou na den, podle uid). Rozepsaný nebo
+  // obnovený koncept se nepřepisuje — nabídne se banner „Z Terminálu … — použít".
+  useEffect(() => {
+    const p = terminal;
+    if (!p || !obnoveno || p.date !== form.date || terminalZpracovan.current === form.date) return;
+    terminalZpracovan.current = form.date;
+    const plan = planPredvyplneni(p, form, movements);
+    // Pohyby z Terminálu za jiný den do téhle uzávěrky nepatří.
+    const uids = new Set(p.moves.map(m => m.uid));
+    setMovements(m => m.some(x => x.src === 'terminal' && !uids.has(x.uid ?? '')) ? m.filter(x => x.src !== 'terminal' || uids.has(x.uid ?? '')) : m);
+    if (plan.rezim !== 'auto') return;
+    setForm(f => ({ ...f, ...plan.hodnoty }));
+    setMovements(m => [...m, ...chybejiciPohyby(m, plan.pridat)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminal, obnoveno, form.date]);
+  const planTerminal = terminal ? planPredvyplneni(terminal, form, movements) : null;
+  const pouzijTerminal = () => {
+    if (!planTerminal) return;
+    setForm(f => ({ ...f, ...planTerminal.hodnoty, tips: planTerminal.hodnoty.tips || f.tips }));
+    setMovements(m => [...m, ...chybejiciPohyby(m, planTerminal.pridat)]);
+  };
 
   const totalSteps = 4;
 
@@ -1254,7 +1287,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
   const souhrnKroku = [
     form.openingCash !== '' ? money(n(form.openingCash)) : '',
     form.cashRevenue !== '' || form.cardRevenue !== ''
-      ? `${t('hotově')} ${money(n(form.cashRevenue))} · ${t('kartou')} ${money(n(form.cardRevenue))}` : '',
+      ? `${t('hotově')} ${money(n(form.cashRevenue))} · ${nehotove} ${money(n(form.cardRevenue))}` : '',
     odeslo > 0 ? t('Z kasy odešlo {castka}', { castka: money(odeslo) }) : stepDone[2] ? t('Z kasy nic neodešlo') : '',
     form.closingCash === '' || diff === null ? ''
       : `${money(n(form.closingCash))} · ${diff === 0 ? t('Sedí') : diff > 0 ? t('Přebytek +{castka}', { castka: money(diff) }) : t('Manko {castka}', { castka: money(diff) })}`,
@@ -1524,8 +1557,30 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
 
         {/* Step 2 — revenue */}
         <Step refCb={el => { stepRefs.current[1] = el; }} krok={krokPro(1)} icon="trend" title={t('Tržby')}
-          subtitle={t('Co za směnu přišlo — hotově, kartou a spropitné.')}>
-          {pos && (
+          subtitle={jeTerm ? t('Co za směnu přišlo — hotově, QR Platbou a spropitné.') : t('Co za směnu přišlo — hotově, kartou a spropitné.')}>
+          {terminal && planTerminal && (
+            <div className="well p-4 mb-1 space-y-3" data-zdroj="terminal">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <p className="text-sm font-semibold text-[#16181A] min-w-0 sm:flex-1">
+                  <Icon name="qr" size={15} className="inline -mt-0.5 mr-1.5 shrink-0 text-black/40" /> {t('Z Terminálu')}:{' '}
+                  <span className="font-normal text-black/60">{t('{n, plural, one {# účtenka} few {# účtenky} other {# účtenek}}', { n: terminal.bills })} · {t('hotově')} {money(terminal.cash)} · {t('QR Platba')} {money(terminal.qr)}{terminal.tips > 0 ? ` · ${t('spropitné')} ${money(terminal.tips)} (${t('hotově')} ${money(terminal.tipsCash)} · ${t('QR Platba')} ${money(terminal.tipsQr)})` : ''}{terminal.refundCount > 0 ? ` · ${t('vráceno')} ${money(terminal.refundTotal)}` : ''}{terminal.moves.length > 0 ? ` · ${t('{n, plural, one {# pohyb v kase} few {# pohyby v kase} other {# pohybů v kase}}', { n: terminal.moves.length })}` : ''}</span>
+                </p>
+                {planTerminal.souhlasi
+                  ? <Chip tone="ok" size="sm" className="shrink-0 self-start sm:self-auto">{t('Předvyplněno z Terminálu')}</Chip>
+                  : <Button variant="primary" size="sm" onClick={pouzijTerminal} className="shrink-0 w-full sm:w-auto">{t('Použít')}</Button>}
+              </div>
+              {terminal.openBills > 0 && (
+                <div className="note note-wait text-sm flex flex-col sm:flex-row sm:items-center gap-2" role="status" data-terminal-otevrene={terminal.openBills}>
+                  <span className="flex-1">{t('{n, plural, one {Na Terminálu je # nezaplacený účet} few {Na Terminálu jsou # nezaplacené účty} other {Na Terminálu je # nezaplacených účtů}}', { n: terminal.openBills })} ({money(terminal.openTotal)}). {t('Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.')}</span>
+                  {jdiNaTerminal && <Button variant="secondary" size="sm" onClick={jdiNaTerminal}>{t('Otevřít Terminál')}</Button>}
+                </div>
+              )}
+              {terminal.eet && terminal.eet.pending > 0 && (
+                <p className="t-meta">{t('{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}', { n: terminal.eet.pending })}</p>
+              )}
+            </div>
+          )}
+          {pos && !jeTerm && (
             <div className="well p-4 mb-1">
               {/* v4 (P2): text vlevo pružný, akce na pravé hraně; na telefonu akce pod textem přes celou šířku. */}
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -1552,13 +1607,13 @@ function FormularUzaverky({ user, onSubmitted, initialDate, vPlose = false }: Pr
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {field(t('Tržba hotově'), 'cashRevenue', { hint: t('Hotovost přijatá do kasy.') })}
-            {field(t('Tržba kartou'), 'cardRevenue', { hint: t('Nejde do kasy — jen evidence.') })}
+            {field(jeTerm ? t('QR Platba') : t('Tržba kartou'), 'cardRevenue', { hint: t('Nejde do kasy — jen evidence.') })}
             {field(t('Spropitné celkem'), 'tips', {
               hint: tipsInDrawer
                 ? t('Hotovostní část zůstává v kase a počítá se k očekávanému stavu.')
                 : t('Bereš ho stranou — očekávaný stav kasy neovlivní.'),
             })}
-            {field(t('Z toho kartou'), 'tipsCard', {
+            {field(jeTerm ? t('Z toho QR Platbou') : t('Z toho kartou'), 'tipsCard', {
               hint: t('Do kasy se nedostane — jen evidence. Zbytek bereme jako hotovost.'),
             })}
             {/* Lichý pátý: přes oba sloupce, ať nezůstane pole v půlce řádku (P2). */}

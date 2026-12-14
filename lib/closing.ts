@@ -95,6 +95,9 @@ export interface Movement {
   userId?: number;
   /** Jméno v okamžiku uzávěrky — historie zůstane čitelná, i když člověk z podniku odejde. */
   userName?: string;
+  /** Pohyb převzatý z Terminálu: uid pohybu v `terminal_cash_moves` (klíč idempotence) a původ. */
+  uid?: string;
+  src?: 'terminal';
 }
 
 export const MOVEMENT_KINDS: { kind: MovementKind; label: string; hint: string; sign: 1 | -1 }[] = [
@@ -123,6 +126,11 @@ export function normalizeMovements(raw: any): Movement[] {
         if (Number.isInteger(userId) && userId > 0) out.userId = userId;
         const userName = String(m?.userName ?? '').trim().slice(0, 80);
         if (userName) out.userName = userName;
+      }
+      if (m?.src === 'terminal') {
+        out.src = 'terminal';
+        const uid = String(m?.uid ?? '').trim().slice(0, 64);
+        if (uid) out.uid = uid;
       }
       return out;
     })

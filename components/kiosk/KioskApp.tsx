@@ -391,7 +391,7 @@ function KioskShell({ user }: { user: KioskUser }) {
               <StaffInbox />
             </main>
           )}
-          {tab === 'closing' && <main className="flex-1 mt-5 kiosk-zalozka"><CashClosing user={kioskUser} /></main>}
+          {tab === 'closing' && <main className="flex-1 mt-5 kiosk-zalozka"><CashClosing user={kioskUser} jdiNaTerminal={() => setTab('terminal')} /></main>}
           {tab === 'guides' && (
             <main className="flex-1 mt-5 kiosk-zalozka">
               {/* Čtení se potvrzuje za vybraného člověka; bez výběru se čtečka zeptá. */}

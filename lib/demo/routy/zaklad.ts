@@ -14,6 +14,7 @@ import { tvarOdpovedi, vyresRozlozeni, zVychozich } from '@/lib/widgety/rozlozen
 import type { Divak, PolozkaRozlozeni, RadekRozlozeni } from '@/lib/widgety/typy';
 import { ROZLOZENI_DEMA } from '../data/rozlozeni';
 import { casDnes, posunDen } from '../cas';
+import { demoPosSouhrn } from './terminal';
 import { detailAkce, popisAkce } from '@/lib/auditPopisky';
 
 const PLAN = planInfoOf({ plan: 'max', subscription_status: 'active', subscription_interval: 'month', had_subscription: true });
@@ -192,7 +193,7 @@ export const zaklad: Obsluha = (p, k) => {
   }
 
   // ---- Pokladna ----
-  if (cesta === '/api/pos/summary') return ok(posSouhrn());
+  if (cesta === '/api/pos/summary') return ok(demoPosSouhrn(p.q.get('date') ?? '') ?? posSouhrn());
   if (cesta === '/api/pos' && metoda === 'GET') {
     return ok({ connected: true, placeName: NAZEV_PODNIKU, merchantId: 'ukazka', clientIdMasked: 'ukaz…0001' });
   }

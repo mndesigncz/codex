@@ -326,7 +326,6 @@
   "Otevřeno: {n}": "Otvorené: {n}",
   "Otevřené účty": "Otvorené účty",
   "Otevřít nastavení": "Otvoriť nastavenia",
-  "Otevřít uzávěrku": "Otvoriť uzávierku",
   "Označit jako vyprodané": "Označiť ako vypredané",
   "Platba čeká na odeslání": "Platba čaká na odoslanie",
   "Plánek stolů": "Plánik stolov",
@@ -479,5 +478,6 @@
   "EET: čeká {n}": "EET: čaká {n}",
   "EET: zásah": "EET: treba zasiahnuť",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Tržby treba odoslať pred zákonnou lehotou, zostáva približne {h} hod. Rieši to vedenie v Nastavenia → Pokladnica.",
-  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Časť tržieb čaká na odoslanie do EET. Platby to neblokuje."
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Časť tržieb čaká na odoslanie do EET. Platby to neblokuje.",
+  "Uzavřít den → Uzávěrka": "Uzavrieť deň → Uzávierka"
 }

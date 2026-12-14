@@ -3205,5 +3205,11 @@
   "EET 2.0 (volitelné)": "EET 2.0 (nepovinné)",
   "Zatím nepovinné": "Zatiaľ nepovinné",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Evidencia tržieb podľa zákona č. 180/2026 Z. z. Terminál funguje naplno aj bez nej. Zapni ju, keď budeš chcieť tržby evidovať; nastavenie vedie zoznam nižšie.",
-  "Chci evidovat tržby (EET)": "Chcem evidovať tržby (EET)"
+  "Chci evidovat tržby (EET)": "Chcem evidovať tržby (EET)",
+  "Spropitné QR Platbou": "Sprepitné QR platbou",
+  "Pokladna — QR Platba": "Pokladňa — QR platba",
+  "Uzávěrka — QR Platba": "Uzávierka — QR platba",
+  "Rozdíl QR Platba": "Rozdiel QR platba",
+  "{hotove} hotově, {qr} QR Platbou": "{hotove} v hotovosti, {qr} QR platbou",
+  "Z Terminálu": "Z Terminálu"
 }

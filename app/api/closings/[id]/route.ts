@@ -3,7 +3,8 @@ import { audit } from '@/lib/audit';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { neon } from '@neondatabase/serverless';
 import { notifyUser } from '@/lib/push';
-import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
+import { pripojeniTrzeb, zdrojTrzeb } from '@/lib/zdrojTrzeb';
+import { naQrPorovnani } from '@/lib/uzaverkaTerminal';
 import { menaPodniku } from '@/lib/menaPodniku';
 import { daySummaryFor } from '@/lib/posMirror';
 import { normalizeHandover, normalizeMovements } from '@/lib/closing';
@@ -231,13 +232,16 @@ export async function GET(_req: Request, props: { params: Promise<{ id: string }
   // --- pokladna: co říká Storyous o tomtéž dni ---
   // Tohle je ta nejdůležitější kontrola, takže se nesmí tvářit, že sedí, když
   // nesedí. Buď přijdou čísla, nebo důvod, proč nejsou.
+  // Zdroj tržeb: u Terminálu je nehotová tržba QR Platba (ne karta) a porovnává se s QR z pos_bills.
+  const zdroj = await zdrojTrzeb(teamId);
   let pos: any = null;
   if (sTrzbou) try {
     const { ma } = await pripojeniTrzeb(teamId);
     if (!ma) {
       notes.push('Pokladna není připojená, takže není s čím tržbu porovnat.');
     } else {
-      const s = await daySummaryFor(teamId, day);
+      const sPokladna = await daySummaryFor(teamId, day);
+      const s = zdroj === 'terminal' ? naQrPorovnani(sPokladna) : sPokladna;
       // Ostatní uzávěrky téhož dne — porovnávat jednu směnu proti celodenní
       // tržbě by hlásilo rozdíl, který si aplikace vyrobila sama.
       // Uzávěrky akcí (event_id) se do denního součtu nepočítají — stejně jako v
@@ -303,7 +307,7 @@ export async function GET(_req: Request, props: { params: Promise<{ id: string }
       ...(trzbaSkryta ? { trzbaSkryta: true } : {}),
     },
     crew, covered, planned, attendance, procedures, missingProcedures, missingRequired,
-    tasks, receipts, pos, products, notes, day,
+    tasks, receipts, pos, products, notes, day, zdroj,
   });
 }
 

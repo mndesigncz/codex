@@ -7,6 +7,8 @@ import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHaler
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
+import { souhrnTerminalu } from '@/lib/uzaverkaTerminal';
+import type { DaySummary } from '@/lib/storyous';
 
 const DEMO_IBAN = 'CZ6508000000192000145399';
 
@@ -174,6 +176,21 @@ function zaplat(u: DUcet, t: any) {
   if (tendered != null && uh.hotoveCelkem > 0 && vratit(tendered, uh.hotoveCelkem).chybi > 0) return chyba('Přijatá částka nestačí.');
   Object.assign(u, { status: 'paid', paidAt: new Date().toISOString(), number: dalsiCislo++, method, cashAmount: uh.hotove, qrAmount: uh.qr, tendered, tip: uh.spropitne, rounding: uh.zaokrouhleni, total: uh.uctovano, token: `demo${u.id}abcdefghijklmnopqrstuvwxyz` });
   return { bill: tvar(u), alreadyPaid: false, change: tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
+}
+
+/**
+ * GET /api/pos/summary ve scéně Terminál: stejné tvary jako ostrý server (lib/uzaverkaTerminal). Ostatní scény
+ * (a Terminál přepnutý na partnera) dál dostávají Storyous souhrn ze zaklad.ts, proto `null`.
+ */
+export function demoPosSouhrn(datum: string) {
+  let scena: string | null = null;
+  try { scena = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('scena'); } catch { /* bez adresy */ }
+  if (scena !== 'terminal' || SETTINGS.zdroj !== 'terminal') return null;
+  const d = den();
+  const qrTips = d.cash + d.qr > 0 ? Math.round(d.tips * d.qr / (d.cash + d.qr)) : 0;
+  const souhrn: DaySummary = { date: datum || d.day, bills: d.bills, total: d.total, cash: d.cash, card: 0, other: d.qr, methods: {}, tips: d.tips, tipsCash: d.tips - qrTips, tipsCard: 0, tipsOther: qrTips, withoutTax: null, discounts: d.discounts, refundCount: 0, refundTotal: 0 };
+  const pohyby = d.moves.map(m => ({ id: m.id, uid: `00000000-0000-4000-8000-${String(m.id).padStart(12, '0')}`, kind: m.kind, amount: m.amount, note: m.note, at: m.at, by: 'Barbora' }));
+  return souhrnTerminalu(souhrn, pohyby, { pocet: d.openBills, castka: d.openTotal }, demoEetRozhodnuti().aktivni ? { aktivni: true, pending: 0 } : null);
 }
 
 /** Stav EET tržby v ukázce: jen když EET běží (zapnuté a dokončené) „odesláno“ se zkušebním POK (-ff), jinak null. */
