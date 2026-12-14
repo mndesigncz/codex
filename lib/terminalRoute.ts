@@ -71,3 +71,9 @@ export async function terminalZapnuty(teamId: number): Promise<NextResponse | nu
   if ((await zdrojTrzeb(teamId)) === 'terminal') return null;
   return NextResponse.json({ error: 'Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.' }, { status: 409 });
 }
+
+/** Smí jednající osoba zakládat a měnit položky menu (menu.upravit)? Za tabletem rozhoduje role odpíchnutého člověka. */
+export async function smiUpravitMenu(c: Kontext, user: number): Promise<boolean> {
+  if (user === c.meId) return c.role.opravneni.has('menu.upravit');
+  try { return !!(await roleClena(user, c.teamId))?.opravneni.has('menu.upravit'); } catch { return false; }
+}

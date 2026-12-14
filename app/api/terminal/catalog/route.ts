@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
 import { nactiKatalog, zrcadliKatalog } from '@/lib/terminalKatalog';
+import { jednajici, smiUpravitMenu } from '@/lib/terminalRoute';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,5 +23,7 @@ export async function GET(req: Request) {
     zrcadleno.set(c.teamId, Date.now());
     try { await zrcadliKatalog(c.teamId); } catch { /* receptury a marže se dorovnají příště */ }
   }
-  return NextResponse.json(katalog);
+  // canAddToMenu: smí jednající osoba (za tabletem odpíchnutý člověk) uložit volnou položku do menu (menu.upravit)?
+  const canAddToMenu = await smiUpravitMenu(c, await jednajici(c, req, new URL(req.url).searchParams.get('actingAs')));
+  return NextResponse.json({ ...katalog, canAddToMenu });
 }

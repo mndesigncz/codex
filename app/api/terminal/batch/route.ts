@@ -28,7 +28,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
-import { teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
+import { smiUpravitMenu, teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
 import { rozpocetDavky } from '@/lib/terminalPravidla';
 
 export const dynamic = 'force-dynamic';
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         case 'bill.open': { r = await otevriUcet(c.teamId, user, o); if (r.ok) { out.duplicate = r.existed; out.billId = r.bill.id; } break; }
         case 'item.add': {
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
-          r = await pridejPolozku(c.teamId, user, ucet, { ...o, source: 'terminal' });
+          r = await pridejPolozku(c.teamId, user, ucet, { ...o, source: 'terminal', smiDoMenu: o.saveToMenu === true ? await smiUpravitMenu(c, user) : false });
           if (r.ok) { out.duplicate = r.duplicate; out.billId = r.bill.id; }
           break;
         }

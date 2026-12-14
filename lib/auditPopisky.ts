@@ -161,6 +161,7 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'terminal.storno_uctu': 'Storno účtu v Terminálu',
   'terminal.vraceni': 'Vrácen zaplacený účet v Terminálu',
   'terminal.sleva': 'Sleva v Terminálu',
+  'menu.polozka_pridana': 'Položka přidána do menu z Terminálu',
   'terminal.schvaleni': 'Schválení vedoucím v Terminálu',
   'terminal.schvaleni_vydano': 'Vedoucí schválil akci PINem v Terminálu',
   'eet.certifikat_nahran': 'Nahrán certifikát pokladny pro EET',

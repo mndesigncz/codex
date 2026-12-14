@@ -303,5 +303,8 @@
   "Neznámá akce ke schválení.": "Unknown action to approve.",
   "PIN musí mít 4 až 6 číslic.": "The PIN must have 4 to 6 digits.",
   "Nesprávný PIN, nebo osoba nemá oprávnění.": "Wrong PIN, or the person is not authorised.",
-  "Schválení teď nejde vydat.": "Approval cannot be issued right now."
+  "Schválení teď nejde vydat.": "Approval cannot be issued right now.",
+  "Název volné položky musí mít 1 až 80 znaků.": "The name of a custom item must be 1 to 80 characters.",
+  "Cena volné položky musí být od 0 do 100 000.": "The price of a custom item must be between 0 and 100,000.",
+  "Pro novou položku není v menu žádná kategorie.": "There is no category in the menu for the new item."
 }

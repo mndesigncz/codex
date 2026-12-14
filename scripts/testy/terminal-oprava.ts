@@ -2,7 +2,7 @@
 // záporná účtenka při vrácení, rozpočet dávky, přepnutí zdroje tržeb. Čisté funkce z lib/terminalPravidla.ts.
 import type { Testy } from './_testy.ts';
 import {
-  uidZTextu, idProduktu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
+  uidZTextu, idProduktu, overVolnou, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
   pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
@@ -156,4 +156,13 @@ export default function ({ eq, ok }: Testy) {
   // --- S5: product_id prodeje = Storyous id, jinak m:…
   eq('S5: položka se Storyous id', idProduktu('abc-123', 'm:5'), 'abc-123');
   eq('S5: bez Storyous id fallback m:', [idProduktu(null, 'm:5'), idProduktu('  ', 'm:5:v2'), idProduktu(undefined, 'm:5')], ['m:5', 'm:5:v2', 'm:5']);
+
+  // --- S6: volná položka
+  eq('S6: platná volná položka', overVolnou({ name: '  Cola ', price: '45,5' }), { ok: true, name: 'Cola', price: 45.5 });
+  eq('S6: cena 0 je v pořádku', overVolnou({ name: 'Dárek', price: 0 }).ok, true);
+  eq('S6: záporná cena ne', overVolnou({ name: 'X', price: -1 }).ok, false);
+  eq('S6: cena nad 100 000 ne', overVolnou({ name: 'X', price: 100001 }).ok, false);
+  eq('S6: prázdný název ne', overVolnou({ name: '  ', price: 5 }).ok, false);
+  eq('S6: název nad 80 znaků ne', overVolnou({ name: 'a'.repeat(81), price: 5 }).ok, false);
+  eq('S6: chybějící cena ne', overVolnou({ name: 'X' }).ok, false);
 }

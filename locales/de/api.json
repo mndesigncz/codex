@@ -303,5 +303,8 @@
   "Neznámá akce ke schválení.": "Unbekannte Aktion zur Freigabe.",
   "PIN musí mít 4 až 6 číslic.": "Die PIN muss 4 bis 6 Ziffern haben.",
   "Nesprávný PIN, nebo osoba nemá oprávnění.": "Falsche PIN oder die Person hat keine Berechtigung.",
-  "Schválení teď nejde vydat.": "Die Freigabe kann gerade nicht erteilt werden."
+  "Schválení teď nejde vydat.": "Die Freigabe kann gerade nicht erteilt werden.",
+  "Název volné položky musí mít 1 až 80 znaků.": "Der Name einer freien Position muss 1 bis 80 Zeichen haben.",
+  "Cena volné položky musí být od 0 do 100 000.": "Der Preis einer freien Position muss zwischen 0 und 100.000 liegen.",
+  "Pro novou položku není v menu žádná kategorie.": "Für die neue Position gibt es im Menü keine Kategorie."
 }

@@ -13,10 +13,11 @@ import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
 import { audit } from './audit';
 import { businessDayOf, pragueToday } from './pragueTime';
-import { vyresPolozku } from './terminalKatalog';
+import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka } from './terminalKatalog';
+import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
-  overMnozstvi, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
+  overMnozstvi, overVolnou, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
 } from './terminalPravidla';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
@@ -333,6 +334,24 @@ async function otevrenyUcet(teamId: number, ref: Ref): Promise<{ ok: true; bill:
 export interface PridaniVstup {
   uid?: unknown; menuItemId?: unknown; variantId?: unknown; modifierIds?: unknown; qty?: unknown; note?: unknown;
   source?: 'terminal' | 'guest';
+  /** Volná položka (S6): název a cena zadané obsluhou; product_id `x:volna`. */
+  custom?: unknown; saveToMenu?: unknown; sectionId?: unknown;
+  /** Smí jednající osoba zakládat položky v menu (menu.upravit)? Určuje route, ne klient. */
+  smiDoMenu?: boolean;
+}
+
+
+/** Kategorie pro novou položku: zvolená (z menu Terminálu), jinak první kategorie menu Terminálu. */
+async function sekceProVolnou(teamId: number, sectionId: unknown): Promise<number | null> {
+  const board = await menuProTerminal(teamId);
+  if (!board) return null;
+  const sid = Number(sectionId);
+  if (Number.isInteger(sid) && sid > 0) {
+    const [s] = await sql`SELECT id FROM menu_sections WHERE id = ${sid} AND board_id = ${board.id}` as any[];
+    if (s) return Number(s.id);
+  }
+  const [prvni] = await sql`SELECT id FROM menu_sections WHERE board_id = ${board.id} ORDER BY position, id LIMIT 1` as any[];
+  return prvni ? Number(prvni.id) : null;
 }
 
 /** Přidá položku na účet. Cena, název a DPH jdou z databáze; množství (celé 1–99) je jediné, co řídí klient. */
@@ -353,12 +372,32 @@ export async function pridejPolozku(teamId: number, userId: number | null, ref: 
   const q = overMnozstvi(v.qty == null || v.qty === '' ? 1 : v.qty);
   if (!q.ok) return { ok: false, status: 400, error: q.error };
   const qty = q.qty;
-  const menuItemId = Number(v.menuItemId);
-  if (!Number.isInteger(menuItemId) || menuItemId <= 0) return { ok: false, status: 400, error: 'Chybí položka z menu.' };
-  const variantId = v.variantId == null || v.variantId === '' ? null : Number(v.variantId);
-  const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { host: v.source === 'guest' });
-  if (!r.ok) return r;
-  const p = r.polozka;
+  let p: VyresenaPolozka;
+  if (v.custom != null && v.source !== 'guest') {
+    const vo = overVolnou(v.custom);
+    if (!vo.ok) return { ok: false, status: 400, error: vo.error };
+    p = { menuItemId: null as any, variantId: null, productId: VOLNA_PRODUCT_ID, name: vo.name, unitPrice: vo.price, vatRate: null, modifiers: [] };
+    if (v.saveToMenu === true) {
+      if (!v.smiDoMenu) return { ok: false, status: 403, error: 'Na úpravu menu nemáš oprávnění.' };
+      const sekceId = await sekceProVolnou(teamId, (v.custom as any)?.sectionId ?? v.sectionId);
+      if (!sekceId) return { ok: false, status: 400, error: 'Pro novou položku není v menu žádná kategorie.' };
+      const zapis = (await cenaKZapisu('menu_items.price', Math.round(vo.price))) ?? 0;
+      const [nova] = await sql`
+        INSERT INTO menu_items (section_id, name, price, on_terminal, on_menu, position)
+        VALUES (${sekceId}, ${vo.name}, ${zapis}, TRUE, FALSE, COALESCE((SELECT MAX(position) + 1 FROM menu_items WHERE section_id = ${sekceId}), 0))
+        RETURNING id` as any[];
+      p = { ...p, menuItemId: Number(nova.id), productId: `m:${Number(nova.id)}` };
+      await audit(teamId, userId, 'menu.polozka_pridana', 'menu_item', Number(nova.id), `${vo.name} (z Terminálu)`);
+      zrcadliPoZmeneMenu(teamId).catch(() => {});
+    }
+  } else {
+    const menuItemId = Number(v.menuItemId);
+    if (!Number.isInteger(menuItemId) || menuItemId <= 0) return { ok: false, status: 400, error: 'Chybí položka z menu.' };
+    const variantId = v.variantId == null || v.variantId === '' ? null : Number(v.variantId);
+    const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { host: v.source === 'guest' });
+    if (!r.ok) return r;
+    p = r.polozka;
+  }
   const zdroj = v.source === 'guest' ? 'guest' : 'terminal';
   // Jeden příkaz: verze účtu se zvedne jen u OTEVŘENÉHO účtu (zámek) a jen potom se vloží položka. Účet zaplacený
   // mezitím položku nepřijme (0 řádků), nic nezůstane viset na zaplaceném účtu.
