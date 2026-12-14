@@ -20,6 +20,7 @@ import SekceOznameni from './settings/SekceOznameni';
 import SekceData from './settings/SekceData';
 import SekceZkratky from './settings/SekceZkratky';
 import SekcePodnik from './settings/SekcePodnik';
+import SekcePokladna from './settings/SekcePokladna';
 import PevneNaklady from './settings/PevneNaklady';
 import SekceHistorie from './settings/SekceHistorie';
 import OrganizationSettings, { URL_ORGANIZACE } from './employer/OrganizationSettings';
@@ -172,7 +173,7 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
     ...(isEmployer && ma(['tym.role_spravovat', 'tym.role_prirazovat']) ? [sekce('roles', t('Role a oprávnění'), 'lock', t('Kdo co v podniku smí'))] : []),
     // Výchozí plocha pro typ role nebo roli a zámky (spec §3.8); tablet stačí spravovat.
     ...(isEmployer && ma(['podnik.nastaveni', 'kiosk.spravovat']) ? [sekce('stranky', t('Stránky'), 'overview', ma('podnik.nastaveni') ? t('Výchozí plocha, zámky a navigace') : t('Výchozí plocha a zámky'))] : []),
-    ...(isEmployer && ma('pokladna.stav') ? [sekce('pos', t('Pokladna'), 'trend', t('Napojení Storyous'))] : []),
+    ...(isEmployer && ma(['pokladna.stav', 'terminal.nastavit']) ? [sekce('pos', t('Pokladna'), 'trend', t('Zdroj tržeb a Terminál'))] : []),
     ...(isEmployer && smiPlatby && ma('predplatne.zobrazit') ? [sekce('billing', t('Předplatné'), 'award', t('Plán a fakturace'))] : []),
     ...(isEmployer && ma('audit.zobrazit') ? [sekce('audit', t('Historie změn'), 'clock', t('Kdo co kdy změnil'))] : []),
     // Moderace uživatelského obsahu (Apple 1.2): nahlášené zprávy a nápady vidí, kdo smí odebírat členy.
@@ -764,8 +765,9 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
           ) : section === 'billing' && smiPlatby ? (
             <Billing />
           ) : section === 'pos' ? (
+            // Zdroj tržeb a nastavení Terminálu (SekcePokladna); formulář napojení Storyous jde dovnitř jako `partner`.
             // i18n-ok: Pokladna (napojení Storyous) zůstává česky — česká služba, klíče a hlášky z jejího back-office.
-            <section className="card p-5">
+            <SekcePokladna partner={<section className="card p-5">
               <h2 className={cardTitle}>Napojení pokladny Storyous</h2>
               <p className="t-meta mt-1 mb-4">
                 Jen čtení: appka si bere tržby z účtenek — nic do pokladny nezapisuje. Klíče se ukládají bezpečně na serveru.
@@ -897,7 +899,7 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
                   <p className="t-meta">Klíče získáš v back-office Storyous/Teya (API přístup).</p>
                 </div>
               )}
-            </section>
+            </section>} />
           ) : section === 'roles' ? (
             <RoleEditor />
           ) : section === 'stranky' ? (

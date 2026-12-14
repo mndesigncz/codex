@@ -42,6 +42,8 @@ import { UDALOST_MENU_ZAPNUTO } from '../widgety/oblasti/menu';
 import JazykyListku from './menu/JazykyListku';
 import PrekladListku from './menu/PrekladListku';
 import AlergenyPicker from './menu/AlergenyPicker';
+import PolozkaTerminal, { type SkupinaPriplatku, type Varianta } from './PolozkaTerminal';
+import SkupinyPriplatku from './SkupinyPriplatku';
 import { STITKY } from '@/lib/alergeny';
 import type { Jazyk } from '@/lib/i18n/config';
 import type { JazykyListku as Langs, Preklady } from '@/lib/menu';
@@ -63,6 +65,13 @@ interface Item {
   allergens?: number[];
   tags?: string[];
   i18n?: Preklady<'name' | 'description'>;
+  /** Terminál (docs/TERMINAL.md): příznaky, barva dlaždice, sazba DPH, varianty a skupiny příplatků. Starší server je neposílá. */
+  onTerminal?: boolean;
+  onMenu?: boolean;
+  color?: string | null;
+  vatRate?: number | null;
+  variants?: Varianta[];
+  modifierGroupIds?: number[];
 }
 interface Section { id?: number; title: string; column: 1 | 2; items: Item[]; i18n?: Preklady<'title'>; }
 interface Board {
@@ -127,6 +136,13 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
   const [jazykEditace, setJazykEditace] = useState<Jazyk | null>(null);
   /* Okno s alergeny a štítky jedné položky. */
   const [alergenyOtevreno, setAlergenyOtevreno] = useState<{ si: number; ii: number } | null>(null);
+  /* Terminál: okno s variantami, příplatky a barvou jedné položky + správa skupin příplatků. */
+  const [terminalOtevreno, setTerminalOtevreno] = useState<{ si: number; ii: number } | null>(null);
+  const [skupinyOtevreno, setSkupinyOtevreno] = useState(false);
+  const [skupiny, setSkupiny] = useState<SkupinaPriplatku[]>([]);
+  const [platceDph, setPlatceDph] = useState(false);
+  /** Server umí Terminál (GET /api/menu posílá `vatPayer`); starší ho nezná a editor nic z toho nenabízí. */
+  const [terminalUmi, setTerminalUmi] = useState(false);
   /* Ukládá se až tlačítkem, takže je potřeba dát najevo, že něco čeká. */
   const [neulozeno, setNeulozeno] = useState(false);
   /*
@@ -160,6 +176,8 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
     try {
       const d = await fetch(URL_MENU).then(okJson);
       if (d?.notMigrated) setNeniMigrace(true);
+      setTerminalUmi(typeof d?.vatPayer === 'boolean');
+      setPlatceDph(d?.vatPayer === true);
       const list: Board[] = Array.isArray(d?.boards) ? d.boards : [];
       setBoards(list);
       setNacteno(v => v + 1);
@@ -173,6 +191,13 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
+
+  /** Skupiny příplatků podniku (menu.upravit); chyba = prázdný seznam, položky se dají upravit i bez nich. */
+  const nactiSkupiny = useCallback(() => {
+    if (!smiUpravit) return;
+    fetch('/api/terminal/modifier-groups').then(okJson).then(d => setSkupiny(Array.isArray(d?.groups) ? d.groups : [])).catch(() => setSkupiny([]));
+  }, [smiUpravit]);
+  useEffect(() => { if (terminalUmi) nactiSkupiny(); }, [terminalUmi, nactiSkupiny]);
 
   /* Rozdělaná editace se nesmí ztratit zavřením okna nebo odklikem jinam. */
   useEffect(() => {
@@ -305,6 +330,8 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
     setUkladam(true); setChyba(null);
     try {
       const telo: any = { ...board, ...navic, theme: normalizeMenuTheme(board.theme) };
+      // Bez oprávnění k cenám se varianty neposílají (server by celé uložení odmítl; zůstanou, jak jsou).
+      if (!smiCeny) telo.sections = board.sections.map(sk => ({ ...sk, items: sk.items.map(({ variants: _v, ...it }) => it) }));
       if (pin.trim()) telo.pin = pin.trim();
       const r = await fetch(URL_MENU, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -943,6 +970,13 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
           ) : null;
         })()}
 
+        {!editace && terminalUmi && smiUpravit && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" data-skupiny-priplatku onClick={() => setSkupinyOtevreno(true)}>{t('Příplatky pro Terminál')}</Button>
+            <span className="t-meta">{skupiny.length > 0 ? t('{n, plural, one {# skupina příplatků} few {# skupiny příplatků} other {# skupin příplatků}}', { n: skupiny.length }) : t('Mléko, sirup, extra porce — přiřadíš je u položky.')}</span>
+          </div>
+        )}
+
         {editace ? (
           <PrekladListku deska={board as any} jazyk={editace} upravit={upravit as any} zamceno={zamceno} uid={uid} />
         ) : board.sections.map((s, si) => (
@@ -984,7 +1018,8 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
                         <Input value={cenaText[`${si}-${ii}`] ?? cenaDoPole(it.price)} inputMode="decimal"
                           aria-label={t('Cena — {nazev} ({mena})', { nazev: it.name || t('nová položka'), mena: board.currency })}
                           aria-invalid={cenaText[`${si}-${ii}`] !== undefined && !cenaZFormulare(cenaText[`${si}-${ii}`]).ok ? true : undefined}
-                          className="text-right tabular-nums" disabled={zamceno || !smiCeny}
+                          className="text-right tabular-nums" disabled={zamceno || !smiCeny || (it.variants?.length ?? 0) > 0}
+                          title={(it.variants?.length ?? 0) > 0 ? t('Cena se bere z variant') : undefined}
                           onChange={(e) => {
                             const text = e.target.value;
                             const k = `${si}-${ii}`;
@@ -1026,6 +1061,16 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
                             {!zamceno && <Button variant="secondary" size="sm" onClick={() => otevritVyber(si, ii)}>{t('Spárovat')}</Button>}
                           </>
                         ))}
+                        {terminalUmi && (
+                          <>
+                            <Button variant="ghost" size="sm" data-terminal-polozky onClick={() => setTerminalOtevreno({ si, ii })}
+                              aria-label={t('Terminál, varianty a příplatky — {nazev}', { nazev: it.name || t('nová položka') })}>
+                              {(it.variants?.length ?? 0) > 0 ? t('Varianty: {n}', { n: it.variants!.length }) : t('Terminál')}
+                            </Button>
+                            {it.onTerminal === false && <Chip size="sm" tone="wait">{t('Ne na terminálu')}</Chip>}
+                            {it.onMenu === false && <Chip size="sm" tone="wait">{t('Skryté hostům')}</Chip>}
+                          </>
+                        )}
                         <Button variant="ghost" size="sm" onClick={() => setAlergenyOtevreno({ si, ii })}
                           aria-label={t('Alergeny a štítky — {nazev}', { nazev: it.name || t('nová položka') })}>
                           {(it.allergens?.length ?? 0) > 0 ? t('Alergeny: {seznam}', { seznam: it.allergens!.join(', ') }) : t('Alergeny')}
@@ -1061,7 +1106,7 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
             {!zamceno && (
               <div className="flex gap-2 flex-wrap">
                 <Button variant="secondary" size="sm" icon="plus"
-                  onClick={() => upravit((b) => { b.sections[si].items.push({ name: '', price: 0, soldOut: false }); })}>
+                  onClick={() => upravit((b) => { b.sections[si].items.push({ name: '', price: 0, soldOut: false, ...(terminalUmi ? { onTerminal: true, onMenu: true, color: null, vatRate: null, variants: [], modifierGroupIds: [] } : {}) }); })}>
                   
                   {t('Položka')}
                 </Button>
@@ -1159,6 +1204,21 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
           );
         })()}
       </Modal>
+      <Modal open={terminalOtevreno != null && !!board?.sections[terminalOtevreno.si]?.items[terminalOtevreno.ii]} onClose={() => setTerminalOtevreno(null)} size="md"
+        title={t('Terminál a varianty')}
+        subtitle={terminalOtevreno && board ? (board.sections[terminalOtevreno.si]?.items[terminalOtevreno.ii]?.name || t('Nová položka')) : undefined}
+        footer={<Button variant="primary" onClick={() => setTerminalOtevreno(null)}>{t('Hotovo')}</Button>}>
+        {terminalOtevreno && board?.sections[terminalOtevreno.si]?.items[terminalOtevreno.ii] && (() => {
+          const { si, ii } = terminalOtevreno;
+          return (
+            <PolozkaTerminal polozka={board.sections[si].items[ii]} mena={board.currency} platceDph={platceDph} skupiny={skupiny}
+              smiCeny={smiCeny} zamceno={!smiUpravit}
+              zmen={(fn) => upravit((b) => fn(b.sections[si].items[ii]))} spravovat={() => setSkupinyOtevreno(true)} />
+          );
+        })()}
+      </Modal>
+      <SkupinyPriplatku open={skupinyOtevreno} onClose={() => setSkupinyOtevreno(false)} skupiny={skupiny} boardId={board?.id ?? null}
+        smiCeny={smiCeny} zmeneno={nactiSkupiny} nadOkny={terminalOtevreno != null} />
       <Modal open={poznamkyPolozky != null && board?.sections[poznamkyPolozky.si]?.items[poznamkyPolozky.ii]?.id != null} onClose={() => setPoznamkyPolozky(null)} size="md"
         title={t('Poznámky k položce')} subtitle={poznamkyPolozky && board ? (board.sections[poznamkyPolozky.si]?.items[poznamkyPolozky.ii]?.name || t('položku')) : undefined}
         footer={<Button variant="primary" onClick={() => setPoznamkyPolozky(null)}>{t('Hotovo')}</Button>}>

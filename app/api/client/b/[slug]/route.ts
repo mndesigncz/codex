@@ -11,6 +11,7 @@ import { kartaProHosta } from '@/lib/razitkaPravidla';
 import { shapeCoupon, windowOk, ageFrom, TIER_LABELS } from '@/lib/coupons';
 import { pragueToday, pragueHM } from '@/lib/pragueTime';
 import { buildBoard, publicShape, menaListku } from '@/lib/menu';
+import { pripojVarianty } from '@/lib/terminalMenuDb';
 import { menaZRadku } from '@/lib/mena';
 import { aktivniBannery, kontextHosta } from '@/lib/clientBanners';
 import { aktivniBonus } from '@/lib/bonusAkceDb';
@@ -63,6 +64,7 @@ async function menuFor(teamId: number, menuSlug: string | null, lang: string | n
     // Překlad, alergeny a věty o nich řeší jedno místo (lib/menu publicShape), stejné jako
     // u veřejného lístku: host vidí v obou stejnou pravdu. Jazyk mimo nabízené = výchozí jazyk lístku.
     const deska = buildBoard(board, sections, items);
+    await pripojVarianty(deska);
     const pub = publicShape(deska, lang, { currency: currency ?? undefined });
     return {
       slug: board.slug, name: board.name, // Měna podniku, ne výchozí „Kč" z desky (host eurové kavárny dřív viděl koruny).
@@ -73,6 +75,7 @@ async function menuFor(teamId: number, menuSlug: string | null, lang: string | n
           id: p.id, name: p.name, price: Number(p.price) || 0,
           description: p.desc ?? '', soldOut: !!p.vyprodano,
           ...('alergeny' in p ? { alergeny: (p as any).alergeny } : {}),
+          ...('varianty' in p ? { varianty: (p as any).varianty } : {}),
         })),
       })),
       alergenyNazvy: pub.alergenyNazvy,

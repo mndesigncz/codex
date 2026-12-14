@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { buildBoard, publicShape, cleanSlug } from '@/lib/menu';
+import { pripojVarianty } from '@/lib/terminalMenuDb';
 import { podnikJePozastaveny } from '@/lib/blokaceDb';
 
 export const dynamic = 'force-dynamic';
@@ -122,7 +123,9 @@ export async function GET(request: Request, props: { params: Promise<{ slug: str
       if (t?.currency) currency = String(t.currency);
     } catch { /* sloupec ještě není */ }
 
-    const data = publicShape(buildBoard(board, sections, items), lang, { locale, currency });
+    const deska = buildBoard(board, sections, items);
+    await pripojVarianty(deska);
+    const data = publicShape(deska, lang, { locale, currency });
     return NextResponse.json(data, {
       // Ceny a vyprodáno se během akce mění — nikde se to nesmí zaseknout v cache.
       headers: { 'Cache-Control': 'no-store, max-age=0' },

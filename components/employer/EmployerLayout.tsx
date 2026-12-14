@@ -110,6 +110,8 @@ const KLICE_POHLEDU: Record<string, readonly string[] | null> = {
   reports: ['uzaverky.zobrazit_vse'],
   finance: ['finance.zobrazit', 'finance.trzby'],
   ucetni: ['finance.exportovat'],
+  // Pokladna otevře Nastavení → Pokladna (zdroj tržeb, Terminál, napojení partnera).
+  pokladna: ['terminal.nastavit', 'pokladna.stav'],
   suggestions: ['napady.spravovat', 'napady.pridat'],
   attendance: ['dochazka.zobrazit'],
   rewards: ['odmeny.zebricek', 'odmeny.katalog'],
@@ -240,7 +242,9 @@ export default function EmployerLayout({ user }: Props) {
     naviguj(view, arg);
   };
   /** Přepne pohled; `zapsat` = zapsat i do historie (při Zpět a při načtení z adresy ne — záznam už tam je). */
-  const naviguj = (view: string, arg?: string, zapsat = true) => {
+  const naviguj = (view: string, arg?: string, zapsat = true): void => {
+    // Položka Pokladna v navigaci je zkratka do Nastavení → Pokladna.
+    if (view === 'pokladna') return naviguj('settings', 'pos', zapsat);
     if (view === 'tasks') predejUkolum(arg);
     setInventoryCat(view === 'inventory' ? arg : undefined);
     if (view === 'inventory') setInventoryN(n => n + 1);
