@@ -5,6 +5,7 @@ import {
   uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
   pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, jeVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
+import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -104,4 +105,12 @@ export default function ({ eq, ok }: Testy) {
   eq('M6: host povinné mléko nevybral → projde', zkontrolujPriplatky(mleko, new Map(), true), null);
   eq('M6: obsluha povinné mléko nevybrala → chyba', zkontrolujPriplatky(mleko, new Map(), false), 'Chybí povinný výběr (příplatek).');
   eq('M6: víc příplatků než max se odmítne i hostovi', zkontrolujPriplatky(mleko, new Map([[1, 2]]), true), 'Vybráno víc příplatků, než je dovoleno.');
+
+  // --- M7: kontrolní součet českého čísla účtu
+  eq('M7: platné číslo s předčíslím', ibanZCeskehoUctu('19-2000145399/0800'), 'CZ6508000000192000145399');
+  eq('M7: překlep v čísle se odmítne', ibanZCeskehoUctu('19-2000145389/0800'), null);
+  eq('M7: překlep v předčíslí se odmítne', ibanZCeskehoUctu('18-2000145399/0800'), null);
+  eq('M7: ibanZVstupu to přebírá', ibanZVstupu('19-2000145389/0800'), null);
+  ok('M7: součet mod 11 (číslo)', jeCeskeCisloUctuOk('', '2000145399') && !jeCeskeCisloUctuOk('', '2000145398'));
+  ok('M7: prázdné předčíslí je v pořádku', jeCeskeCisloUctuOk('', '2000145399'));
 }
