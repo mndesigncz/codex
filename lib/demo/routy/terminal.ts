@@ -77,6 +77,9 @@ const KATALOG = {
     ] },
   ],
 };
+const STORYOUS_CHYBI: { name: string; category: string | null; price: number }[] = [
+  { name: 'Cola 0,33 l', category: 'Nápoje', price: 55 }, { name: 'Sprite 0,33 l', category: 'Nápoje', price: 55 }, { name: 'Vánoční punč', category: 'Nápoje', price: 75 },
+];
 const vsechnyPolozky = () => KATALOG.sections.flatMap(s => s.items);
 
 let dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
@@ -148,7 +151,32 @@ const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partn
 /** Plátce DPH podle nastavení Terminálu v ukázce (editor menu podle toho nabízí sazbu). */
 export const demoPlatceDph = () => SETTINGS.vatPayer;
 
+let dalsiPolozkaMenu = 900;
+/** Volná položka (S6): název 1–80, cena 0–100 000; s `saveToMenu` vznikne položka v menu (on_menu = false) a řádek se na ni naváže. */
+function pridejVolnou(u: DUcet, t: any) {
+  const c = t?.custom ?? {};
+  const name = String(c.name ?? '').replace(/\s+/g, ' ').trim();
+  const price = Number(String(c.price ?? '').replace(',', '.'));
+  if (name.length < 1 || name.length > 80) return chyba('Název volné položky musí mít 1 až 80 znaků.');
+  if (c.price == null || c.price === '' || !Number.isFinite(price) || price < 0 || price > 100000) return chyba('Cena volné položky musí být od 0 do 100 000.');
+  if (t?.uid && u.items.some(p => p.uid === t.uid)) return null;
+  let menuItemId: number | null = null; let productId = 'x:volna';
+  if (t?.saveToMenu === true) {
+    const sekce = KATALOG.sections.find(x => x.id === Number(c.sectionId ?? t?.sectionId)) ?? KATALOG.sections[0];
+    if (!sekce) return chyba('Pro novou položku není v menu žádná kategorie.');
+    menuItemId = dalsiPolozkaMenu++; productId = `m:${menuItemId}`;
+    sekce.items.push(polozka(menuItemId, name, Math.round(price), { onMenu: false }));
+  }
+  u.items.push({
+    id: dalsiItem++, uid: t?.uid ?? `20000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, menuItemId: menuItemId as any, variantId: null, productId,
+    name, unitPrice: Math.round(price * 100) / 100, qty: Math.max(0.001, Number(t?.qty) || 1), modifiers: [],
+    note: t?.note ? String(t.note).slice(0, 200) : null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null,
+  });
+  return null;
+}
+
 function pridej(u: DUcet, t: any) {
+  if (t?.custom != null) return pridejVolnou(u, t);
   const it = vsechnyPolozky().find(p => p.id === Number(t?.menuItemId));
   if (!it) return chyba('Položka v menu není.', 404);
   if (it.soldOut) return chyba('Položka je vyprodaná.', 409);
@@ -220,7 +248,24 @@ export const terminal: Obsluha = (p, k) => {
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
     });
   }
-  if (r === '/catalog' && metoda === 'GET') return ok(KATALOG);
+  if (r === '/catalog' && metoda === 'GET') return ok({ ...KATALOG, canAddToMenu: true });
+  // Schválení vedoucím (S4): v ukázce platí PIN 123456; token se u citlivých akcí nevyžaduje (ukázka má všechna práva).
+  if (r === '/schvaleni' && metoda === 'POST') {
+    if (!['sleva', 'storno', 'presun', 'vraceni'].includes(String(p.telo?.akce))) return chyba('Neznámá akce ke schválení.');
+    if (!/^\d{4,6}$/.test(String(p.telo?.pin ?? ''))) return chyba('PIN musí mít 4 až 6 číslic.');
+    if (String(p.telo.pin) !== '123456') return chyba('Nesprávný PIN, nebo osoba nemá oprávnění.', 403);
+    return ok({ token: `demo-schvaleni-${Date.now()}`, kdo: { id: 1, jmeno: 'Barbora' }, plati_do: new Date(Date.now() + 60_000).toISOString() });
+  }
+  // Doplnění menu ze Storyous (S8): ukázka má připojenou kasu se třemi produkty, které v menu chybí.
+  if (r === '/storyous-rozdil' && metoda === 'GET') {
+    return ok({ connected: true, chybi: STORYOUS_CHYBI.length, ukazka: STORYOUS_CHYBI.slice(0, 10), rozdilneCeny: 0 });
+  }
+  if (r === '/storyous-doplnit' && metoda === 'POST') {
+    const sekce = KATALOG.sections.find(x => x.title === 'Nápoje') ?? (KATALOG.sections.push({ id: 4, title: 'Nápoje', position: 3, items: [] as any[] }), KATALOG.sections[KATALOG.sections.length - 1]);
+    const pridano = STORYOUS_CHYBI.length;
+    for (const x of STORYOUS_CHYBI.splice(0)) sekce.items.push(polozka(dalsiPolozkaMenu++, x.name, x.price, { onMenu: false, productId: `storyous-${dalsiPolozkaMenu}` }));
+    return ok({ pridano, sekci: pridano ? 1 : 0 });
+  }
   const kat = r.match(/^\/catalog\/items\/(\d+)$/);
   if (kat && metoda === 'PATCH') {
     const it = vsechnyPolozky().find(x => x.id === Number(kat[1]));
@@ -423,7 +468,8 @@ export const terminal: Obsluha = (p, k) => {
     }
     if ((akce === 'move' || akce === 'split') && metoda === 'POST') {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
-      const vyber = (Array.isArray(p.telo?.items) ? p.telo.items : []).map((x: any) => ({ id: Number(x.id ?? u.items.find(i => i.uid === x.uid)?.id), qty: x.qty == null ? null : Number(x.qty) }));
+      const vstup: any[] = Array.isArray(p.telo?.items) ? p.telo.items : Array.isArray(p.telo?.lines) ? p.telo.lines.map((x: any) => ({ id: x?.itemId, uid: x?.itemUid ?? x?.uid, qty: x?.qty })) : Array.isArray(p.telo?.itemUids) ? p.telo.itemUids.map((uid: string) => ({ uid })) : [];
+      const vyber = vstup.map((x: any) => ({ id: Number(x.id ?? u.items.find(i => i.uid === x.uid)?.id), qty: x.qty == null ? null : Number(x.qty) }));
       const pr = presunPolozky(u.items.filter(i => i.status === 'active'), vyber);
       if (!pr.ok) return chyba(pr.error ?? 'Přesun se nepovedl.');
       let cil = p.telo?.toBillId != null ? UCTY.find(x => x.id === Number(p.telo.toBillId)) : undefined;
