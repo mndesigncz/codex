@@ -310,3 +310,10 @@ export function rozhodniOfflinePlatbu(v: { offline: boolean; verzeKlient: number
   if (v.totalKlient != null && Math.abs(r) < 0.005) return { akce: 'prevzit-verzi', verze: v.verzeServer };
   return { akce: 'ke-kontrole', rozdil: Number.isFinite(r) ? r : 0 };
 }
+
+
+/** product_id prodeje: napojení na Storyous (pos_product_id), jinak vlastní `m:…`. Receptury a sklad jedou přes product_id. */
+export const idProduktu = (posProductId: unknown, vlastni: string): string => {
+  const p = typeof posProductId === 'string' ? posProductId.trim() : '';
+  return p || vlastni;
+};

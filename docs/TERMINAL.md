@@ -43,7 +43,7 @@ Menu (rozšíření, menu zůstává zdrojem pravdy):
   discount_pct, discount_amount, total, customer_id` (věrnost)`, receipt_token TEXT UNIQUE, note,
   split_from INT, eet_state TEXT, eet_payload JSONB, eet_code TEXT, eet_tries INT, eet_at)`.
 - `terminal_bill_items (id SERIAL, team_id, bill_id, uid UUID` (`UNIQUE(team_id, uid)`)`, menu_item_id, variant_id,
-  product_id TEXT` (stabilní id pro sklad: `m:<item>` nebo `m:<item>:v<variant>`)`, name, unit_price,
+  product_id TEXT` (stabilní id pro sklad: napojení na Storyous `menu_items.pos_product_id` / `menu_item_variants.pos_product_id`, jinak `m:<item>` nebo `m:<item>:v<variant>`; historické účty se nemění)`, name, unit_price,
   qty NUMERIC, modifiers JSONB [{id,name,price}], note, vat_rate, discount_pct, status 'active'|'void',
   void_reason, void_by, void_at, added_by, added_at, sent_at, source TEXT 'terminal'|'guest')`.
 - `terminal_counters (team_id, register TEXT, last_number INT, PK(team_id, register))`.
@@ -63,7 +63,7 @@ rozšíří o helper `zdrojTrzeb(teamId)` → `'terminal' | 'partner' | 'none'` 
 `mirrorCovers` pro terminal vrací pokrytí vždy.
 
 Katalog pro sklad: při každé změně menu (a při startu) se nativní produkty zrcadlí do `pos_products`
-(`product_id='m:…'`, `category` = sekce, `price`, `vat_rate`) → receptury, nenamapované produkty a
+(`product_id='m:…'` jen pro položky bez Storyous id; položky s `pos_product_id` už v `pos_products` jsou, `category` = sekce, `price`, `vat_rate`) → receptury, nenamapované produkty a
 marže fungují stejně jako se Storyous.
 
 Storyous synchronizace (`/api/pos/cron`, tick, webhook) se pro podnik s `pos_mode='terminal'`
@@ -193,7 +193,7 @@ Po zaplacení účet nejde měnit (409) — použij vrácení.
 - `tip` jde k hotovosti (u `qr` do QR částky). `customerId` (host z `/api/client/...`) připíše věrnost přes `pripisZUctu` (idempotentně na účet `mgr-<id>`).
 - Jedna transakce: účet → `paid`, **souvislé číslo účtenky** (`terminal_counters`, bez mezer; jen pro účet zaplacený touhle transakcí), `pos_bills`
   (`bill_id = 'mgr-<id>'`, `order_provider = 'managero'`, `cash`, `other` = QR, `other_methods { qr }`, `tips`, `rounding`, `discount`, DPH jen u plátce)
-  a `pos_bill_items` (cena za kus po slevách, `product_id` = `m:<položka>` / `m:<položka>:v<varianta>`). Potom odpis skladu (`runPosSync`) na pozadí.
+  a `pos_bill_items` (cena za kus po slevách, `product_id` = Storyous id položky/varianty, jinak `m:<položka>` / `m:<položka>:v<varianta>`). Potom odpis skladu (`runPosSync`) na pozadí.
 - Opakované zaplacení vrátí hotovou účtenku (`alreadyPaid: true`). Platba je vázaná na **verzi účtu**: `version` (z `bill.version`, kterou obsluha viděla; bez ní se vezme verze přečtená na začátku platby) musí sedět, jinak 409 „Účet se mezitím změnil…“ s `code: 'bill_changed'` a UI účet načte znovu. Chrání před změnou položek, množství, slev i objednávkou hosta mezi čtením a platbou. **Offline platba z fronty** nese `offline: true` a `expectedTotal` (částka, kterou obsluha viděla): zastaralá `version` se pak převezme ze serveru jen tehdy, když se částka účtu nezměnila (typicky položky z téže fronty); jinak 409 `offline_review` a tablet platbu nezahodí, ale ukáže ji nahoře ke kontrole (zaplatit podle nové částky / zrušit platbu, účet zůstane otevřený).
 - `paidAt` (ISO, čas platby na tabletu, pro offline platby): bere se, když je nejvýš 24 h v minulosti a 5 min v budoucnosti (vůči serveru), nikdy před otevřením účtu; podle něj se určí `paid_at` i obchodní den. Nesmyslný čas se ignoruje a platí čas serveru. Číslo účtenky přiděluje vždy server.
 - `tip`, `tendered`, `cash`, `qr` mají strop 10 000 000. `change` je 0, když se nic neplatí hotově.

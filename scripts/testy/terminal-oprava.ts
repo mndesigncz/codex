@@ -2,7 +2,7 @@
 // záporná účtenka při vrácení, rozpočet dávky, přepnutí zdroje tržeb. Čisté funkce z lib/terminalPravidla.ts.
 import type { Testy } from './_testy.ts';
 import {
-  uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
+  uidZTextu, idProduktu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
   pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
@@ -152,4 +152,8 @@ export default function ({ eq, ok }: Testy) {
   ok('S4: dva tokeny mají různý nonce', podepisSchvaleni(7, 42, 'sleva', TAJ, T0).nonce !== tk.nonce);
   eq('S4: vrácení vyžaduje terminal.storno', KLIC_SCHVALENI.vraceni, 'terminal.storno');
   eq('S4: odpověď needs_approval', [chybaSchvaleni('presun', 'x').status, chybaSchvaleni('presun', 'x').code, chybaSchvaleni('presun', 'x').akce], [403, 'needs_approval', 'presun']);
+
+  // --- S5: product_id prodeje = Storyous id, jinak m:…
+  eq('S5: položka se Storyous id', idProduktu('abc-123', 'm:5'), 'abc-123');
+  eq('S5: bez Storyous id fallback m:', [idProduktu(null, 'm:5'), idProduktu('  ', 'm:5:v2'), idProduktu(undefined, 'm:5')], ['m:5', 'm:5:v2', 'm:5']);
 }
