@@ -213,3 +213,21 @@ export function zkontrolujPriplatky(skupiny: { id: number; min: number; max: num
   }
   return null;
 }
+
+/** Přičte vrácení z Terminálu (zápornou účtenku) do denního souhrnu: sníží tržbu a platby, přidá vrácení, nezvýší počet účtů. */
+export function pricistVraceniTerminalu(
+  out: {
+    refundCount: number; refundTotal: number; total: number; cash: number; card: number; other: number; methods: Record<string, number>;
+    tips: number; tipsCash: number; tipsCard: number; tipsOther: number; withoutTax: number | null;
+  },
+  b: { finalPrice: number; tips: number; withoutTax: number | null; buckets: { cash: number; card: number; other: number; methods: Record<string, number> } },
+): void {
+  out.refundCount++; out.refundTotal += -b.finalPrice;
+  out.total += b.finalPrice;
+  out.cash += b.buckets.cash; out.card += b.buckets.card; out.other += b.buckets.other;
+  for (const [m, v] of Object.entries(b.buckets.methods)) out.methods[m] = (out.methods[m] ?? 0) + v;
+  out.tips += b.tips;
+  const c = Math.abs(b.buckets.cash), k = Math.abs(b.buckets.card), o = Math.abs(b.buckets.other);
+  if (c >= k && c >= o) out.tipsCash += b.tips; else if (k >= o) out.tipsCard += b.tips; else out.tipsOther += b.tips;
+  if (out.withoutTax != null) out.withoutTax = b.withoutTax != null ? out.withoutTax + b.withoutTax : null;
+}

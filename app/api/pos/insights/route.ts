@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
+import { jeVraceniTerminalu } from '@/lib/terminalPravidla';
 import { billsOfDays } from '@/lib/posMirror';
 import { pragueHourOf, pragueDayOf, dayPlus, businessDayOf, NIGHT_CUTOFF_HOUR } from '@/lib/pragueTime';
 import { czCount } from '@/lib/czech';
@@ -71,7 +72,8 @@ export async function GET(req: NextRequest) {
       if (!b.refunded && bizDay >= from && bizDay < till) {
         const cur = posByDay.get(bizDay) ?? { cash: 0, card: 0, total: 0, bills: 0 };
         cur.cash += b.buckets.cash; cur.card += b.buckets.card + b.buckets.other;
-        cur.total += price; cur.bills++;
+        // Vrácení z Terminálu (záporná účtenka) snižuje tržbu, ale není další účet.
+        cur.total += price; if (!jeVraceniTerminalu(b)) cur.bills++;
         posByDay.set(bizDay, cur);
       }
 
@@ -79,6 +81,7 @@ export async function GET(req: NextRequest) {
       // s tím, co ukazuje pokladna sama.
       if (calDay != null && (calDay < from || calDay >= till)) continue;
       if (b.refunded) { refundCount++; refundTotal += price; continue; }
+      if (jeVraceniTerminalu(b)) { refundCount++; refundTotal += -price; total += price; tips += b.tips; if (h != null) hours[h] += price; continue; }
       bills++;
       total += price;
       tips += b.tips;

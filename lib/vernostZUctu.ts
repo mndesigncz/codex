@@ -102,6 +102,9 @@ export async function pripisZUctu(v: VstupPripisu): Promise<VysledekPripisu> {
   try {
     [radek] = await sql`SELECT refunded, deleted, other_methods, items_synced, final_price FROM pos_bills WHERE team_id = ${teamId} AND bill_id = ${billId}` as any[];
     if (radek && (radek.refunded === true || radek.deleted === true)) return { ok: false, status: 409, error: 'Tahle účtenka byla v pokladně zrušena nebo vrácena, věrnost se za ni nepřipisuje.' };
+    // Vrácení z Terminálu nemění původní účtenku, ale zapíše opravnou se záporem (refunded_bill_id): i za takový účet se věrnost nepřipisuje.
+    const [oprava] = await sql`SELECT 1 AS x FROM pos_bills WHERE team_id = ${teamId} AND refunded_bill_id = ${billId} AND deleted = FALSE LIMIT 1` as any[];
+    if (oprava) return { ok: false, status: 409, error: 'Tahle účtenka byla v pokladně zrušena nebo vrácena, věrnost se za ni nepřipisuje.' };
   } catch { /* bez zrcadla účtenek se jen nezkontroluje */ }
   const guard = await sql`
     INSERT INTO client_bill_awards (team_id, bill_id, customer_id, done_at, kroky, staff_id)

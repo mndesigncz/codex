@@ -866,20 +866,56 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   return { ok: true, bill, alreadyPaid: false, change: zmena, receiptUrl: `/u/${token}`, loyalty };
 }
 
-/** Vrácení zaplaceného účtu (storno po zaplacení): účet se označí, tržba se z přehledů odečte. */
+/**
+ * Vrácení zaplaceného účtu (storno po zaplacení).
+ *
+ * Původní účtenka a její den se NEMĚNÍ (uzavřená uzávěrka a export pro účetní zůstávají platné). Vrácení se zapíše jako
+ * záporná účtenka `mgr-r-<id>` (opak původní: částka, hotovost, QR, spropitné, DPH) v DEN VRÁCENÍ s `refunded_bill_id`
+ * původní účtenky — stejně jako opravná účtenka Storyous. Tržba dne vrácení se o ni sníží (hotovost v zásuvce taky, takže
+ * ruční výběr se nezapisuje), věrnost za účet vezme zpět `stornujUctenky`. Sklad se NEVRACÍ (zboží je vydané a spotřebované;
+ * případný návrat na sklad obsluha zapíše ručně).
+ */
 export async function vratUcet(teamId: number, userId: number, ref: Ref, reasonRaw: unknown): Promise<{ ok: true; bill: UcetTvar } | Chyba> {
   const b = await radekUctu(teamId, ref);
   if (!b) return { ok: false, status: 404, error: 'Účet nenalezen.' };
-  if (b.status !== 'paid') return { ok: false, status: 409, error: 'Vrátit jde jen zaplacený účet.' };
   const reason = text(reasonRaw, 120);
+  // Opakování už provedeného vrácení (stejný důvod) vrátí hotový účet.
+  if (b.status === 'void' && b.paid_at && reason && b.void_reason === reason) return { ok: true, bill: (await nactiUcet(teamId, { id: Number(b.id) }))! };
+  if (b.status !== 'paid') return { ok: false, status: 409, error: 'Vrátit jde jen zaplacený účet.' };
   if (!reason) return { ok: false, status: 400, error: 'Napiš důvod vrácení.' };
-  const posId = `mgr-${Number(b.id)}`;
-  await sql.transaction([
-    sql`UPDATE terminal_bills SET status = 'void', void_reason = ${reason} WHERE id = ${Number(b.id)} AND team_id = ${teamId} AND status = 'paid'`,
-    sql`UPDATE pos_bills SET refunded = TRUE, modified_at = ${new Date().toISOString()}, updated_at = NOW() WHERE team_id = ${teamId} AND bill_id = ${posId}`,
+  const billId = Number(b.id);
+  const posId = `mgr-${billId}`, refId = `mgr-r-${billId}`;
+  const [orig] = await sql`SELECT * FROM pos_bills WHERE team_id = ${teamId} AND bill_id = ${posId}` as any[];
+  if (!orig) return { ok: false, status: 409, error: 'Účet nemá zápis v pokladně, vrátit ho nejde.' };
+  const z = zapornaUctenka(orig);
+  const kdy = new Date();
+  const kdyIso = kdy.toISOString();
+  const den = businessDayOf(kdy) || kdyIso.slice(0, 10);
+  const [kdo] = await sql`SELECT name FROM users WHERE id = ${userId}` as any[];
+  const res = await sql.transaction([
+    sql`UPDATE terminal_bills SET status = 'void', void_reason = ${reason}, version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'paid' RETURNING id`,
+    sql`
+      INSERT INTO pos_bills (team_id, bill_id, day, created_at, paid_at, modified_at, final_price, without_tax, tips, discount, rounding, currency,
+        payment_method, cash, card, other, other_methods, refunded, deleted, refunded_bill_id, desk_id, created_by_id, created_by_name, paid_by_id, paid_by_name,
+        order_provider, tax_summaries, fiscalized, items_synced, customer_id, updated_at)
+      SELECT ${teamId}::int, ${refId}::text, ${den}::text, ${kdyIso}::text, ${kdyIso}::text, ${kdyIso}::text, ${z.finalPrice}::numeric,
+        ${z.withoutTax}::numeric, ${z.tips}::numeric, 0, ${z.rounding}::numeric, ${z.currency}::text,
+        ${z.paymentMethod}::text, ${z.cash}::numeric, ${z.card}::numeric, ${z.other}::numeric, ${JSON.stringify(z.otherMethods)}::jsonb, FALSE, FALSE, ${posId}::text,
+        ${b.table_id != null ? String(b.table_id) : null}::text, ${String(userId)}::text, ${kdo?.name ?? null}::text, ${String(userId)}::text, ${kdo?.name ?? null}::text,
+        'managero', ${z.taxSummaries ? JSON.stringify(z.taxSummaries) : null}::jsonb, FALSE, TRUE, NULL::int, NOW()
+      WHERE EXISTS (SELECT 1 FROM terminal_bills WHERE id = ${billId} AND team_id = ${teamId} AND status = 'void' AND void_reason = ${reason} AND paid_at IS NOT NULL)
+      ON CONFLICT (team_id, bill_id) DO NOTHING`,
   ]);
-  await audit(teamId, userId, 'terminal.vraceni', 'terminal_bill', Number(b.id), reason);
-  return { ok: true, bill: (await nactiUcet(teamId, { id: Number(b.id) }))! };
+  if (!Array.isArray(res?.[0]) || !(res[0] as any[]).length) {
+    // Souběžné vrácení: kdo prohrál, vrátí hotový účet, když je účet už vrácený.
+    const cur = await radekUctu(teamId, { id: billId });
+    if (cur?.status === 'void' && cur.paid_at) return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))! };
+    return { ok: false, status: 409, error: 'Vrátit jde jen zaplacený účet.' };
+  }
+  await audit(teamId, userId, 'terminal.vraceni', 'terminal_bill', billId, reason);
+  // Věrnost za vrácený účet: opravná účtenka se záporem a odkazem na původní spustí stejné storno bodů jako u pokladny partnera.
+  try { const { stornujUctenky } = await import('./bodyPravidlaDb'); await stornujUctenky(teamId); } catch { /* dožene další synchronizace */ }
+  return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))! };
 }
 
 // ---- Hotovostní pohyby a přehled dne ------------------------------------------------------------
@@ -910,7 +946,7 @@ export interface PrehledDne {
 export async function prehledDne(teamId: number, den?: string): Promise<PrehledDne> {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(den ?? '')) ? String(den) : (businessDayOf(new Date()) || pragueToday());
   const [s] = await sql`
-    SELECT COUNT(*)::int AS n, COALESCE(SUM(final_price), 0) AS total, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(other), 0) AS qr,
+    SELECT COUNT(*) FILTER (WHERE final_price >= 0)::int AS n, COALESCE(SUM(final_price), 0) AS total, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(other), 0) AS qr,
            COALESCE(SUM(tips), 0) AS tips, COALESCE(SUM(rounding), 0) AS rounding, COALESCE(SUM(discount), 0) AS discounts
     FROM pos_bills
     WHERE team_id = ${teamId} AND day = ${day} AND order_provider = 'managero' AND deleted = FALSE AND refunded = FALSE` as any[];

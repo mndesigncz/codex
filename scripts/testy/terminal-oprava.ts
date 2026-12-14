@@ -3,7 +3,7 @@
 import type { Testy } from './_testy.ts';
 import {
   uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
-  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, jeVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
+  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
@@ -75,6 +75,11 @@ export default function ({ eq, ok }: Testy) {
   eq('M8: neplátce nemá DPH', zapornaUctenka({ final_price: 10, tax_summaries: null }).taxSummaries, null);
   ok('M8: poznáme vrácení z Terminálu', jeVraceniTerminalu({ orderProvider: 'managero', refundedBillId: 'mgr-5', finalPrice: -10 }));
   ok('M8: obyčejná účtenka není vrácení', !jeVraceniTerminalu({ orderProvider: 'managero', refundedBillId: null, finalPrice: 10 }) && !jeVraceniTerminalu({ orderProvider: 'storyous', refundedBillId: 'x', finalPrice: -10 }));
+
+  const den = { refundCount: 0, refundTotal: 0, total: 1000, cash: 600, card: 0, other: 400, methods: { qr: 400 } as Record<string, number>, tips: 50, tipsCash: 50, tipsCard: 0, tipsOther: 0, withoutTax: null as number | null };
+  pricistVraceniTerminalu(den, { finalPrice: -250, tips: -10, withoutTax: null, buckets: { cash: -100, card: 0, other: -150, methods: { qr: -150 } } });
+  eq('M8: vrácení sníží tržbu dne vrácení a hotovost/QR', [den.total, den.cash, den.other, den.methods.qr, den.tips], [750, 500, 250, 250, 40]);
+  eq('M8: vrácení se vykáže (počet, částka), počet účtů se nemění', [den.refundCount, den.refundTotal], [1, 250]);
 
   // --- M4: rozpočet času dávky
   let hodiny = 1000;

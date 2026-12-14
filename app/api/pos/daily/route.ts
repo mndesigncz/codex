@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { paymentLabel } from '@/lib/storyous';
 import { pripojeniTrzeb } from '@/lib/zdrojTrzeb';
+import { jeVraceniTerminalu } from '@/lib/terminalPravidla';
 import { billsOfDays, productsFromMirror, mirrorCovers, soldLines, soldDays, type SoldLine } from '@/lib/posMirror';
 import { pragueToday, businessDayOf, dayPlus, pragueHourOf, NIGHT_CUTOFF_HOUR } from '@/lib/pragueTime';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -129,6 +130,15 @@ export async function GET(req: NextRequest) {
       }
       if (b.refunded) {
         row.refundCount++; row.refundTotal += price;
+        days.set(day, row);
+        continue;
+      }
+      // Vrácení z Terminálu: záporná účtenka v den vrácení. Tržbu snižuje a vykáže se jako vrácení; počet účtů a hodiny se nemění.
+      if (jeVraceniTerminalu(b)) {
+        row.refundCount++; row.refundTotal += -price;
+        row.total += price; row.tips += b.tips;
+        row.cash += b.buckets.cash; row.card += b.buckets.card; row.other += b.buckets.other;
+        for (const [m, v] of Object.entries(b.buckets.methods)) methodsTotal[m] = (methodsTotal[m] ?? 0) + v;
         days.set(day, row);
         continue;
       }
