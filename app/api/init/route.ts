@@ -1444,6 +1444,151 @@ export async function GET(request: Request) {
         UNIQUE (team_id, product_id)
       )`);
 
+    // ---- Terminál (vlastní pokladna Managera, docs/TERMINAL.md) ----
+    // Zdroj tržeb je výlučný přepínač podniku: 'terminal' | 'partner' | 'none' | 'auto'
+    // ('auto' = partner, když existuje pos_connections, jinak none).
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS pos_mode TEXT NOT NULL DEFAULT 'auto'`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS pay_iban TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS pay_account_name TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS vat_payer BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS receipt_footer TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_provozovna TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_pokladna TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_board_id INTEGER`);
+    // zámek odpisu skladu u podniku bez pos_connections (Terminál)
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_sync_at TIMESTAMP`);
+    // zaokrouhlování hotovosti na celé koruny (česká praxe); platí jen pro hotovost
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS cash_rounding TEXT NOT NULL DEFAULT 'nearest'`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS vat_rate NUMERIC(5,2)`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS on_terminal BOOLEAN NOT NULL DEFAULT TRUE`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS on_menu BOOLEAN NOT NULL DEFAULT TRUE`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS color TEXT`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS menu_item_variants (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        price NUMERIC(12,2) NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        pos_product_id TEXT
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS menu_item_variants_team ON menu_item_variants (team_id, item_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS menu_modifier_groups (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        board_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        min_sel INTEGER NOT NULL DEFAULT 0,
+        max_sel INTEGER NOT NULL DEFAULT 1,
+        position INTEGER NOT NULL DEFAULT 0,
+        i18n JSONB
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS menu_modifier_groups_team ON menu_modifier_groups (team_id, board_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS menu_modifiers (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        group_id INTEGER NOT NULL REFERENCES menu_modifier_groups(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        price NUMERIC(12,2) NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS menu_modifiers_team ON menu_modifiers (team_id, group_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS menu_item_modifier_groups (
+        team_id INTEGER NOT NULL,
+        item_id INTEGER NOT NULL REFERENCES menu_items(id) ON DELETE CASCADE,
+        group_id INTEGER NOT NULL REFERENCES menu_modifier_groups(id) ON DELETE CASCADE,
+        PRIMARY KEY (item_id, group_id)
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS menu_item_modifier_groups_team ON menu_item_modifier_groups (team_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bills (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        uid UUID NOT NULL UNIQUE,
+        table_id INTEGER,
+        name TEXT,
+        status TEXT NOT NULL DEFAULT 'open',
+        opened_by INTEGER,
+        opened_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        paid_at TIMESTAMP,
+        paid_by INTEGER,
+        number INTEGER,
+        register TEXT,
+        method TEXT,
+        cash_amount NUMERIC(12,2),
+        qr_amount NUMERIC(12,2),
+        tendered NUMERIC(12,2),
+        tip NUMERIC(12,2) NOT NULL DEFAULT 0,
+        rounding NUMERIC(12,2) NOT NULL DEFAULT 0,
+        discount_pct NUMERIC(5,2),
+        discount_amount NUMERIC(12,2),
+        total NUMERIC(12,2),
+        customer_id INTEGER,
+        receipt_token TEXT UNIQUE,
+        note TEXT,
+        split_from INTEGER,
+        void_reason TEXT,
+        eet_state TEXT,
+        eet_payload JSONB,
+        eet_code TEXT,
+        eet_tries INTEGER NOT NULL DEFAULT 0,
+        eet_at TIMESTAMP
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bills_team_status ON terminal_bills (team_id, status)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bills_team_table ON terminal_bills (team_id, table_id)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bills_team_paid ON terminal_bills (team_id, paid_at)`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_bills_number ON terminal_bills (team_id, register, number) WHERE number IS NOT NULL`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bill_items (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bill_id INTEGER NOT NULL,
+        uid UUID NOT NULL UNIQUE,
+        menu_item_id INTEGER,
+        variant_id INTEGER,
+        product_id TEXT,
+        name TEXT NOT NULL,
+        unit_price NUMERIC(12,2) NOT NULL DEFAULT 0,
+        qty NUMERIC(10,3) NOT NULL DEFAULT 1,
+        modifiers JSONB NOT NULL DEFAULT '[]',
+        note TEXT,
+        vat_rate NUMERIC(5,2),
+        discount_pct NUMERIC(5,2),
+        status TEXT NOT NULL DEFAULT 'active',
+        void_reason TEXT,
+        void_by INTEGER,
+        void_at TIMESTAMP,
+        added_by INTEGER,
+        added_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        sent_at TIMESTAMP,
+        source TEXT NOT NULL DEFAULT 'terminal'
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bill_items_team_bill ON terminal_bill_items (team_id, bill_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_counters (
+        team_id INTEGER NOT NULL,
+        register TEXT NOT NULL,
+        last_number INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (team_id, register)
+      )`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_cash_moves (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        amount NUMERIC(12,2) NOT NULL,
+        note TEXT,
+        by_user INTEGER,
+        at TIMESTAMP NOT NULL DEFAULT NOW(),
+        closing_id INTEGER
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
+
     // ---- One closing per person per day, enforced at the database ----
     // (stub rows for covered coworkers are exempt). Guarded: teams with historic
     // duplicates keep working — the index just doesn't materialise for them.
