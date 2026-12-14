@@ -1458,6 +1458,10 @@ export async function GET(request: Request) {
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_board_id INTEGER`);
     // zámek odpisu skladu u podniku bez pos_connections (Terminál)
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_sync_at TIMESTAMP`);
+    // Okno, kdy tržby psal Terminál: od přepnutí na Terminál (terminal_from) do přepnutí pryč (terminal_to, NULL = dosud).
+    // Účtenky pokladny partnera z téhle doby se do zrcadla nezapisují, ať se tržba po přepnutí tam a zpět nepočítá dvakrát.
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_from TIMESTAMP`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_to TIMESTAMP`);
     // zaokrouhlování hotovosti na celé koruny (česká praxe); platí jen pro hotovost
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS cash_rounding TEXT NOT NULL DEFAULT 'nearest'`);
     await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS vat_rate NUMERIC(5,2)`);

@@ -44,6 +44,16 @@ export async function pripojeniTrzeb(teamId: number): Promise<PripojeniTrzeb> {
   return { zdroj, conn, ma: zdroj === 'terminal' || !!conn };
 }
 
+/** Okno, kdy tržby psal Terminál ([od, do), do = null znamená dosud). Před migrací nebo bez přepnutí na Terminál: bez okna. */
+export async function oknoTerminalu(teamId: number): Promise<{ od: Date | null; do: Date | null }> {
+  try {
+    const [r] = await sql`
+      SELECT (EXTRACT(EPOCH FROM terminal_from) * 1000)::bigint AS od, (EXTRACT(EPOCH FROM terminal_to) * 1000)::bigint AS do
+      FROM teams WHERE id = ${teamId}`;
+    return { od: r?.od != null ? new Date(Number(r.od)) : null, do: r?.do != null ? new Date(Number(r.do)) : null };
+  } catch { return { od: null, do: null }; }
+}
+
 /** Týmy, jejichž tržby píše Terminál (cron a odpis skladu). */
 export async function tymyTerminalu(): Promise<number[]> {
   try {
