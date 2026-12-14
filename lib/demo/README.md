@@ -71,7 +71,7 @@ Nový endpoint: handler v příslušném souboru `routy/`, vrací `ok(...)` nebo
 
 - `routy/terminal.ts`: celé API `/api/terminal/*`, včetně `settings` (PUT ověřuje číslo účtu/IBAN a zdroj tržeb jako server, stav drží v paměti),
   `modifier-groups` (založení, úprava, smazání skupin příplatků) a `catalog/items/<id>` (PUT: příznaky, barva, DPH, varianty, příplatky).
-  `/api/eet/certifikat` odpovídá 404: nahrávání certifikátu je „brzy“.
+  EET 2.0: `routy/eet.ts` (certifikát, stav, ověřovací zpráva; nahrání jen přepne stav) a pole `eet` v odpovědích platby a vrácení a ve `state` (při zapnutém EET „odesláno“ se zkušebním POK `DEMO-ff`).
 - `routy/klient.ts` + `data/klient.ts` (`menuEditor`, `ulozMenuEditor`): `GET/PUT /api/menu` pro editor menu mají stav v paměti stránky,
   položky nesou pole Terminálu (`onTerminal`, `onMenu`, `color`, `vatRate`, `variants`, `modifierGroupIds`) a odpověď `vatPayer` (z nastavení Terminálu).
 - Role vedení má v ukázce oprávnění `terminal.*` (`data/role.json`), jinak by Nastavení → Pokladna a položka Pokladna v navigaci chyběly.

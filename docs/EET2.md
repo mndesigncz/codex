@@ -17,6 +17,7 @@ v `scripts/testy/data/` a testy proti nim běží). Označení je **EIČ** (ne D
 | `lib/eet2/fronta.ts` | DB: `zaevidujTrzbu`, `odesliCekajici`, `stavEet`, uložení certifikátu |
 | `app/api/eet/certifikat` | GET stav, POST nahrání `.p12` + heslo, DELETE (oprávnění `terminal.nastavit`) |
 | `app/api/eet/stav` | Souhrn pro UI (`terminal.nastavit`) |
+| `app/api/eet/overeni` | Ověřovací zpráva (`overeni="true"`), nic se neeviduje (`terminal.nastavit`) |
 | `app/api/eet/tick` | Doháněcí běh pro otevřené okno Terminálu (`terminal.prodavat`) |
 | `app/api/eet/cron` | Doháněcí běh všech podniků (CRON_SECRET) |
 | `scripts/eet-playground.mjs` | Ruční zkouška proti playgroundu (ne CI) |
@@ -101,3 +102,8 @@ after(async () => {
 - Podpis odpovědi serveru se neověřuje (v dokumentaci to není povinnost klienta).
 - Pro `.p12` z ostré CA (3DES) ověřeno na vzorových souborech z playgroundu a na vlastním souboru s 3DES; ostrý soubor z CA EET zatím není.
 - Automatická obnova certifikátu přes API CA EET (JWT) není implementovaná; obnova je ruční a nahrání nového `.p12`.
+
+### Ověřovací zpráva
+
+`POST /api/eet/overeni` (`terminal.nastavit`, tarif Pro) pošle zprávu s `overeni="true"` a nulovou tržbou (`porad_cis: OVERENI`): Finanční správa zkontroluje podpis, EIČ a evidenční jednotku, ale nic neeviduje a nevrací POK
+(kód 0 = v pořádku). Do fronty se nic neukládá. Odpověď `{ stav: 'ok' | 'chyba' | 'bez_certifikatu' | 'bez_nastaveni', varovani?, duvod?, prostredi? }`. V nastavení Pokladny je to tlačítko „Odeslat ověřovací zprávu“.

@@ -17,6 +17,7 @@ import { SwitchRow } from '../ui/Switch';
 import { VolbaRadek, VolbyRadky } from '../ui/Volby';
 import { ErrorState } from '../ui/ErrorState';
 import { Icon } from '../Icons';
+import EetCertifikat from './EetCertifikat';
 import { useOpravneni } from '../role/useOpravneni';
 import { useNavigace } from '../widgety/NavigaceKontext';
 import { usePrice } from '../CurrencyProvider';
@@ -66,8 +67,6 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
   const [paticka, setPaticka] = useState<string | null>(null);
   const [eetProv, setEetProv] = useState<string | null>(null);
   const [eetPok, setEetPok] = useState<string | null>(null);
-  // Certifikát EET: endpoint staví jiná větev; 404 nebo chyba = „brzy“.
-  const [cert, setCert] = useState<'nacitam' | 'brzy' | { nahran: boolean }>('nacitam');
 
   const hlas = (text: string, tone: 'ok' | 'bad' = 'ok') => setToast({ text, tone, id: Date.now() });
 
@@ -82,15 +81,6 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
   useEffect(() => {
     if (!smi) return;
     fetch('/api/menu').then(okJson).then(d => setMenuDesky((Array.isArray(d?.boards) ? d.boards : []).map((b: any) => ({ id: Number(b.id), name: String(b.name) })))).catch(() => {});
-  }, [smi]);
-
-  useEffect(() => {
-    if (!smi) return;
-    let zije = true;
-    fetch('/api/eet/certifikat').then(okJson)
-      .then(d => { if (zije) setCert({ nahran: !!(d?.nahran ?? d?.ulozen ?? d?.certificate) }); })
-      .catch(() => { if (zije) setCert('brzy'); });
-    return () => { zije = false; };
   }, [smi]);
 
   /** PUT části nastavení; hotovo říká až odpověď serveru. */
@@ -281,7 +271,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
               <h2 id="pok-eet-t" className="t-card">{t('EET 2.0')}</h2>
               <Chip size="sm" tone="wait">{t('Od 1. 1. 2027')}</Chip>
             </div>
-            <p className="t-meta mt-1 text-pretty">{t('Evidence tržeb podle zákona č. 180/2026 Sb. Terminál si uloží data pro odeslání (DIČ, provozovnu, pokladnu a souvislé číslo účtenky); odesílání se zapne s certifikátem.')}</p>
+            <p className="t-meta mt-1 text-pretty">{t('Evidence tržeb podle zákona č. 180/2026 Sb. Terminál si uloží data pro odeslání (EIČ z certifikátu, provozovnu, pokladnu a souvislé číslo účtenky); odesílání se zapne s certifikátem pokladny.')}</p>
             <ul className="list mt-2">
               <SwitchRow title={t('Evidovat tržby (EET)')} checked={data.eetEnabled} disabled={ukladam}
                 onChange={v => void uloz({ eetEnabled: v }, v ? t('Evidence tržeb je zapnutá.') : t('Evidence tržeb je vypnutá.'))} />
@@ -299,18 +289,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
                 disabled={(eetProv == null || eetProv.trim() === (data.eetProvozovna ?? '')) && (eetPok == null || eetPok.trim() === (data.eetPokladna ?? ''))}
                 onClick={() => void uloz({ eetProvozovna: (eetProv ?? data.eetProvozovna ?? '').trim(), eetPokladna: (eetPok ?? data.eetPokladna ?? '').trim() }, t('Údaje pro EET jsou uložené.')).then(ok => { if (ok) { setEetProv(null); setEetPok(null); } })}>{t('Uložit údaje pro EET')}</Button>
             </div>
-            <Well className="mt-4 flex flex-wrap items-center gap-3" data-eet-certifikat>
-              <Icon name="lock" size={18} className="shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{t('Certifikát z DIS+ (MOJE daně)')}</p>
-                <p className="t-meta text-pretty">
-                  {cert === 'nacitam' ? t('Zjišťuju stav…')
-                    : cert === 'brzy' ? t('Nahrávání certifikátu se připravuje. Až bude hotové, nahraješ ho tady.')
-                    : cert.nahran ? t('Certifikát je nahraný.') : t('Certifikát zatím není nahraný.')}
-                </p>
-              </div>
-              {cert === 'brzy' ? <Chip size="sm">{t('Brzy')}</Chip> : <Button variant="secondary" size="sm" disabled>{t('Nahrát certifikát')}</Button>}
-            </Well>
+            <EetCertifikat hlas={hlas} />
           </Card>
         </>
       )}

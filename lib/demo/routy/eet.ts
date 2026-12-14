@@ -11,6 +11,8 @@ const certifikat = () => (nahran ? {
   prostredi: 'playground', nahrano: new Date().toISOString(),
 } : null);
 
+export const demoCertifikatNahran = () => nahran;
+
 const alarm = { uroven: 'ok', hodin: null, zbyvaHodin: null };
 
 export const eet: Obsluha = (p) => {
@@ -24,6 +26,9 @@ export const eet: Obsluha = (p) => {
     if (m === 'POST') { nahran = true; return ok({ certifikat: certifikat(), prostredi: 'playground' }); }
     if (m === 'DELETE') { nahran = false; return ok({ ok: true }); }
     return chyba('Metoda není povolená.', 405);
+  }
+  if (p.cesta === '/api/eet/overeni' && m === 'POST') {
+    return ok(nahran ? { stav: 'ok', varovani: [], prostredi: 'playground' } : { stav: 'bez_certifikatu', duvod: 'Nejdřív nahraj certifikát pokladny.' });
   }
   if (p.cesta === '/api/eet/tick' && m === 'GET') return ok({ ok: true, vybrano: 0, odeslano: 0, zbyva: 0, nestihnuto: false });
   return undefined;

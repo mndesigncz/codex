@@ -5,7 +5,7 @@
 //  T2 Přepnutí zdroje se potvrzuje oknem s důsledky: Zrušit nic nezmění, potvrzení přepne;
 //     bez Terminálu je vidět návod „Jak začít“, s ním karty QR Platby, DPH a EET.
 //  T3 Účet „19-2000145399/0800“ ukáže platný IBAN a náhledový QR, nesmysl chybu; uložení projde.
-//  T4 EET: certifikát je „brzy“ (endpoint neexistuje), nic nespadne.
+//  T4 EET: v ukázce je vidět stav certifikátu („Zatím nenahraný“) a tlačítko Nahrát certifikát, nic nespadne.
 //  T5 Editor menu: u položky přidat variantu (název + cena) a příplatek, uložit; po načtení tam jsou.
 //  T6 Žádný požadavek na skutečné /api, čistá konzole, bez vodorovného přetečení na 390 px.
 // Snímky: SONDY_SNIMKY (výchozí scripts/sondy/shots/), šířky 1280 a 390, deviceScaleFactor 1.
@@ -79,7 +79,7 @@ const pretece = (p) => p.evaluate(() => document.documentElement.scrollWidth > d
   tvrdi('T3 uložení projde (v poli zůstane IBAN)', (await ucet.inputValue()) === 'CZ6508000000192000145399', await ucet.inputValue());
 
   // T4
-  tvrdi('T4 certifikát EET je „brzy“', await p.locator('[data-eet-certifikat]').getByText('Brzy', { exact: true }).isVisible());
+  tvrdi('T4 certifikát EET: stav „Zatím nenahraný“', await p.locator('[data-eet-certifikat]').getByText('Zatím nenahraný', { exact: true }).isVisible());
 
   // T5: editor menu v Managero client → Menu (stejný editor jako Menu v aplikaci)
   await p.getByRole('button', { name: /Marta Havlíková/ }).click();

@@ -4,6 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
+import { demoCertifikatNahran } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
 
@@ -174,6 +175,9 @@ function zaplat(u: DUcet, t: any) {
   return { bill: tvar(u), alreadyPaid: false, change: tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
 }
 
+/** Stav EET tržby v ukázce: při zapnutém EET „odesláno“ se zkušebním POK (-ff), jinak null. */
+const demoEet = () => (SETTINGS.eetEnabled ? { state: 'sent' as const, pok: 'DEMO-ff', test: true } : null);
+
 export const terminal: Obsluha = (p, k) => {
   const { cesta, metoda } = p;
   if (cesta.startsWith('/api/u/')) {
@@ -184,8 +188,6 @@ export const terminal: Obsluha = (p, k) => {
       polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
       mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
   }
-  // Nahrávání certifikátu EET staví jiná větev: v ukázce endpoint neexistuje (UI ukáže „brzy“).
-  if (cesta === '/api/eet/certifikat') return chyba('Nenalezeno.', 404);
   if (!cesta.startsWith('/api/terminal')) return undefined;
   const r = cesta.slice('/api/terminal'.length);
 
@@ -194,6 +196,7 @@ export const terminal: Obsluha = (p, k) => {
     return ok({
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
+      eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground' } : null,
       settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
     });
@@ -384,13 +387,14 @@ export const terminal: Obsluha = (p, k) => {
       const z = zaplat(u, p.telo);
       if ('status' in z && 'telo' in z) return z as any;
       k.hlas('terminal-zaplaceno', { bill: u.id });
-      return ok(z);
+      // EET 2.0: v ukázce se nic neodesílá; ukáže se, jak vypadá potvrzená (zkušební) tržba.
+      return ok({ ...z, eet: demoEet() });
     }
     if (akce === 'refund' && metoda === 'POST') {
       if (u.status !== 'paid') return chyba('Vrátit jde jen zaplacený účet.', 409);
       if (!String(p.telo?.reason ?? '').trim()) return chyba('Napiš důvod vrácení.');
       u.status = 'void';
-      return ok({ bill: tvar(u) });
+      return ok({ bill: tvar(u), eet: demoEet() });
     }
     if (akce === 'qr' && metoda === 'GET') {
       const s = souhrn(u);

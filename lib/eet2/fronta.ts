@@ -167,6 +167,32 @@ export async function zaevidujTrzbu(teamId: number, v: VstupTrzby): Promise<Vysl
   }
 }
 
+export type VysledekOvereni =
+  | { stav: 'ok'; varovani: { kod: number; text: string }[]; prostredi: Prostredi }
+  | { stav: 'chyba'; duvod: string; prostredi: Prostredi }
+  | { stav: 'bez_certifikatu' | 'bez_nastaveni'; duvod: string };
+
+/**
+ * Ověřovací zpráva (overeni="true"): server zprávu zkontroluje (podpis, EIČ, evidenční jednotka), ale NIC neeviduje a nevrací POK.
+ * Nic se neukládá do fronty. Tlačítko „Odeslat ověřovací zprávu“ v nastavení; hodí se po nahrání certifikátu a po změně jednotky.
+ */
+export async function overSpojeni(teamId: number): Promise<VysledekOvereni> {
+  const n = await nastaveniTerminalu(teamId);
+  const ulozeny = await nactiCertifikatTymu(teamId);
+  if (!ulozeny || !ulozeny.cert.eic) return { stav: 'bez_certifikatu', duvod: 'Nejdřív nahraj certifikát pokladny.' };
+  const provozovna = (n.eetProvozovna ?? '').trim();
+  if (!jeJednotka(provozovna)) return { stav: 'bez_nastaveni', duvod: 'Vyplň číslo evidenční jednotky (provozovny).' };
+  const prostredi = zvolProstredi(ulozeny.prostredi);
+  const ted = new Date();
+  const data = dataZRadku({ eic: ulozeny.cert.eic, provozovna, pokladna: pokladnaTymu(n), porad_cis: 'OVERENI', dat_trzby: ted, celk_trzba: 0 }, ulozeny.cert.eic);
+  const spatna = zkontrolujData(data);
+  if (spatna.length) return { stav: 'chyba', duvod: `neplatná pole: ${spatna.join(', ')}`, prostredi };
+  const obalka = podepisZpravu(trzbaXml(hlavickaPokusu(1, true, ted), data), ulozeny.cert);
+  const v = await odesliZpravu(obalka, { prostredi, timeoutMs: TIMEOUT_FRONTA_MS });
+  if (v.ok) return { stav: 'ok', varovani: v.varovani, prostredi };
+  return { stav: 'chyba', duvod: v.duvod, prostredi };
+}
+
 export interface VysledekBehu { vybrano: number; odeslano: number; zbyva: number; nestihnuto: boolean }
 
 /**
