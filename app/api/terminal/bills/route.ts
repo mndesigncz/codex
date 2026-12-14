@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
-import { otevriUcet, stavTerminalu, nastaveniTerminalu, nactiUcet } from '@/lib/terminalUctyDb';
+import { otevriUcet, stavTerminalu, nastaveniTerminalu, nactiUctyHromadne } from '@/lib/terminalUctyDb';
 import { teloJson, jednajici, odpoved, terminalZapnuty } from '@/lib/terminalRoute';
 import { businessDayOf, pragueToday } from '@/lib/pragueTime';
 
@@ -24,8 +24,9 @@ export async function GET(req: Request) {
       WHERE team_id = ${c.teamId} AND status IN ('paid', 'void') AND paid_at IS NOT NULL
         AND ((((paid_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague') - INTERVAL '6 hours')::date = ${day}::date)
       ORDER BY paid_at DESC, id DESC LIMIT 300` as any[];
-    const bills = [];
-    for (const r of rows) { const b = await nactiUcet(c.teamId, { id: Number(r.id) }, n); if (b) bills.push({ ...b, items: undefined, itemCount: b.items.filter(i => i.status === 'active').length }); }
+    // Dva dotazy na všechny účty dne (dřív dva na každý účet, až 600 sekvenčních volání).
+    const bills = (await nactiUctyHromadne(c.teamId, rows.map(r => Number(r.id)), n))
+      .map(b => ({ ...b, items: undefined, itemCount: b.items.filter(i => i.status === 'active').length }));
     return NextResponse.json({ day, bills });
   }
   const st = await stavTerminalu(c.teamId);

@@ -192,6 +192,26 @@ export async function nactiUcet(teamId: number, ref: Ref, n?: NastaveniTerminalu
   return tvarUctu(b, await polozkyUctu(teamId, Number(b.id)), n ?? await nastaveniTerminalu(teamId));
 }
 
+/** Víc účtů najednou (dva dotazy místo dvou na účet): zachová pořadí `ids`, neexistující / cizí účty vynechá. */
+export async function nactiUctyHromadne(teamId: number, ids: number[], n?: NastaveniTerminalu): Promise<UcetTvar[]> {
+  if (!ids.length) return [];
+  const nast = n ?? await nastaveniTerminalu(teamId);
+  const [uctyRows, polozkyRows] = await Promise.all([
+    sql`
+      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name FROM terminal_bills b
+      LEFT JOIN client_tables ct ON ct.id = b.table_id AND ct.team_id = b.team_id
+      LEFT JOIN users u ON u.id = b.opened_by
+      WHERE b.team_id = ${teamId} AND b.id = ANY(${ids}::int[])` as Promise<any[]>,
+    sql`SELECT * FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ANY(${ids}::int[]) ORDER BY id` as Promise<any[]>,
+  ]);
+  const poUctu = new Map<number, any[]>();
+  for (const r of polozkyRows) (poUctu.get(Number(r.bill_id)) ?? poUctu.set(Number(r.bill_id), []).get(Number(r.bill_id))!).push(r);
+  const poId = new Map(uctyRows.map(b => [Number(b.id), b]));
+  const out: UcetTvar[] = [];
+  for (const id of ids) { const b = poId.get(id); if (b) out.push(tvarUctu(b, poUctu.get(id) ?? [], nast)); }
+  return out;
+}
+
 export interface StavStolu {
   id: number; name: string; seats: number; mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; shape: string | null; rot: number | null;
   bills: number; total: number; since: string | null;

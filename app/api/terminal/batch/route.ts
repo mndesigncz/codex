@@ -13,7 +13,14 @@
 //   bill.pay     { billUid|billId, method, qr?, cash?, tendered?, tip?, customerId? }
 //   cash.move    { uid, kind: 'in'|'out', amount, note? }   terminal.pokladna
 //
-// Odpověď: { results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number? }], applied, failed }.
+//   Každá operace smí nést vlastní `actingAs` (kdo ji na tabletu provedl; jinak platí `actingAs` z těla dávky): offline
+//   operace různých lidí se tak nepřipíšou tomu, kdo je zrovna při synchronizaci za tabletem.
+//   bill.pay smí nést `paidAt` (čas platby z tabletu, ISO) a `version` (verze účtu, kterou obsluha viděla).
+//
+// Odpověď: { results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number? }], applied, failed, remaining, timedOut? }.
+// Dávka má časový rozpočet (~40 s z 60 s limitu funkce). Co se do něj nevejde, se NEZPRACUJE a vrátí se v `remaining`
+// (počet zbylých operací od konce `results`): tablet je pošle znovu (`ops.slice(results.length)`). Operace jsou idempotentní,
+// takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí.
 // Číslo účtenky přidělí server při zaplacení (`number` v odpovědi); offline zobrazené číslo je jen dočasné.
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -22,6 +29,7 @@ import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
 import { teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
+import { rozpocetDavky } from '@/lib/terminalPravidla';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -45,13 +53,24 @@ export async function POST(req: Request) {
   if (!ops.length) return NextResponse.json({ error: 'Žádné operace k zapsání.' }, { status: 400 });
   if (ops.length > MAX_OPS) return NextResponse.json({ error: 'Operací je najednou moc. Pošli je po menších dávkách.' }, { status: 400 });
   // Storno, slevu a přesun rozhoduje role jednající osoby (za tabletem odpíchnutý člověk), ne účet tabletu.
-  const { user, prava: p } = await kdoJedna(c, req, b.actingAs);
-  const pokladna = p.pokladna;
+  // Jednající se určuje PER OPERACE (`actingAs` operace, jinak dávky); stejná osoba se zjišťuje jen jednou.
+  const kdoCache = new Map<string, ReturnType<typeof kdoJedna>>();
+  const kdoPro = (acting: unknown) => {
+    const k = String(acting ?? '');
+    if (!kdoCache.has(k)) kdoCache.set(k, kdoJedna(c, req, acting));
+    return kdoCache.get(k)!;
+  };
+  const rozpocet = rozpocetDavky(Date.now());
   const results: any[] = [];
+  let timedOut = false;
   for (let i = 0; i < ops.length; i++) {
+    if (!rozpocet.smiPokracovat()) { timedOut = true; break; }
     const o = ops[i] ?? {};
+    const { user, prava: p } = await kdoPro(o.actingAs ?? b.actingAs);
+    const pokladna = p.pokladna;
     const out: any = { index: i, type: String(o.type ?? ''), uid: jeUuid(o.uid) ? o.uid : (jeUuid(o.billUid) ? o.billUid : null), ok: false };
-    try {
+    let hotovo = false;
+    const provedeni = (async () => {
       const ucet = refUctu(o);
       let r: any;
       switch (o.type) {
@@ -98,12 +117,21 @@ export async function POST(req: Request) {
         default: r = { ok: false, status: 400, error: 'Neznámá operace.' };
       }
       out.ok = !!r.ok;
-      if (!r.ok) { out.error = r.error; out.status = r.status; }
-    } catch (e) {
+      if (!r.ok) { out.error = r.error; out.status = r.status; if (r.code) out.code = r.code; }
+    })().then(() => { hotovo = true; }, (e) => {
+      hotovo = true;
       console.error('terminal/batch', o?.type, e);
       out.error = 'Operaci se nepodařilo zapsat.'; out.status = 500;
-    }
+    });
+    // Jedna operace nesmí sníst zbytek rozpočtu: kdo nedoběhne včas, jde znovu (operace jsou idempotentní).
+    let casovac: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([provedeni, new Promise<void>(res => { casovac = setTimeout(res, Math.max(1000, Math.min(25_000, rozpocet.zbyva()))); })]);
+    if (casovac) clearTimeout(casovac);
+    if (!hotovo) { timedOut = true; break; }
     results.push(out);
   }
-  return NextResponse.json({ results, applied: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length });
+  return NextResponse.json({
+    results, applied: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length,
+    remaining: ops.length - results.length, ...(timedOut ? { timedOut: true } : {}),
+  });
 }
