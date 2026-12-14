@@ -306,5 +306,7 @@
   "Schválení teď nejde vydat.": "Approval cannot be issued right now.",
   "Název volné položky musí mít 1 až 80 znaků.": "The name of a custom item must be 1 to 80 characters.",
   "Cena volné položky musí být od 0 do 100 000.": "The price of a custom item must be between 0 and 100,000.",
-  "Pro novou položku není v menu žádná kategorie.": "There is no category in the menu for the new item."
+  "Pro novou položku není v menu žádná kategorie.": "There is no category in the menu for the new item.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "The Terminal has no menu. Create a menu in the client section.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "The Storyous register is not connected. Connect it in Settings."
 }

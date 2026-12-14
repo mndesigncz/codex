@@ -306,5 +306,7 @@
   "Schválení teď nejde vydat.": "Schválenie sa teraz nedá vydať.",
   "Název volné položky musí mít 1 až 80 znaků.": "Názov voľnej položky musí mať 1 až 80 znakov.",
   "Cena volné položky musí být od 0 do 100 000.": "Cena voľnej položky musí byť od 0 do 100 000.",
-  "Pro novou položku není v menu žádná kategorie.": "Pre novú položku nie je v menu žiadna kategória."
+  "Pro novou položku není v menu žádná kategorie.": "Pre novú položku nie je v menu žiadna kategória.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminál nemá žiadne menu. Založ menu v klientskej sekcii.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Pokladnica Storyous nie je pripojená. Pripoj ju v Nastaveniach."
 }

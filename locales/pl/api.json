@@ -306,5 +306,7 @@
   "Schválení teď nejde vydat.": "Zatwierdzenia nie można teraz wystawić.",
   "Název volné položky musí mít 1 až 80 znaků.": "Nazwa pozycji dowolnej musi mieć od 1 do 80 znaków.",
   "Cena volné položky musí být od 0 do 100 000.": "Cena pozycji dowolnej musi mieścić się w przedziale od 0 do 100 000.",
-  "Pro novou položku není v menu žádná kategorie.": "Dla nowej pozycji nie ma w menu żadnej kategorii."
+  "Pro novou položku není v menu žádná kategorie.": "Dla nowej pozycji nie ma w menu żadnej kategorii.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminal nie ma żadnego menu. Utwórz menu w sekcji klienta.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Kasa Storyous nie jest połączona. Połącz ją w Ustawieniach."
 }
