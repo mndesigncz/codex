@@ -43,7 +43,8 @@ Ven (z iframe): `{ typ: 'demo-pripraveno', scena, role, okno }` (aplikace se usa
 `sklad-upraveno`, `sklad-pridano`, `objednavka-odeslana`, `objednavka-prijata`,
 `hlaseni-skladu`, `oznameni-pridano`, `zprava-odeslana`, `prichod-zapsan`,
 `odchod-zapsan`, `ukol-pridan`, `navod-precten`, `uzaverka-schvalena`, `postup-spusten`,
-`postup-dokoncen`, `objednavka-hosta-prijata`, `pozvanka-odeslana`, `smena-ohodnocena`, `receptura-ulozena`.
+`postup-dokoncen`, `objednavka-hosta-prijata`, `pozvanka-odeslana`, `smena-ohodnocena`, `receptura-ulozena`,
+`terminal-zdroj` (přepnutí zdroje tržeb v Nastavení → Pokladna), `menu-ulozeno` (uložení v editoru menu).
 Události se navíc ukládají do `window.__demoUdalosti` (sondy, ladění).
 
 Dovnitř: `{ typ: 'demo-scena', scena, role? }` (stejná role = přepnutí bez načtení,
@@ -65,6 +66,15 @@ a po `iframe.onload` pošle `demo-ping` a **`demo-scena` posílá až po `demo-p
 4. Do sondy `scripts/sondy/k74-demo.mjs` přidej scénu do `SCENY` (nula požadavků na `/api`, čistá konzole, nic neznámého).
 
 Nový endpoint: handler v příslušném souboru `routy/`, vrací `ok(...)` nebo `chyba(...)`. Neznámý GET dostane prázdný tvar, zápis `{ ok: true }` (a zapíše se do `__demoNezname`).
+
+## Terminál a editor menu (správa pro vedení)
+
+- `routy/terminal.ts`: celé API `/api/terminal/*`, včetně `settings` (PUT ověřuje číslo účtu/IBAN a zdroj tržeb jako server, stav drží v paměti),
+  `modifier-groups` (založení, úprava, smazání skupin příplatků) a `catalog/items/<id>` (PUT: příznaky, barva, DPH, varianty, příplatky).
+  `/api/eet/certifikat` odpovídá 404: nahrávání certifikátu je „brzy“.
+- `routy/klient.ts` + `data/klient.ts` (`menuEditor`, `ulozMenuEditor`): `GET/PUT /api/menu` pro editor menu mají stav v paměti stránky,
+  položky nesou pole Terminálu (`onTerminal`, `onMenu`, `color`, `vatRate`, `variants`, `modifierGroupIds`) a odpověď `vatPayer` (z nastavení Terminálu).
+- Role vedení má v ukázce oprávnění `terminal.*` (`data/role.json`), jinak by Nastavení → Pokladna a položka Pokladna v navigaci chyběly.
 
 ## Pravidla izolace
 

@@ -36,18 +36,20 @@ Menu (rozšíření, menu zůstává zdrojem pravdy):
   DEFAULT 0, position)`, `menu_item_modifier_groups (team_id, item_id, group_id, PK(item_id,group_id))`.
 
 Účty:
-- `terminal_bills (id SERIAL, team_id, uid UUID UNIQUE` (z tabletu, idempotence offline)`, table_id
+- `terminal_bills (id SERIAL, team_id, uid UUID` (z tabletu, idempotence offline; jedinečné **per podnik**, `UNIQUE(team_id, uid)`)`, version INT` (každá změna účtu ji zvedne, platba ji hlídá)`, vat_payer BOOL` (stav DPH v okamžiku platby)`, table_id
   INT NULL, name TEXT` (rychlý účet / jméno hosta)`, status TEXT 'open'|'paid'|'void', opened_by,
   opened_at, paid_at, paid_by, number INT` (souvislé pořadí per podnik a pokladna, přiděleno při
   zaplacení v transakci)`, method TEXT 'cash'|'qr'|'mixed', cash_amount, qr_amount, tendered,
   discount_pct, discount_amount, total, customer_id` (věrnost)`, receipt_token TEXT UNIQUE, note,
   split_from INT, eet_state TEXT, eet_payload JSONB, eet_code TEXT, eet_tries INT, eet_at)`.
-- `terminal_bill_items (id SERIAL, team_id, bill_id, uid UUID UNIQUE, menu_item_id, variant_id,
+- `terminal_bill_items (id SERIAL, team_id, bill_id, uid UUID` (`UNIQUE(team_id, uid)`)`, menu_item_id, variant_id,
   product_id TEXT` (stabilní id pro sklad: `m:<item>` nebo `m:<item>:v<variant>`)`, name, unit_price,
   qty NUMERIC, modifiers JSONB [{id,name,price}], note, vat_rate, discount_pct, status 'active'|'void',
   void_reason, void_by, void_at, added_by, added_at, sent_at, source TEXT 'terminal'|'guest')`.
 - `terminal_counters (team_id, register TEXT, last_number INT, PK(team_id, register))`.
 - `terminal_cash_moves (id, team_id, kind 'in'|'out', amount, note, by, at, closing_id)` — vklad/výběr.
+- `terminal_ops (team_id, uid UUID, kind, token, from_bill_id, to_bill_id, PK(team_id, uid))` — záznam přesunů a rozdělení; dělá je idempotentní.
+- `teams.terminal_from / terminal_to` — okno, kdy tržby psal Terminál; účtenky pokladny partnera z něj se do zrcadla nepřebírají (nepočítá se dvakrát).
 
 ## Zaplacení = zápis do zrcadla pokladny
 
@@ -97,7 +99,9 @@ klientovi). Pořadové číslo účtenky přidělí server při synchronizaci (o
 `terminal.prodavat` (otevřít účet, přidat položky, přijmout platbu), `terminal.storno`,
 `terminal.sleva`, `terminal.presun` (přesun/rozdělení), `terminal.pokladna` (vklad/výběr),
 `terminal.nastavit` (režim zdroje tržeb, IBAN, EET). Kiosk role a bílá listina tabletu:
-prodavat, presun, pokladna; storno a sleva podle role podniku.
+prodavat, presun, pokladna; storno a sleva podle role podniku. **Na tabletu o storno, slevě, vrácení a přesunu
+rozhoduje role JEDNAJÍCÍ osoby** (odpíchnutý člověk z `actingAs` / cookie), ne účet tabletu; bez jednající osoby ani při
+nenačtené roli zůstává vše citlivé zamčené.
 
 ## EET 2.0 (fáze 2)
 
@@ -120,10 +124,15 @@ Peníze jsou čísla v měně podniku (`CZK`, dvě desetinná místa); ceny **ni
 Přesun/rozdělení: `terminal.presun`. Hotovostní pohyby: `terminal.pokladna`. Nastavení: `terminal.nastavit`. Rychlá úprava ceny
 dlaždice `menu.ceny`, vyprodáno `menu.vyprodano`, úpravy menu `menu.upravit`. Zápisy vyžadují tarif **Pro** (402 jinak). Prodej a
 zápisy vrací **409** „Terminál není zapnutý…“, dokud `pos_mode` podniku není `terminal` (tržby by se jinak počítaly dvakrát).
-Účet tabletu jedná za odpíchnutého člověka: pošli `actingAs: <userId>` v těle (jinak cookie `managero-kiosk-acting`).
+Účet tabletu jedná za odpíchnutého člověka: pošli `actingAs: <userId>` v těle (jinak cookie `managero-kiosk-acting`; u `GET /state` jako `?actingAs=`).
+**Citlivé operace (storno, sleva, vrácení, přesun) se kontrolují proti roli jednající osoby**, ne proti účtu tabletu; `state.can` ukazuje práva jednající osoby.
+Vrácení a přesun/rozdělení proto routa pouští s `terminal.prodavat` a oprávnění ověřuje po zjištění jednající osoby (403 jinak).
 
 **Idempotence.** Každá operace, kterou tablet může zopakovat, nese `uid` (UUID v4 vygenerovaný na tabletu): otevření účtu, přidání položky,
-hotovostní pohyb. Opakování vrátí stejný výsledek (`existed` / `duplicate: true`), nic se nezdvojí. V adrese se účet i položka dají
+hotovostní pohyb, **přesun a rozdělení** (`uid` operace; u rozdělení je to `newBillUid`), platba je idempotentní sama o sobě. Opakování vrátí stejný
+výsledek (`existed` / `duplicate: true`), nic se nezdvojí. uid je jedinečné jen v rámci podniku.
+**Souběh.** Každý účet má `version`, kterou zvedne každá jeho změna; změna a přidání položky na účet, který už není `open`, skončí **409** „Účet už není otevřený.“
+(zaplacený účet nikdy nepřijme položku). Chyby 409, po kterých má UI účet načíst znovu, nesou `code` (`bill_changed`, `item_changed`). V adrese se účet i položka dají
 zadat číslem, nebo uid (`/api/terminal/bills/<id|uid>/items/<itemId|uid>`) — offline založený účet tak nepotřebuje číslo ze serveru.
 
 ### Čtení
@@ -137,7 +146,7 @@ zadat číslem, nebo uid (`/api/terminal/bills/<id|uid>/items/<itemId|uid>`) —
 | `GET /api/terminal/bills/<id>` | `{ bill }` |
 | `GET /api/terminal/day?day=` | `{ day, bills, total, cash, qr, tips, rounding, discounts, moves, cashIn, cashOut, expectedCash, openBills, openTotal }` — čísla z `pos_bills`, stejná předvyplní uzávěrku (Kasa) |
 
-**`bill`**: `{ id, uid, tableId, tableName, name, status: 'open'|'paid'|'void', number, openedAt, openedBy, openedByName, paidAt, note, customerId,
+**`bill`**: `{ id, uid, version, tableId, tableName, name, status: 'open'|'paid'|'void', number, openedAt, openedBy, openedByName, paidAt, note, customerId,
 splitFrom, discountPct, discountAmount, method, cashAmount, qrAmount, tendered, tip, rounding, change, receiptToken, total, items: [{ id, uid,
 menuItemId, variantId, productId, name, unitPrice, qty, modifiers: [{ id, name, price }], note, vatRate, discountPct, status: 'active'|'void',
 voidReason, source: 'terminal'|'guest', addedAt, sentAt, lineTotal }], summary: { mezisoucet, sleva, total, radku, dph, bezDph }, cashDue, cashRounding }`.
@@ -151,16 +160,16 @@ voidReason, source: 'terminal'|'guest', addedAt, sentAt, lineTotal }], summary: 
 | `POST /api/terminal/bills` | `{ uid, tableId?, name? }` → `{ bill, existed }` (201 / 200). Stůl musí patřit podniku. |
 | `PATCH /api/terminal/bills/<id>` | `{ name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }` → `{ bill }`. Sleva `terminal.sleva`; `void: true` + `reason` (storno celého účtu) `terminal.storno`; `customerId` = host s věrností. |
 | `POST /api/terminal/bills/<id>/items` | `{ uid, menuItemId, variantId?, modifierIds?, qty?, note? }` → `{ bill, duplicate }`. Server ověří položku, variantu (povinná, má-li položka velikosti), příplatky a jejich min/max počty; vyprodané a skryté položky odmítne. |
-| `PATCH /api/terminal/bills/<id>/items/<itemId>` | `{ qty?, note?, discountPct?, void?, reason? }` → `{ bill }`. Sleva `terminal.sleva`, `void` + `reason` `terminal.storno`. |
+| `PATCH /api/terminal/bills/<id>/items/<itemId>` | `{ qty?, note?, discountPct?, void?, reason? }` → `{ bill }`. Sleva `terminal.sleva`, `void` + `reason` `terminal.storno`. **`qty` je celé číslo 1–99** (menu zatím nezná jednotku „na váhu“; zlomky jsou odmítnuty). **Zvýšení** je prodej; **snížení je storno**: chce `terminal.storno` a `reason`, zapíše se do auditu a rozdíl zůstane na účtu jako stornovaný řádek. Všechna oprávnění a vstupy se ověří před zápisem. |
 | `DELETE /api/terminal/bills/<id>/items/<itemId>?reason=…` | storno položky s důvodem (`terminal.storno`) → `{ bill }` |
-| `POST /api/terminal/bills/<id>/move` | `{ items: [{ id|uid, qty? }], toBillId? | toBillUid? | toTableId? | newBillUid?, name? }` → `{ from, to }` (`terminal.presun`). `qty` menší než na účtu rozdělí řádek. Zdrojový účet bez položek zaniká. `toTableId` bez účtu na stole založí nový. |
-| `POST /api/terminal/bills/<id>/split` | `{ items: [{ id|uid, qty? }], newBillUid?, name? }` → `{ from, to }` — vybrané položky do nového účtu u téhož stolu (`splitFrom`), zdroj zůstává otevřený. |
+| `POST /api/terminal/bills/<id>/move` | `{ uid?, items: [{ id|uid, qty? }], toBillId? | toBillUid? | toTableId? | newBillUid?, name? }` → `{ from, to }` (`terminal.presun`). `qty` menší než na účtu rozdělí řádek. Zdrojový účet bez položek zaniká. `toTableId` bez účtu na stole založí nový. Odpověď nese `duplicate` (opakování stejného `uid` vrátí stav po prvním provedení, nic se nepřesune podruhé). Jedna transakce: oba účty musí být stále otevřené, jinak 409 `bill_changed` a nezapíše se nic. Bez `uid` (a bez `newBillUid`) idempotence není. |
+| `POST /api/terminal/bills/<id>/split` | `{ items: [{ id|uid, qty? }], newBillUid?, name? }` → `{ from, to }` — vybrané položky do nového účtu u téhož stolu (`splitFrom`), zdroj zůstává otevřený; `newBillUid` je zároveň uid operace (idempotence jako u přesunu). |
 
 Po zaplacení účet nejde měnit (409) — použij vrácení.
 
 ### Platba a účtenka
 
-`POST /api/terminal/bills/<id>/pay` — `{ method: 'cash'|'qr'|'mixed', qr?, cash?, tendered?, tip?, customerId? }` →
+`POST /api/terminal/bills/<id>/pay` — `{ method: 'cash'|'qr'|'mixed', qr?, cash?, tendered?, tip?, customerId?, version?, paidAt? }` →
 `{ bill, alreadyPaid, change, receiptUrl: '/u/<token>', loyalty: { ok, message|error } | null }`.
 
 - `cash`: hotově; částka se zaokrouhlí na celé koruny podle `teams.cash_rounding` (`nearest` | `up` | `down` | `none`), QR a spropitné se nezaokrouhlují.
@@ -170,17 +179,21 @@ Po zaplacení účet nejde měnit (409) — použij vrácení.
 - Jedna transakce: účet → `paid`, **souvislé číslo účtenky** (`terminal_counters`, bez mezer; jen pro účet zaplacený touhle transakcí), `pos_bills`
   (`bill_id = 'mgr-<id>'`, `order_provider = 'managero'`, `cash`, `other` = QR, `other_methods { qr }`, `tips`, `rounding`, `discount`, DPH jen u plátce)
   a `pos_bill_items` (cena za kus po slevách, `product_id` = `m:<položka>` / `m:<položka>:v<varianta>`). Potom odpis skladu (`runPosSync`) na pozadí.
-- Opakované zaplacení vrátí hotovou účtenku (`alreadyPaid: true`); když se mezitím změnily položky (např. objednávka hosta), 409 „Účet se mezitím změnil…“.
+- Opakované zaplacení vrátí hotovou účtenku (`alreadyPaid: true`). Platba je vázaná na **verzi účtu**: `version` (z `bill.version`, kterou obsluha viděla; bez ní se vezme verze přečtená na začátku platby) musí sedět, jinak 409 „Účet se mezitím změnil…“ s `code: 'bill_changed'` a UI účet načte znovu. Chrání před změnou položek, množství, slev i objednávkou hosta mezi čtením a platbou.
+- `paidAt` (ISO, čas platby na tabletu, pro offline platby): bere se, když je nejvýš 24 h v minulosti a 5 min v budoucnosti (vůči serveru), nikdy před otevřením účtu; podle něj se určí `paid_at` i obchodní den. Nesmyslný čas se ignoruje a platí čas serveru. Číslo účtenky přiděluje vždy server.
+- `tip`, `tendered`, `cash`, `qr` mají strop 10 000 000. `change` je 0, když se nic neplatí hotově.
 
 `GET /api/terminal/bills/<id>/qr?qr=<částka>&tip=<spropitné>&format=svg|json` — QR Platba (SPAYD) pro **otevřený** účet. `svg` (výchozí) je obrázek,
 `json` vrací `{ spayd, amount, vs, message, svg }` (z řetězce si tablet umí nakreslit QR i offline). `VS` = číslo účtu v Terminálu (číslo účtenky
 se přidělí až při zaplacení), `MSG` = „UCET <id>“, `RN` = `pay_account_name` nebo název podniku. Bez IBAN v nastavení **409** `{ error, code: 'iban_missing' }`.
 
-`POST /api/terminal/bills/<id>/refund` — `{ reason }`, `terminal.storno`: vrátí zaplacený účet (`status: 'void'`, `pos_bills.refunded = true`, tržba zmizí z přehledů).
-Hotovost vrací obsluha z pokladny a zapíše výběr.
+`POST /api/terminal/bills/<id>/refund` — `{ reason }`, `terminal.storno` (jednající osoby): vrátí zaplacený účet (`status: 'void'`). **Původní účtenka a její den se nemění**; vrácení se zapíše jako
+záporná účtenka `mgr-r-<id>` (`refunded_bill_id` = `mgr-<id>`, částka, hotovost, QR, spropitné a DPH s opačným znaménkem) v **obchodní den vrácení**, jako opravná účtenka Storyous.
+Tržba, hotovost (`expectedCash`) a QR dne vrácení se o ni snižují, počet účtů ne (vykáže se jako `refundCount`/`refundTotal`), takže **výběr hotovosti se ručně nezapisuje**.
+Věrnost za účet vezme zpět stávající `stornujUctenky`; **sklad se nevrací** (zboží je vydané, návrat zapíše obsluha ručně). Opakované vrácení se stejným `reason` vrátí hotový účet.
 
 `GET /api/u/<token>` — **veřejná účtenka**, bez přihlášení; token má 32 náhodných znaků. `{ receipt: { podnik: { nazev, ico, dic, adresa }, cislo, zaplaceno, mena, metoda,
-polozky: [{ nazev, mnozstvi, cena, priplatky, poznamka, celkem }], mezisoucet, sleva, zaokrouhleni, spropitne, celkem, dph, paticka, vracena } }`. Žádná jména ani id; nenalezeno = 404.
+polozky: [{ nazev, mnozstvi, cena, priplatky, poznamka (vždy null, poznámky k položkám jsou soukromé), celkem }], mezisoucet, sleva, zaokrouhleni, spropitne, celkem, dph, paticka, vracena } }`. Žádná jména ani id; nenalezeno = 404.
 Stránku `/u/<token>` kreslí UI nad tímhle JSON (e-mail hostovi pošle UI ze stejné adresy).
 
 ### Hotovost
@@ -194,22 +207,23 @@ Stránku `/u/<token>` kreslí UI nad tímhle JSON (e-mail hostovi pošle UI ze s
 - `PUT /api/terminal/catalog/items/<id>` (`menu.upravit`, varianty i `menu.ceny`) — `{ onTerminal?, onMenu?, color?, vatRate?, variants?: [{ id?, name, price }], modifierGroupIds?: number[] }`.
   Totéž umí i uložení menu (`PUT /api/menu`, položka smí nést stejná pole). `onMenu: false` skryje položku z hostovského menu.
 - `GET|POST /api/terminal/modifier-groups`, `PUT|DELETE /api/terminal/modifier-groups/<id>` — skupiny příplatků `{ name, min, max, modifiers: [{ id?, name, price }] }` → `{ group: { id, boardId, name, min, max, modifiers, itemIds } }`.
-- `GET|PUT /api/terminal/settings` (`terminal.nastavit`) — `{ settings: { posMode, zdroj, partnerConnected, payIban, payAccountName, vatPayer, cashRounding, receiptFooter, eetEnabled, eetProvozovna, eetPokladna, terminalBoardId, effectiveBoard, ico, dic } }`.
+- `GET|PUT /api/terminal/settings` (`terminal.nastavit`) — `posMode` se nepřepne pryč z Terminálu, dokud jsou v něm otevřené účty (**409**, `code: 'open_bills'`); při zapnutém EET nejde přejmenovat pokladnu (`eetPokladna`), která už vydala účtenky; číslo účtu se ověřuje kontrolním součtem (mod 11) před převodem na IBAN. Původní popis: — `{ settings: { posMode, zdroj, partnerConnected, payIban, payAccountName, vatPayer, cashRounding, receiptFooter, eetEnabled, eetProvozovna, eetPokladna, terminalBoardId, effectiveBoard, ico, dic } }`.
   `PUT` přijme libovolnou podmnožinu; `payIban` smí být IBAN i české číslo účtu (`19-2000145399/0800`), ukládá se IBAN; `posMode` `terminal|partner|none|auto`
   (zdroj je výlučný, Storyous se pro `terminal` nesynchronizuje). Změna na `terminal` zrcadlí menu do `pos_products`.
 
 ### Offline dávka
 
-`POST /api/terminal/batch` — `{ ops: [...] }` (nejvýš 200, provádí se postupně v zadaném pořadí). Operace: `bill.open`, `item.add`, `item.update`, `bill.update`,
+`POST /api/terminal/batch` — `{ ops: [...] }` (nejvýš 200, provádí se postupně v zadaném pořadí v časovém rozpočtu ~40 s; každá operace smí nést vlastní `actingAs`). Operace: `bill.open`, `item.add`, `item.update`, `bill.update`,
 `bill.move`, `bill.split`, `bill.pay`, `cash.move` (pole jako u příslušných rout; účet se odkazuje `billUid` nebo `billId`, položka `itemUid` nebo `itemId`; úplný popis je
-v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number?, receiptUrl?, change? }], applied, failed }`
-(vždy 200; chyba je v řádku výsledku). Číslo účtenky přidělí server při `bill.pay` (`number`), offline zobrazené číslo je jen dočasné.
+v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, type, uid, ok, duplicate?, error?, status?, code?, billId?, number?, receiptUrl?, change? }], applied, failed, remaining, timedOut? }`
+(vždy 200; chyba je v řádku výsledku). **Co se nevejde do časového rozpočtu, se nezpracuje**: `remaining` je počet zbylých operací (tablet pošle `ops.slice(results.length)` znovu; operace jsou idempotentní, takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí). `bill.pay` smí nést `paidAt` a `version`. Číslo účtenky přidělí server při `bill.pay` (`number`), offline zobrazené číslo je jen dočasné.
 
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,
   `mirrorCovers` je vždy pravda. Konzumenti: `/api/pos/{summary,daily,insights,margins}`, digest, uzávěrka, export pro účetní.
-- **Objednávky hostů** (`client_orders`): po potvrzení obsluhou při `terminal` padnou položky (`source: 'guest'`) na otevřený účet stolu (nebo nový).
+- **Objednávky hostů** (`client_orders`): po potvrzení obsluhou při `terminal` padnou položky (`source: 'guest'`) na otevřený účet stolu (nebo nový). Host velikost ani povinné příplatky nevybírá: bez volby se účtuje cena z menu, kterou viděl; uid řádků jsou odvozená HMAC tajemstvím serveru. Když se na účet dostal aspoň jeden řádek, objednávka je odeslaná (chybějící řádky v poznámce).
+- **Odpis skladu** (`runPosSync`) drží pro Terminál zapůjčený zámek po celý běh (`teams.terminal_sync_at`, 120 s, uvolní se na konci).
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
 - **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše.
 - **Zatím není**: EET odesílání (fáze 2, sloupce `eet_*` jsou připravené), e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).

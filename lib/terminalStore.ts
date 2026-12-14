@@ -120,6 +120,14 @@ class TerminalStore {
   private qrZaklad: ZakladSpayd | null = null;
   private obnovuji: Promise<void> | null = null;
   private pocitadlo = 0;
+  private jednajici: number | null = null;
+
+  /** Kdo u tabletu stojí: práva (storno, sleva, přesun) se berou podle jeho role, proto se s ním stav načítá. */
+  nastavJednajiciho(id: number | null) {
+    if (this.jednajici === id) return;
+    this.jednajici = id;
+    if (this.bezi) { this.katalogOd = 0; void this.obnov(); }
+  }
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   getSnapshot = () => this.snap;
@@ -207,7 +215,7 @@ class TerminalStore {
     const verze = this.verze;
     if (!this.snap.nacteno) this.set({ nacitam: true });
     try {
-      const stav: TStav = normalizujStav(await fetch('/api/terminal/state', { cache: 'no-store' }).then(okJson));
+      const stav: TStav = normalizujStav(await fetch(`/api/terminal/state${this.jednajici != null ? `?actingAs=${this.jednajici}` : ''}`, { cache: 'no-store' }).then(okJson));
       let katalog = this.snap.katalog;
       if (stav.enabled && (!katalog || Date.now() - this.katalogOd > KATALOG_MS || prvni)) {
         katalog = await fetch('/api/terminal/catalog', { cache: 'no-store' }).then(okJson);
@@ -319,6 +327,8 @@ class TerminalStore {
             break;
           }
           const z = zpracujDavku(davka.ops, telo.results as VysledekOperace[]);
+          // Server se do časového rozpočtu nevešel: zbytek zůstává ve frontě a jde další dávkou.
+          if (Number(telo.remaining) > 0 && telo.results.length > 0) this.znovuFlush = true;
           const hotovo = new Set([...z.hotove, ...z.odmitnute.map(x => x.op.opId)]);
           davka.ops.forEach(o => this.odeslane.delete(o.opId));
           const zaplacene = { ...this.snap.zaplacene };
@@ -413,7 +423,7 @@ class TerminalStore {
     const lokalni = this.snap.ucty[billUid];
     if (!lokalni || lokalni.status !== 'open') return { druh: 'chyba', text: tg('Účet už není otevřený.') };
     await this.odesli();
-    const telo: Record<string, any> = { method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined, actingAs: by ?? undefined };
+    const telo: Record<string, any> = { version: lokalni.version, method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined, actingAs: by ?? undefined };
     if (!this.snap.fronta.length && !this.snap.offline) {
       try {
         const r = await fetch(`/api/terminal/bills/${billUid}/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(telo) }).then(okJson);
@@ -426,8 +436,15 @@ class TerminalStore {
         return { druh: 'zaplaceno', zaplaceno };
       } catch (e) {
         if (e instanceof ApiError) {
-          // Účet se na serveru mezitím změnil (host objednal u stolu): načíst znovu a nechat obsluhu zkontrolovat.
-          if (e.status === 409) { this.katalogOd = 0; void this.obnov(); }
+          // Účet se na serveru mezitím změnil (host objednal u stolu, jiný tablet): načíst ho znovu a nechat obsluhu zkontrolovat.
+          const kod = e.data?.code;
+          if (e.status === 409 && (kod === 'bill_changed' || kod === 'item_changed')) {
+            try {
+              const r = await fetch(`/api/terminal/bills/${billUid}`, { cache: 'no-store' }).then(okJson);
+              if (r.bill?.status === 'open') this.set({ ucty: { ...this.snap.ucty, [billUid]: r.bill } });
+              else { const u = { ...this.snap.ucty }; delete u[billUid]; this.set({ ucty: u }); }
+            } catch { void this.obnov(); }
+          }
           return { druh: 'chyba', text: tg(e.message) };
         }
         this.set({ offline: true });
@@ -435,7 +452,7 @@ class TerminalStore {
     }
     // Bez spojení (nebo s neodeslanou frontou): platba jde do fronty, lokálně je účet zaplacený.
     const op = this.dispatch('bill.pay', {
-      billUid, method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined,
+      billUid, version: lokalni.version, paidAt: new Date().toISOString(), method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined,
       hotovoLokalne: { hotove: uhrada.hotove, qr: uhrada.qr, zaokrouhleni: uhrada.zaokrouhleni, uctovano: uhrada.uctovano, spropitne: uhrada.spropitne, zmena: p.tendered != null ? Math.max(0, Math.round((p.tendered - uhrada.hotoveCelkem) * 100) / 100) : 0 },
     }, by);
     const bill = this.snap.ucty[billUid] ?? { ...lokalni, status: 'paid' as const };

@@ -363,7 +363,7 @@
   "Rozdělit účet": "Rechnung teilen",
   "Rychlá úprava dlaždice": "Kachel schnell bearbeiten",
   "Rychlý účet": "Schnellrechnung",
-  "Sazba DPH": "MwSt.-Satz",
+  "Sazba DPH": "USt-Satz",
   "Seznam": "Liste",
   "Sleva": "Rabatt",
   "Sleva je nejvýš 100 %.": "Der Rabatt beträgt höchstens 100 %.",
@@ -457,7 +457,6 @@
   "Účet": "Konto",
   "Účet byl vrácen": "Diese Rechnung wurde zurückgenommen",
   "Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.": "Die Rechnung ist auf dem Tablet gespeichert. Sie wird nach der Verbindung gesendet, dann erscheinen hier Belegnummer und Link.",
-  "Účet je vrácený. Hotovost vrať z pokladny a zapiš výběr.": "Die Rechnung ist zurückgenommen. Gib das Bargeld aus der Kasse zurück und erfasse eine Entnahme.",
   "Účet č. {n}": "Rechnung Nr. {n}",
   "Účtenka": "Beleg",
   "Účtenka pro hosta: naskenuje QR telefonem. Tisk není potřeba.": "Beleg für den Gast: einfach den QR mit dem Handy scannen. Drucken ist nicht nötig.",
@@ -473,5 +472,8 @@
   "Částka přes QR": "Betrag per QR",
   "Částka přes QR musí být větší než nula a menší než účet.": "Der QR-Betrag muss größer als null und kleiner als die Rechnung sein.",
   "Číslo účtenky přidělí server": "Die Belegnummer vergibt der Server",
-  "čeká na odeslání": "wartet auf Übertragung"
+  "čeká na odeslání": "wartet auf Übertragung",
+  "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "Die Rechnung ist zurückgenommen. Die Rücknahme wird automatisch von Bargeld und Umsatz des Tages abgezogen.",
+  "Snížit množství": "Menge verringern",
+  "Snížit o kus": "Um eins verringern"
 }

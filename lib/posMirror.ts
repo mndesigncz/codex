@@ -17,7 +17,8 @@ import {
   type PosConnection, type BillHead, type DaySummary,
 } from './storyous';
 import { pragueToday, dayPlus } from './pragueTime';
-import { zdrojTrzeb } from './zdrojTrzeb';
+import { zdrojTrzeb, oknoTerminalu } from './zdrojTrzeb';
+import { ucetPartneraMimoOknoTerminalu } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -93,6 +94,14 @@ function upsertBillQuery(teamId: number, b: BillHead) {
  */
 async function upsertBills(teamId: number, bills: BillHead[]): Promise<number> {
   let changed = 0;
+  // Účtenky z doby, kdy tržby psal Terminál, se z pokladny partnera nepřebírají (po přepnutí tam a zpět by se počítaly dvakrát).
+  const okno = await oknoTerminalu(teamId);
+  if (okno.od) {
+    bills = bills.filter(b => {
+      const t = new Date(b.paidAt ?? b.createdAt);
+      return ucetPartneraMimoOknoTerminalu(Number.isNaN(t.getTime()) ? null : t, okno.od, okno.do);
+    });
+  }
   for (let i = 0; i < bills.length; i += UPSERT_BATCH) {
     const chunk = bills.slice(i, i + UPSERT_BATCH);
     const res: any = await sql.transaction(chunk.map(b => upsertBillQuery(teamId, b)));

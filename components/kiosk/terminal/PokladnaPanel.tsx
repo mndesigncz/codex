@@ -61,7 +61,7 @@ export default function PokladnaPanel({ snap, by, jdiNaUzaverku }: { snap: Termi
     setCekam(true);
     try {
       await fetch(`/api/terminal/bills/${vratit.uid}/refund`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: duvod.trim(), actingAs: by ?? undefined }) }).then(okJson);
-      terminalStore.hlaska(t('Účet je vrácený. Hotovost vrať z pokladny a zapiš výběr.'), 'ok');
+      terminalStore.hlaska(t('Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.'), 'ok');
       setVratit(null); setDuvod('');
       await Promise.all([terminalStore.nactiDen(), nactiZaplacene()]);
     } catch (e) { terminalStore.hlaska(apiMessage(e), 'bad'); }
@@ -144,7 +144,7 @@ export default function PokladnaPanel({ snap, by, jdiNaUzaverku }: { snap: Termi
         )}
       </section>
 
-      <Modal open={pohyb != null} onClose={() => setPohyb(null)} size="sm" title={pohyb === 'in' ? t('Vklad do pokladny') : t('Výběr z pokladny')}
+      <Modal open={pohyb != null} onClose={() => setPohyb(null)} className="terminal-okno" size="sm" title={pohyb === 'in' ? t('Vklad do pokladny') : t('Výběr z pokladny')}
         footer={<><Button variant="secondary" onClick={() => setPohyb(null)}>{t('Zrušit')}</Button><Button variant="primary" onClick={uloz}>{pohyb === 'in' ? t('Zapsat vklad') : t('Zapsat výběr')}</Button></>}>
         <div className="space-y-3">
           <Field label={t('Částka')} id="pohyb-castka" error={chyba || undefined}>
@@ -156,7 +156,7 @@ export default function PokladnaPanel({ snap, by, jdiNaUzaverku }: { snap: Termi
         </div>
       </Modal>
 
-      <Modal open={!!vratit} onClose={() => setVratit(null)} size="sm" title={t('Vrátit zaplacený účet?')} subtitle={vratit?.total != null ? `${vratit.number != null ? `#${vratit.number} · ` : ''}${price(vratit.total)}` : undefined}
+      <Modal open={!!vratit} onClose={() => setVratit(null)} className="terminal-okno" size="sm" title={t('Vrátit zaplacený účet?')} subtitle={vratit?.total != null ? `${vratit.number != null ? `#${vratit.number} · ` : ''}${price(vratit.total)}` : undefined}
         footer={<><Button variant="secondary" onClick={() => setVratit(null)}>{t('Zrušit')}</Button><Button variant="danger-solid" loading={cekam} disabled={!duvod.trim()} onClick={vrat}>{t('Vrátit účet')}</Button></>}>
         <Field label={t('Důvod vrácení')} id="vraceni-duvod">
           <Input id="vraceni-duvod" autoFocus value={duvod} maxLength={120} onChange={e => setDuvod(e.target.value)} />

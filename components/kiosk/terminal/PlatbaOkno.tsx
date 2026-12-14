@@ -98,7 +98,7 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
   const ibanChybi = !!qr && 'kod' in qr && qr.kod === 'iban_missing';
 
   return (
-    <Modal open={open} onClose={onClose} size="xl" title={t('Zaplatit · {castka}', { castka: price(total) })}
+    <Modal open={open} onClose={onClose} className="terminal-okno" size="xl" title={t('Zaplatit · {castka}', { castka: price(total) })}
       subtitle={uhrada.ok && uhrada.zaokrouhleni !== 0 && potrebujeHotovost ? t('Hotově zaokrouhleno o {castka}', { castka: price(uhrada.zaokrouhleni) }) : undefined}
       footer={<>
         <Button variant="secondary" onClick={onClose}>{t('Zpět k účtu')}</Button>

@@ -22,6 +22,7 @@
 import { neon } from '@neondatabase/serverless';
 import { open } from './secretBox';
 import { businessDayOf, dayPlus } from './pragueTime';
+import { jeVraceniTerminalu, pricistVraceniTerminalu } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -494,6 +495,8 @@ export function emptyDay(date: string): DaySummary {
 /** Přičte účtenku do denního souhrnu — jedna logika pro zrcadlo i živé API. */
 export function addToDay(out: DaySummary, b: BillHead) {
   if (b.deleted) return;
+  // Vrácení z Terminálu: záporná účtenka v den vrácení. Tržbu snižuje, počet účtů nezvyšuje, vykáže se jako vrácení.
+  if (jeVraceniTerminalu(b)) { pricistVraceniTerminalu(out, b); return; }
   if (b.refunded) { out.refundCount++; out.refundTotal += b.finalPrice; return; }
   out.bills++;
   out.total += b.finalPrice;

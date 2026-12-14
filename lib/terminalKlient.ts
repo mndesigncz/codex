@@ -51,6 +51,8 @@ export type StavUctu = 'open' | 'paid' | 'void';
 export interface TUcet {
   id: number | null;
   uid: string;
+  /** Verze účtu ze serveru; platba ji posílá zpět a server ohlídá, že se účet mezitím nezměnil. */
+  version?: number;
   tableId: number | null;
   tableName: string | null;
   name: string | null;

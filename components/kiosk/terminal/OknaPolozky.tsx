@@ -35,7 +35,7 @@ export function VyberPolozkyOkno({ polozka, onClose, onPridat }: {
     return g.max > 0 && vSkupine >= g.max ? cur : [...cur, id];
   });
   return (
-    <Modal open onClose={onClose} size="md" title={polozka.name}
+    <Modal open onClose={onClose} className="terminal-okno" size="md" title={polozka.name}
       subtitle={polozka.description ?? undefined}
       footer={jenVelikosti ? <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button> : (
         <>
@@ -120,7 +120,7 @@ export function RychlaUpravaOkno({ polozka, can, onClose, onUloz }: {
   };
   const prepniVyprodano = async () => { setCekam(true); const ok = await onUloz(polozka.id, { soldOut: !polozka.soldOut }); setCekam(false); if (ok) onClose(); };
   return (
-    <Modal open onClose={onClose} size="sm" title={polozka.name} subtitle={t('Rychlá úprava dlaždice')}
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={polozka.name} subtitle={t('Rychlá úprava dlaždice')}
       footer={can.prices ? (<><Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button><Button variant="primary" loading={cekam} onClick={uloz}>{t('Uložit cenu')}</Button></>) : <Button variant="secondary" onClick={onClose}>{t('Zavřít')}</Button>}>
       <div className="space-y-4">
         {can.soldOut && (
@@ -148,9 +148,9 @@ export function RychlaUpravaOkno({ polozka, can, onClose, onUloz }: {
 // Akce řádku účtu
 // ---------------------------------------------------------------------------
 
-export function RadekOkno({ radek, can, mohuOpravit, onClose, onQty, onPoznamka, onSleva, onStorno, onPresun }: {
-  radek: TPolozka | null; can: TPrava; mohuOpravit: boolean; onClose: () => void;
-  onQty: (qty: number) => void; onPoznamka: (note: string | null) => void; onSleva: (pct: number | null) => void;
+export function RadekOkno({ radek, can, mohuOpravit, snizit, onClose, onQty, onMinus, onSnizit, onPoznamka, onSleva, onStorno, onPresun }: {
+  radek: TPolozka | null; can: TPrava; mohuOpravit: boolean; /** Okno se otevřelo rovnou na důvodu snížení množství (snížení je storno). */ snizit: boolean; onClose: () => void;
+  onQty: (qty: number) => void; onMinus: () => void; onSnizit: (duvod: string) => void; onPoznamka: (note: string | null) => void; onSleva: (pct: number | null) => void;
   onStorno: (duvod: string) => void; onPresun: () => void;
 }) {
   const t = useT('kiosk');
@@ -159,7 +159,7 @@ export function RadekOkno({ radek, can, mohuOpravit, onClose, onQty, onPoznamka,
   const [krok, setKrok] = useState<'radek' | 'storno'>('radek');
   const [duvod, setDuvod] = useState('');
   const [jinaSleva, setJinaSleva] = useState('');
-  useEffect(() => { setNote(radek?.note ?? ''); setKrok('radek'); setDuvod(''); setJinaSleva(''); }, [radek?.uid]);
+  useEffect(() => { setNote(radek?.note ?? ''); setKrok(snizit ? 'storno' : 'radek'); setDuvod(''); setJinaSleva(''); }, [radek?.uid, snizit]);
   const duvody = [t('Překlep obsluhy'), t('Host si to rozmyslel'), t('Reklamace'), t('Záměna objednávky')];
   const muzeStorno = can.storno || mohuOpravit;
   const sleva = radek?.discountPct ?? 0;
@@ -170,10 +170,10 @@ export function RadekOkno({ radek, can, mohuOpravit, onClose, onQty, onPoznamka,
     // Čerstvá položka bez oprávnění ke stornu: oprava překlepu, důvod se nepíše.
     const oprava = !can.storno && mohuOpravit;
     return (
-      <Modal open onClose={onClose} size="sm" title={oprava ? t('Odebrat položku?') : t('Storno položky')} subtitle={`${radek.name} · ${radek.qty}×`}
+      <Modal open onClose={onClose} className="terminal-okno" size="sm" title={snizit ? t('Snížit množství') : oprava ? t('Odebrat položku?') : t('Storno položky')} subtitle={`${radek.name} · ${radek.qty}×`}
         footer={<>
-          <Button variant="secondary" onClick={() => setKrok('radek')}>{t('Zpět')}</Button>
-          <Button variant="danger-solid" disabled={!oprava && !duvod.trim()} onClick={() => { onStorno(oprava ? t('Oprava obsluhy') : duvod.trim()); onClose(); }}>{oprava ? t('Odebrat') : t('Stornovat položku')}</Button>
+          <Button variant="secondary" onClick={() => (snizit ? onClose() : setKrok('radek'))}>{snizit ? t('Zrušit') : t('Zpět')}</Button>
+          <Button variant="danger-solid" disabled={!oprava && !duvod.trim()} onClick={() => { if (snizit) onSnizit(duvod.trim()); else onStorno(oprava ? t('Oprava obsluhy') : duvod.trim()); onClose(); }}>{snizit ? t('Snížit o kus') : oprava ? t('Odebrat') : t('Stornovat položku')}</Button>
         </>}>
         {oprava ? <p className="text-black/60">{t('Položka je přidaná před chvílí, odebere se jako oprava.')}</p> : (
           <div className="space-y-3">
@@ -192,12 +192,12 @@ export function RadekOkno({ radek, can, mohuOpravit, onClose, onQty, onPoznamka,
   }
 
   return (
-    <Modal open onClose={onClose} size="sm" title={radek.name} subtitle={`${price(jednotka)} ${t('za kus')}${radek.source === 'guest' ? ` · ${t('Z aplikace hosta')}` : ''}`}
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={radek.name} subtitle={`${price(jednotka)} ${t('za kus')}${radek.source === 'guest' ? ` · ${t('Z aplikace hosta')}` : ''}`}
       footer={<Button variant="secondary" onClick={onClose}>{t('Hotovo')}</Button>}>
       <div className="space-y-5">
         <section className="flex items-center justify-between gap-3">
           <p className="t-label">{t('Množství')}</p>
-          <Stepper velky value={radek.qty} minusLabel={t('Ubrat kus')} plusLabel={t('Přidat kus')} minusVypnuto={radek.qty <= 1} onMinus={() => onQty(radek.qty - 1)} onPlus={() => onQty(radek.qty + 1)} />
+          <Stepper velky value={radek.qty} minusLabel={t('Ubrat kus')} plusLabel={t('Přidat kus')} minusVypnuto={!muzeStorno} onMinus={onMinus} onPlus={() => onQty(Math.min(99, radek.qty + 1))} plusVypnuto={radek.qty >= 99} />
         </section>
         <section>
           <Field label={t('Poznámka')} id="radek-pozn">

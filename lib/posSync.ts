@@ -37,15 +37,18 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
     } catch { /* zůstane null */ }
   }
 
+  let drziZamek = false;
   // Zámek + škrticí klapka v jednom atomickém kroku: běží jen ten, kdo posune
   // last_sync_at. Dva odpisy vedle sebe by tytéž účtenky odepsaly dvakrát.
   try {
     const claimed = zdroj === 'terminal'
-      // Terminál nemá řádek v pos_connections; zámek drží teams.terminal_sync_at (jen proti souběhu, odpis je idempotentní).
+      // Terminál nemá řádek v pos_connections; zámek drží teams.terminal_sync_at jako ZAPŮJČENÝ po dobu běhu (2 min,
+      // na konci se uvolní do 5s škrticí klapky). Odpis NENÍ idempotentní (absolutní stav skladu, přičítání do pos_sales),
+      // takže dva souběžné běhy nesmějí nikdy vzít tytéž účtenky.
       ? await sql`
           UPDATE teams SET terminal_sync_at = NOW()
           WHERE id = ${teamId}
-            AND (terminal_sync_at IS NULL OR terminal_sync_at < NOW() - INTERVAL '5 seconds')
+            AND (terminal_sync_at IS NULL OR terminal_sync_at < NOW() - INTERVAL '120 seconds')
           RETURNING id`
       : force
       ? await sql`
@@ -59,8 +62,21 @@ export async function runPosSync(teamId: number, userId: number | null, force = 
             AND (last_sync_at IS NULL OR last_sync_at < NOW() - INTERVAL '3 minutes')
           RETURNING team_id`;
     if (!claimed.length) return { connected: true as const, throttled: true as const };
+    drziZamek = zdroj === 'terminal';
   } catch { /* sloupec chybí — jede se dál */ }
 
+  try {
+    return await odepisProdeje(teamId, actor, zdroj);
+  } finally {
+    // Zapůjčený zámek Terminálu se uvolní hned po běhu, ale tak, aby další běh přišel nejdřív za 5 s (škrticí klapka).
+    if (drziZamek) {
+      try { await sql`UPDATE teams SET terminal_sync_at = NOW() - INTERVAL '115 seconds' WHERE id = ${teamId}`; } catch { /* zámek vyprší sám */ }
+    }
+  }
+}
+
+/** Vlastní odpis (běží jen s držením zámku). */
+async function odepisProdeje(teamId: number, actor: number | null, zdroj: 'terminal' | 'partner') {
   let mappings: any[] = [];
   try {
     mappings = await sql`SELECT product_id, item_id, amount_per_sale FROM pos_product_map WHERE team_id = ${teamId}`;

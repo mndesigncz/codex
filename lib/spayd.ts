@@ -45,9 +45,24 @@ export function jeIban(raw: unknown): boolean {
   return mod97(cislice) === 1;
 }
 
+const VAHY_CISLA = [6, 3, 7, 9, 10, 5, 8, 4, 2, 1];
+
+/**
+ * Kontrolní součet českého čísla účtu (vyhláška ČNB 169/2011): číslice zprava násobené vahami 1, 2, 4, 8, 5, 10, 9, 7, 3, 6,
+ * součet musí být dělitelný 11 — zvlášť pro předčíslí (6 číslic) a zvlášť pro číslo účtu (10 číslic).
+ */
+export function jeCeskeCisloUctuOk(predcisli: string, cislo: string): boolean {
+  const soucet = (c: string) => {
+    const d = c.padStart(10, '0').slice(-10);
+    return [...d].reduce((s, ch, i) => s + Number(ch) * VAHY_CISLA[i], 0);
+  };
+  return soucet(predcisli.padStart(6, '0')) % 11 === 0 && soucet(cislo.padStart(10, '0')) % 11 === 0;
+}
+
 /**
  * České číslo účtu „[předčíslí-]číslo/kód banky" → IBAN (CZ + kontrolní číslice + 4 banka + 6 předčíslí + 10 číslo).
- * Vrací null, když tvar nesedí (předčíslí ≤ 6 číslic, číslo ≤ 10, banka 4 číslice, číslo nenulové).
+ * Vrací null, když tvar nesedí (předčíslí ≤ 6 číslic, číslo ≤ 10, banka 4 číslice, číslo nenulové) nebo nesedí kontrolní
+ * součet (mod 11) předčíslí či čísla — překlep v jedné číslici by jinak dal platný IBAN neexistujícího účtu.
  */
 export function ibanZCeskehoUctu(raw: unknown): string | null {
   const t = String(raw ?? '').replace(/\s/g, '');
@@ -57,6 +72,7 @@ export function ibanZCeskehoUctu(raw: unknown): string | null {
   const cislo = m[2].padStart(10, '0');
   const banka = m[3];
   if (/^0+$/.test(cislo)) return null;
+  if (!jeCeskeCisloUctuOk(predcisli, cislo)) return null;
   const bban = banka + predcisli + cislo;
   const kontrola = String(98 - mod97(bban + '123500')).padStart(2, '0');
   return `CZ${kontrola}${bban}`;

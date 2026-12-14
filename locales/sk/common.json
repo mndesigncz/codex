@@ -40,7 +40,6 @@
   "Moje směny|nav": "Moje zmeny",
   "Motiv, písmo a pohyb": "Motív, písmo a pohyb",
   "Nahlášený obsah": "Nahlásený obsah",
-  "Napojení Storyous": "Napojenie Storyous",
   "Nastala chyba při ukládání.": "Pri ukladaní nastala chyba.",
   "Nastala chyba při změně hesla.": "Pri zmene hesla nastala chyba.",
   "Nastavení": "Nastavenia",
@@ -225,5 +224,7 @@
   "Najít podnik": "Nájsť podnik",
   "Moje karty a rezervace": "Moje karty a rezervácie",
   "Načítání…": "Načítava sa…",
-  "Pro účetní|nav": "Pre účtovníka"
+  "Pro účetní|nav": "Pre účtovníka",
+  "Pokladna|nav": "Pokladňa",
+  "Zdroj tržeb a Terminál": "Zdroj tržieb a Terminál"
 }

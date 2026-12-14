@@ -7,6 +7,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
+import { vyberVariantu, zkontrolujPriplatky } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -144,7 +145,8 @@ export type VyresPolozkuVysledek =
 /**
  * Z id položky, varianty a příplatků sestaví řádek účtu podle databáze: název, cenu, sazbu DPH.
  * Zkontroluje, že položka patří do menu podniku a je na Terminálu, že není vyprodaná
- * (objednávka hosta `host`: skryté i vyprodané projdou, protože host objednával z menu, a bez volby velikosti se vezme první varianta),
+ * (objednávka hosta `host`: skryté i vyprodané projdou, protože host objednával z menu; host velikost ani povinné příplatky
+ * nevybírá — bez volby velikosti se účtuje cena z menu, kterou viděl, bez příplatků se povinné skupiny nevyžadují),
  * že varianta (je-li povinná) sedí a že příplatky patří k položce a počet vyhovuje skupinám.
  */
 export async function vyresPolozku(
@@ -162,16 +164,11 @@ export async function vyresPolozku(
   if (r.sold_out === true && !opts.host) return { ok: false, error: 'Položka je vyprodaná.', status: 409 };
   const varianty = await sql`
     SELECT id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${menuItemId} ORDER BY position, id` as any[];
-  let varianta: any = null;
-  if (varianty.length) {
-    // Objednávka hosta velikost nevybírá: vezme se první (základní) varianta.
-    if (variantId == null && opts.host) varianta = varianty[0];
-    else if (variantId == null) return { ok: false, error: 'Vyber velikost.', status: 400 };
-    else varianta = varianty.find(v => Number(v.id) === Number(variantId));
-    if (!varianta) return { ok: false, error: 'Taková velikost u položky není.', status: 400 };
-  } else if (variantId != null && !opts.host) {
-    return { ok: false, error: 'Položka nemá velikosti.', status: 400 };
-  }
+  // Objednávka hosta velikost nevybírá (hostovské menu ukazuje jen základní cenu): bez volby se účtuje právě ta cena,
+  // kterou host viděl (menu_items.price), bez varianty. Když host velikost pošle, platí jako u obsluhy.
+  const volba = vyberVariantu(!!opts.host, variantId, varianty.map(v => Number(v.id)));
+  if (!volba.ok) return volba;
+  const varianta: any = volba.variantaId != null ? varianty.find(v => Number(v.id) === volba.variantaId) : null;
   const ids = Array.from(new Set((modifierIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0)));
   const skupiny = await sql`
     SELECT g.id, g.min_sel, g.max_sel FROM menu_item_modifier_groups l
@@ -190,11 +187,9 @@ export async function vyresPolozku(
     vybrane.push({ id, name: String(m.name), price: cenaZDb(m.price) ?? 0 });
     poSkupine.set(Number(m.group_id), (poSkupine.get(Number(m.group_id)) ?? 0) + 1);
   }
-  for (const g of skupiny) {
-    const n = poSkupine.get(Number(g.id)) ?? 0;
-    if (n < (Number(g.min_sel) || 0)) return { ok: false, error: 'Chybí povinný výběr (příplatek).', status: 400 };
-    if (n > Math.max(Number(g.max_sel) || 1, 1)) return { ok: false, error: 'Vybráno víc příplatků, než je dovoleno.', status: 400 };
-  }
+  // Host povinné příplatky nevybírá (hostovské menu je nenabízí), jinak by každý nápoj s povinným mlékem padl.
+  const chybaPriplatku = zkontrolujPriplatky(skupiny.map(g => ({ id: Number(g.id), min: Number(g.min_sel), max: Number(g.max_sel) })), poSkupine, !!opts.host);
+  if (chybaPriplatku) return { ok: false, error: chybaPriplatku.error, status: 400 };
   const nazev = varianta ? `${String(r.name)} – ${String(varianta.name)}` : String(r.name);
   return {
     ok: true,

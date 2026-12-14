@@ -4,17 +4,16 @@
 // Položky jdou na účet stolu se zdrojem 'guest', ceny z databáze (nikdy z objednávky). Je idempotentní:
 // uid položek se odvozují z čísla objednávky, takže opakované „Poslat do kasy" nic nezdvojí.
 
-import { createHash, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { otevriUcet, pridejPolozku } from './terminalUctyDb';
+import { uidHosta, tajemstviServeru } from './terminalPravidla';
+
+export { uidZTextu } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
 
-/** Stabilní UUID z textu (stejný vstup → stejné uid). */
-export function uidZTextu(s: string): string {
-  const h = createHash('sha1').update(s).digest('hex');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
+/** Uid z čísla objednávky: stabilní (opakování stejné), ale s tajemstvím serveru a id podniku — nikdo si ho nespočítá předem. */
+const uidObjednavky = (teamId: number, text: string): string => uidHosta(teamId, text, tajemstviServeru());
 
 export async function pridejObjednavkuNaUcet(teamId: number, o: { id: number; table_id: number | null; items: any; customer_name?: string | null; note?: string | null }): Promise<{ ok: boolean; note: string; billId: number | null }> {
   const radky = Array.isArray(o.items) ? o.items as any[] : [];
@@ -27,7 +26,7 @@ export async function pridejObjednavkuNaUcet(teamId: number, o: { id: number; ta
   }
   if (billId == null) {
     // Jedno uid na objednávku: opakované odeslání otevře tentýž účet.
-    const r = await otevriUcet(teamId, null, { uid: uidZTextu(`mgr-ord-bill-${o.id}`), tableId: o.table_id, name: o.table_id != null ? null : (o.customer_name ?? null) });
+    const r = await otevriUcet(teamId, null, { uid: uidObjednavky(teamId, `mgr-ord-bill-${o.id}`), tableId: o.table_id, name: o.table_id != null ? null : (o.customer_name ?? null) });
     if (!r.ok) return { ok: false, note: `Účet v Terminálu se nepodařilo otevřít: ${r.error}`, billId: null };
     billId = r.bill.id;
     if (r.bill.status !== 'open') return { ok: false, note: 'Účet pro tuhle objednávku už je zaplacený. Přidej položky ručně na nový účet.', billId };
@@ -36,13 +35,18 @@ export async function pridejObjednavkuNaUcet(teamId: number, o: { id: number; ta
   let i = 0;
   for (const l of radky) {
     const r = await pridejPolozku(teamId, null, { id: billId }, {
-      uid: uidZTextu(`mgr-ord-${o.id}-${i++}`), menuItemId: l.itemId, qty: Number(l.count) || 1, source: 'guest',
+      uid: uidObjednavky(teamId, `mgr-ord-${o.id}-${i++}`), menuItemId: l.itemId, qty: Math.min(Math.max(Math.round(Number(l.count)) || 1, 1), 99), source: 'guest',
+      // Velikost a příplatky jen když je host (nebo budoucí hostovské menu) skutečně vybral; jinak cena z menu, kterou viděl.
+      variantId: l.variantId ?? null, modifierIds: Array.isArray(l.modifierIds) ? l.modifierIds : [],
       note: i === 1 && o.note ? o.note : null,
     });
     if (!r.ok) chyby.push(`${String(l.name ?? 'Položka')}: ${r.error}`);
   }
-  if (chyby.length) return { ok: false, note: `Na účet se nedostalo: ${chyby.slice(0, 3).join('; ')}`, billId };
+  // Aspoň jeden řádek na účtu = objednávka je odeslaná (jinak by ji další „Poslat do kasy" přidala podruhé a zdvojila řádky,
+  // které už na účtu jsou); co se nedostalo, jde v poznámce, ať to obsluha doplní ručně.
+  const prosly = radky.length - chyby.length;
+  if (chyby.length && prosly <= 0) return { ok: false, note: `Na účet se nedostalo: ${chyby.slice(0, 3).join('; ')}`, billId };
+  if (chyby.length) return { ok: true, note: `Na účtu stolu, ale chybí: ${chyby.slice(0, 3).join('; ')}. Doplň je ručně.`, billId };
   return { ok: true, note: 'Objednávka je na účtu stolu v Terminálu.', billId };
 }
 
-void randomUUID;

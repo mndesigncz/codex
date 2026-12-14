@@ -79,7 +79,7 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
           )}
         </div>
       </div>
-      <Modal open={nahled} onClose={() => setNahled(false)} size="md" title={t('Náhled účtenky')} subtitle={t('Takhle ji uvidí host.')} footer={<Button variant="secondary" onClick={() => setNahled(false)}>{t('Zavřít')}</Button>}>
+      <Modal open={nahled} onClose={() => setNahled(false)} className="terminal-okno" size="md" title={t('Náhled účtenky')} subtitle={t('Takhle ji uvidí host.')} footer={<Button variant="secondary" onClick={() => setNahled(false)}>{t('Zavřít')}</Button>}>
         {data ? <UctenkaView u={data} className="!shadow-none" /> : chyba ? <p role="alert" className="note note-danger">{chyba}</p> : <Skeleton className="h-72" />}
       </Modal>
     </div>

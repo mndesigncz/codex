@@ -3,7 +3,8 @@
 // v lib/demo/data/klient.ts. Seznam hostů se filtruje a řadí stejnými funkcemi jako server
 // (lib/clenoveFiltr.ts), takže čipy segmentů, hledání i řazení v ukázce opravdu fungují.
 
-import { ok, type Obsluha } from '../typy';
+import { ok, chyba, type Obsluha } from '../typy';
+import { demoPlatceDph } from './terminal';
 import { posunDen } from '../cas';
 import { formatMoney } from '@/lib/money';
 import { normalizujFiltr, normalizujRazeni, seradCleny, splnujeFiltr, strankuj, maNarozeninyVMesici } from '@/lib/clenoveFiltr';
@@ -13,7 +14,7 @@ import { kusyZbyva, stavKuponu } from '@/lib/kuponyPravidla';
 import { odhadSlevy, souhrnKuponu } from '@/lib/kuponyPrehled';
 import {
   HOSTE, SKUPINY, STOLY, UROVNE, SLUG, NAZEV, KAMPANE_RAZITEK, STATISTIKA_RAZITEK, KUPONY_RADKY, PROMO_KODY,
-  automatizace, hodnoceni, kampane, menuDesky, plastoveKarty, poukazy, profil, rezervaceDne,
+  automatizace, hodnoceni, kampane, menuEditor, ulozMenuEditor, plastoveKarty, poukazy, profil, rezervaceDne,
 } from '../data/klient';
 
 /** Dny posunu → časové razítko „YYYY-MM-DD HH:MM:SS" (ukázka nepotřebuje zónu). */
@@ -221,7 +222,13 @@ export const klient: Obsluha = (p, k) => {
       { id: 2, name: 'Šťastná hodina', multiplier: 2, stampBonus: 0, days: [1, 2, 3, 4, 5], hourFrom: 14, hourTill: 16, validSince: null, validTill: null, active: false },
     ], bezi: [] });
   }
-  if (cesta === '/api/menu' && p.metoda === 'GET') return ok({ boards: menuDesky() });
+  if (cesta === '/api/menu' && p.metoda === 'GET') return ok({ boards: menuEditor(), vatPayer: demoPlatceDph() });
+  if (cesta === '/api/menu' && p.metoda === 'PUT') {
+    const board = ulozMenuEditor(p.telo);
+    if (!board) return chyba('Menu nenalezeno', 404);
+    k.hlas('menu-ulozeno', { menu: board.id });
+    return ok({ board });
+  }
   if (cesta === '/api/client/admin/redeem' && p.metoda === 'POST') { k.hlas('kupon-uplatnen', { kod: String(p.telo?.code ?? '') }); return ok({ ok: true, title: String(p.telo?.code) === 'KV4-821' ? 'Sirup do kávy' : 'Káva podle výběru', benefit: 'zdarma', badges: [] }); }
   if (cesta === '/api/client/admin/loyalty/prehled') return ok({ dny: radaPoDnech(dnes).map(d => ({ den: d.day, rozdano: d.points_given, utraceno: d.points_spent })), souhrn: {} });
   if (cesta === '/api/client/admin/orders') return ok({ orders: [], souhrn: { pocet: 9, soucet: 2140, hotovych: 8, prumer: 238, neprijato: 0 }, celkem: 0 });

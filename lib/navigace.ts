@@ -43,6 +43,8 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
       { id: 'guides', label: 'Návody', icon: 'book' },
       { id: 'planning', label: 'Plánování', icon: 'kanban' },
       { id: 'reports', label: 'Uzávěrky', icon: 'trend' },
+      // Pokladna: zdroj tržeb a nastavení Terminálu (otevře Nastavení → Pokladna). Jen terminal.nastavit / pokladna.stav.
+      { id: 'pokladna', label: 'Pokladna', icon: 'receipt' },
       { id: 'finance', label: 'Finance', icon: 'coins' },
       // Podklady pro účetní (ZIP s tabulkami a fotkami, odkaz, měsíční e-mail) — jen finance.exportovat.
       { id: 'ucetni', label: 'Pro účetní', icon: 'receipt' },
@@ -54,7 +56,7 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
     sekce: [
       { id: 'prehled', title: null, ids: ['overview'] },
       { id: 'smeny', title: 'Směny', ids: ['shifts', 'my-shifts', 'attendance'] },
-      { id: 'kasa', title: 'Kasa & sklad', ids: ['reports', 'finance', 'ucetni', 'inventory', 'recipes'] },
+      { id: 'kasa', title: 'Kasa & sklad', ids: ['reports', 'pokladna', 'finance', 'ucetni', 'inventory', 'recipes'] },
       { id: 'prace', title: 'Práce', ids: ['tasks', 'procedures', 'planning'] },
       { id: 'tym', title: 'Tým', ids: ['rewards', 'chat', 'guides', 'suggestions'] },
     ],

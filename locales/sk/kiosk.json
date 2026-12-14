@@ -457,7 +457,6 @@
   "Účet": "Účet",
   "Účet byl vrácen": "Účet bol vrátený",
   "Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.": "Účet je uložený na tablete. Odošle sa po pripojení a číslo účtenky s odkazom sa potom objaví tu.",
-  "Účet je vrácený. Hotovost vrať z pokladny a zapiš výběr.": "Účet je vrátený. Hotovosť vráť z pokladnice a zapíš výber.",
   "Účet č. {n}": "Účet č. {n}",
   "Účtenka": "Účtenka",
   "Účtenka pro hosta: naskenuje QR telefonem. Tisk není potřeba.": "Účtenka pre hosťa: naskenuje QR telefónom. Tlač nie je potrebná.",
@@ -473,5 +472,8 @@
   "Částka přes QR": "Suma cez QR",
   "Částka přes QR musí být větší než nula a menší než účet.": "Suma cez QR musí byť väčšia ako nula a menšia ako účet.",
   "Číslo účtenky přidělí server": "Číslo účtenky pridelí server",
-  "čeká na odeslání": "čaká na odoslanie"
+  "čeká na odeslání": "čaká na odoslanie",
+  "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "Účet je vrátený. Vrátenie sa odpočíta z dnešnej hotovosti a tržieb samo.",
+  "Snížit množství": "Znížiť množstvo",
+  "Snížit o kus": "Znížiť o kus"
 }

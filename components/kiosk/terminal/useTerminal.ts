@@ -9,8 +9,10 @@ import { useKioskShift } from '../KioskShiftGate';
 export function useTerminal() {
   const snap = useSyncExternalStore(terminalStore.subscribe, terminalStore.getSnapshot, terminalStore.getServerSnapshot);
   const { active } = useKioskShift();
+  const by = active?.id ?? null;
   useEffect(() => terminalStore.start(), []);
-  return { snap, by: active?.id ?? null, store: terminalStore };
+  useEffect(() => { terminalStore.nastavJednajiciho(by); }, [by]);
+  return { snap, by, store: terminalStore };
 }
 
 /** Jen přehled pro hlavičku tabletu (jestli záložka má být vidět); načítá jen s oprávněním. */

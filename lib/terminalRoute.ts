@@ -5,8 +5,9 @@ import { NextResponse } from 'next/server';
 import { jeUuid, type Chyba, type Ref } from './terminalUctyDb';
 import { resolveActingUser } from './kioskActing';
 import { typNaUcet } from './opravneni';
-import type { Kontext } from './opravneniDb';
+import { roleClena, type Kontext } from './opravneniDb';
 import { zdrojTrzeb } from './zdrojTrzeb';
+import { pravaZOpravneni, pravaPodleJednajiciho, type PravaTerminalu } from './terminalPravidla';
 
 export async function teloJson(req: Request): Promise<any> {
   try { const b = await req.json(); return b && typeof b === 'object' ? b : {}; } catch { return {}; }
@@ -17,14 +18,24 @@ export async function jednajici(c: Kontext, req: Request, actingAs?: unknown): P
   return resolveActingUser(c.meId, typNaUcet(c.role.typ), c.teamId, actingAs, req);
 }
 
-export const prava = (c: Kontext) => ({
-  storno: c.role.opravneni.has('terminal.storno'),
-  sleva: c.role.opravneni.has('terminal.sleva'),
-  presun: c.role.opravneni.has('terminal.presun'),
-});
+/** Práva SESSION účtu (u tabletu jen bílá listina). Citlivé operace na tabletu řeší `kdoJedna` podle jednající osoby. */
+export const prava = (c: Kontext): PravaTerminalu => pravaZOpravneni(c.role.opravneni);
+
+/**
+ * Kdo jedná a co smí. Za tabletem jedná odpíchnutý člověk (actingAs / cookie) a storno, slevu, vrácení a přesun
+ * rozhoduje JEHO role v podniku, ne účet tabletu (ten je nikdy nemá). Bez jednající osoby platí práva session účtu.
+ * Když se role jednajícího nepodaří načíst, citlivé operace zůstanou zamčené (nikdy se nepovolí naslepo).
+ */
+export async function kdoJedna(c: Kontext, req: Request, actingAs?: unknown): Promise<{ user: number; prava: PravaTerminalu }> {
+  const user = await jednajici(c, req, actingAs);
+  if (user === c.meId) return { user, prava: pravaZOpravneni(c.role.opravneni) };
+  let role: Set<string> | null = null;
+  try { role = (await roleClena(user, c.teamId))?.opravneni ?? null; } catch { role = null; }
+  return { user, prava: pravaPodleJednajiciho(c.role.opravneni, true, role) };
+}
 
 export function odpoved(e: Chyba) {
-  return NextResponse.json({ error: e.error }, { status: e.status });
+  return NextResponse.json(e.code ? { error: e.error, code: e.code } : { error: e.error }, { status: e.status });
 }
 
 /** Účet z adresy: číslo (id), nebo UUID (účet založený offline, který server ještě nezná podle id). */

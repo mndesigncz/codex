@@ -354,7 +354,7 @@
   "Připravuji QR…": "Przygotowuję kod QR…",
   "Přiřadit k účtu": "Przypisz do rachunku",
   "Přiřazená": "Przypisana",
-  "QR Platba": "Płatność QR",
+  "QR Platba": "Płatność kodem QR",
   "QR sestaven na tabletu bez internetu": "Kod QR zbudowany na tablecie bez internetu",
   "Razítka: {n}": "Pieczątki: {n}",
   "Reklamace": "Reklamacja",
@@ -457,7 +457,6 @@
   "Účet": "Konto",
   "Účet byl vrácen": "Rachunek został zwrócony",
   "Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.": "Rachunek jest zapisany na tablecie. Zostanie wysłany po połączeniu, a numer paragonu i link pojawią się tutaj.",
-  "Účet je vrácený. Hotovost vrať z pokladny a zapiš výběr.": "Rachunek został zwrócony. Oddaj gotówkę z kasy i zapisz wypłatę.",
   "Účet č. {n}": "Rachunek nr {n}",
   "Účtenka": "Paragon",
   "Účtenka pro hosta: naskenuje QR telefonem. Tisk není potřeba.": "Paragon dla gościa: skanuje kod QR telefonem. Drukowanie nie jest potrzebne.",
@@ -473,5 +472,8 @@
   "Částka přes QR": "Kwota przez QR",
   "Částka přes QR musí být větší než nula a menší než účet.": "Kwota przez QR musi być większa od zera i mniejsza niż rachunek.",
   "Číslo účtenky přidělí server": "Numer paragonu nada serwer",
-  "čeká na odeslání": "czeka na wysłanie"
+  "čeká na odeslání": "czeka na wysłanie",
+  "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "Rachunek został zwrócony. Zwrot sam odejmie się od dzisiejszej gotówki i sprzedaży.",
+  "Snížit množství": "Zmniejsz ilość",
+  "Snížit o kus": "Zmniejsz o sztukę"
 }

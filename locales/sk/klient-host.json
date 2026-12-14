@@ -595,5 +595,6 @@
   "Směny, kasa, sklad, rezervace a tým.": "Zmeny, pokladňa, sklad, rezervácie a tím.",
   "Správa podniku": "Správa podniku",
   "Karty": "Karty",
-  "U kasy|dok": "Pokladňa"
+  "U kasy|dok": "Pokladňa",
+  "od {cena}": "od {cena}"
 }

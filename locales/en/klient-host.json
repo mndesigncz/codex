@@ -595,5 +595,6 @@
   "Směny, kasa, sklad, rezervace a tým.": "Shifts, till, stock, bookings and team.",
   "Správa podniku": "Business management",
   "Karty": "Cards",
-  "U kasy|dok": "Till"
+  "U kasy|dok": "Till",
+  "od {cena}": "from {cena}"
 }

@@ -8,7 +8,8 @@ import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
-import { zdrojTrzeb, POS_MODY } from '@/lib/zdrojTrzeb';
+import { zdrojTrzeb, POS_MODY, rozhodniZdroj } from '@/lib/zdrojTrzeb';
+import { smiPrepnoutZdroj } from '@/lib/terminalPravidla';
 import { ibanZVstupu } from '@/lib/spayd';
 import { ZAOKROUHLENI } from '@/lib/terminalUcet';
 import { nastaveniTerminalu } from '@/lib/terminalUctyDb';
@@ -51,7 +52,19 @@ export async function PUT(req: Request) {
 
   if (ma('posMode')) {
     if (!POS_MODY.includes(b.posMode)) return NextResponse.json({ error: 'Neznámý zdroj tržeb.' }, { status: 400 });
+    // Zdroj tržeb se nepřepne, dokud jsou v Terminálu otevřené účty (po přepnutí by nešly zaplatit ani stornovat).
+    const [pc] = await sql`SELECT 1 AS x FROM pos_connections WHERE team_id = ${id}` as any[];
+    const zdrojTed = await zdrojTrzeb(id);
+    const zdrojPo = rozhodniZdroj(b.posMode, !!pc);
+    const [otev] = await sql`SELECT COUNT(*)::int AS n FROM terminal_bills WHERE team_id = ${id} AND status = 'open'` as any[];
+    const smi = smiPrepnoutZdroj(zdrojTed, zdrojPo, Number(otev?.n) || 0);
+    if (!smi.ok) return NextResponse.json({ error: smi.error, code: 'open_bills' }, { status: 409 });
     await sql`UPDATE teams SET pos_mode = ${b.posMode} WHERE id = ${id}`;
+    // Okno Terminálu: od přepnutí na Terminál do přepnutí pryč se účtenky pokladny partnera do zrcadla nepřebírají.
+    try {
+      if (zdrojPo === 'terminal' && zdrojTed !== 'terminal') await sql`UPDATE teams SET terminal_from = NOW(), terminal_to = NULL WHERE id = ${id}`;
+      else if (zdrojPo !== 'terminal' && zdrojTed === 'terminal') await sql`UPDATE teams SET terminal_to = NOW() WHERE id = ${id}`;
+    } catch { /* před migrací sloupce nejsou */ }
   }
   if (ma('payIban')) {
     const raw = String(b.payIban ?? '').trim();
@@ -76,7 +89,16 @@ export async function PUT(req: Request) {
   }
   if (ma('eetEnabled')) await sql`UPDATE teams SET eet_enabled = ${b.eetEnabled === true} WHERE id = ${id}`;
   if (ma('eetProvozovna')) await sql`UPDATE teams SET eet_provozovna = ${kratky(b.eetProvozovna, 20)} WHERE id = ${id}`;
-  if (ma('eetPokladna')) await sql`UPDATE teams SET eet_pokladna = ${kratky(b.eetPokladna, 20)} WHERE id = ${id}`;
+  if (ma('eetPokladna')) {
+    // Pokladna je řada čísel účtenek (každá začíná od 1): po vydání první účtenky se při zapnutém EET nepřejmenovává.
+    const nova = kratky(b.eetPokladna, 20);
+    const [t] = await sql`SELECT eet_pokladna, eet_enabled FROM teams WHERE id = ${id}` as any[];
+    if ((t?.eet_pokladna ?? null) !== nova && (t?.eet_enabled === true || b.eetEnabled === true)) {
+      const [pouzita] = await sql`SELECT 1 AS x FROM terminal_counters WHERE team_id = ${id} AND last_number > 0 LIMIT 1` as any[];
+      if (pouzita) return NextResponse.json({ error: 'Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.' }, { status: 409 });
+    }
+    await sql`UPDATE teams SET eet_pokladna = ${nova} WHERE id = ${id}`;
+  }
 
   // Zapnutý Terminál (nebo jiné menu) → nativní produkty do pos_products, ať fungují receptury a marže.
   if ((ma('posMode') || ma('terminalBoardId')) && (await zdrojTrzeb(id)) === 'terminal') {

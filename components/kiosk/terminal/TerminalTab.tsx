@@ -72,7 +72,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
 
   const hlaska = snap.hlasky[0];
   return (
-    <div className={`flex flex-col gap-3 ${pohled.druh === 'ucet' ? 'flex-1 min-h-0' : 'flex-1'}`}>
+    <div data-terminal className={`flex flex-col gap-3 ${pohled.druh === 'ucet' ? 'flex-1 min-h-0' : 'flex-1'}`}>
       <StavSite snap={snap} store={store} />
       {pohled.druh === 'stoly' && (
         <StolyObrazovka snap={snap} stoly={stoly} by={by}
@@ -93,7 +93,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
       )}
 
       {/* Stůl s víc účty: obsluha vybere, který otevřít, nebo založí další. */}
-      <Modal open={!!vyber} onClose={() => setVyber(null)} size="sm" title={vyber ? t('{stul}: který účet?', { stul: vyber.stul.name }) : ''}>
+      <Modal open={!!vyber} onClose={() => setVyber(null)} className="terminal-okno" size="sm" title={vyber ? t('{stul}: který účet?', { stul: vyber.stul.name }) : ''}>
         <div className="space-y-2">
           {vyber?.ucty.map(b => (
             <Button key={b.uid} variant="secondary" className="w-full !justify-between !h-14" onClick={() => { ke({ druh: 'ucet', uid: b.uid, tableId: b.tableId, name: null }); setVyber(null); }}>

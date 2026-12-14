@@ -81,14 +81,18 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
     else pridej(p, { variantId: null, modifierIds: [], note: null });
   };
 
-  const qty = (r: TPolozka, nove: number) => store.dispatch('item.update', { billUid: uid, itemUid: r.uid, qty: nove }, by);
+  const qty = (r: TPolozka, nove: number) => store.dispatch('item.update', { billUid: uid, itemUid: r.uid, qty: Math.min(99, Math.max(1, Math.round(nove))) }, by);
   const mohuOpravit = (r: TPolozka) => jeCerstva(r.addedAt, r.source);
+  // Snížení množství i odebrání řádku je storno: čerstvý řádek (překlep) jde opravit hned, starší chce oprávnění a důvod.
+  const [snizit, setSnizit] = useState(false);
   const ubrat = (r: TPolozka) => {
-    if (r.qty > 1) { qty(r, r.qty - 1); return; }
-    if (can.storno || mohuOpravit(r)) {
-      if (can.storno && !mohuOpravit(r)) setRadek(r);
-      else store.dispatch('item.update', { billUid: uid, itemUid: r.uid, void: true, reason: t('Oprava obsluhy') }, by);
-    } else store.hlaska(t('Starší položku smí stornovat jen ten, kdo má oprávnění ke stornu.'), 'bad');
+    const cerstva = mohuOpravit(r);
+    if (!cerstva && !can.storno) { store.hlaska(t('Starší položku smí stornovat jen ten, kdo má oprávnění ke stornu.'), 'bad'); return; }
+    if (r.qty > 1) {
+      if (cerstva) store.dispatch('item.update', { billUid: uid, itemUid: r.uid, qty: r.qty - 1, reason: t('Oprava obsluhy') }, by);
+      else { setSnizit(true); setRadek(r); }
+    } else if (cerstva) store.dispatch('item.update', { billUid: uid, itemUid: r.uid, void: true, reason: t('Oprava obsluhy') }, by);
+    else { setSnizit(false); setRadek(r); }
   };
 
   const stoly = useMemo(() => stavyStolu(snap.stav?.tables ?? [], snap.ucty), [snap.stav, snap.ucty]);
@@ -211,8 +215,10 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
 
       <VyberPolozkyOkno polozka={vyber} onClose={() => setVyber(null)} onPridat={v => { if (vyber) pridej(vyber, v); }} />
       <RychlaUpravaOkno polozka={uprava} can={can} onClose={() => setUprava(null)} onUloz={(id, z) => store.upravDlazdici(id, z)} />
-      <RadekOkno radek={radekAktualni} can={can} mohuOpravit={radekAktualni ? mohuOpravit(radekAktualni) : false} onClose={() => setRadek(null)}
-        onQty={q => radekAktualni && qty(radekAktualni, Math.max(1, q))}
+      <RadekOkno radek={radekAktualni} can={can} snizit={snizit} mohuOpravit={radekAktualni ? mohuOpravit(radekAktualni) : false} onClose={() => { setRadek(null); setSnizit(false); }}
+        onQty={q => radekAktualni && qty(radekAktualni, q)}
+        onMinus={() => radekAktualni && ubrat(radekAktualni)}
+        onSnizit={d => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, qty: radekAktualni.qty - 1, reason: d }, by)}
         onPoznamka={n => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, note: n }, by)}
         onSleva={p => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, discountPct: p }, by)}
         onStorno={d => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, void: true, reason: d }, by)}

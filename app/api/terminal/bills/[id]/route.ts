@@ -1,12 +1,12 @@
 // Terminál: jeden účet. `[id]` je číslo účtu, nebo uid (účet založený offline).
 //   GET
 //   PATCH { name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
-//     sleva: terminal.sleva, storno celého účtu (void + reason): terminal.storno
+//     sleva: terminal.sleva, storno celého účtu (void + reason): terminal.storno — rozhoduje role jednající osoby (tablet: odpíchnutý člověk)
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { nactiUcet, upravUcet } from '@/lib/terminalUctyDb';
-import { teloJson, jednajici, odpoved, prava, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
+import { teloJson, kdoJedna, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const ref = refZAdresy((await params).id);
   if (!ref) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
   const b = await teloJson(req);
-  const r = await upravUcet(c.teamId, await jednajici(c, req, b.actingAs), ref, b, prava(c));
+  const kdo = await kdoJedna(c, req, b.actingAs);
+  const r = await upravUcet(c.teamId, kdo.user, ref, b, kdo.prava);
   if (!r.ok) return odpoved(r);
   return NextResponse.json({ bill: r.bill });
 }

@@ -457,7 +457,6 @@
   "Účet": "Account",
   "Účet byl vrácen": "This bill was refunded",
   "Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.": "The bill is saved on the tablet. It will be sent once online, and the receipt number and link will appear here.",
-  "Účet je vrácený. Hotovost vrať z pokladny a zapiš výběr.": "The bill is refunded. Return the cash from the till and record a cash out.",
   "Účet č. {n}": "Bill no. {n}",
   "Účtenka": "Receipt",
   "Účtenka pro hosta: naskenuje QR telefonem. Tisk není potřeba.": "Receipt for the guest: they scan the QR with their phone. No printing needed.",
@@ -473,5 +472,8 @@
   "Částka přes QR": "Amount by QR",
   "Částka přes QR musí být větší než nula a menší než účet.": "The QR amount must be more than zero and less than the bill.",
   "Číslo účtenky přidělí server": "The server assigns the receipt number",
-  "čeká na odeslání": "waiting to be sent"
+  "čeká na odeslání": "waiting to be sent",
+  "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "The bill is refunded. The refund is deducted from today's cash and sales automatically.",
+  "Snížit množství": "Reduce quantity",
+  "Snížit o kus": "Reduce by one"
 }

@@ -9,7 +9,7 @@ import { useT } from '@/lib/i18n/client';
 import { ApiError, okJson, apiMessage } from '@/lib/api';
 import { rozpoznejKod } from '@/lib/ctecka';
 import { cenaZFormulare } from '@/lib/cena';
-import { aktivniPolozky, nazevUctu, otevreneUcty, novyUuid, type TUcet, type TPrava, type StavStolu } from '@/lib/terminalKlient';
+import { aktivniPolozky, nazevUctu, novyUuid, type TUcet, type TPrava, type StavStolu } from '@/lib/terminalKlient';
 import { naHalere, naKoruny, radekCelkem } from '@/lib/terminalUcet';
 import { Stepper } from './Stepper';
 
@@ -36,7 +36,7 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
   const duvody = [t('Překlep obsluhy'), t('Host odešel'), t('Reklamace'), t('Zbytečně otevřený účet')];
 
   if (krok === 'jmeno') return (
-    <Modal open onClose={onClose} size="sm" title={t('Přejmenovat účet')} footer={<>{zpet}<Button variant="primary" onClick={() => { onPrejmenuj(jmeno.trim() || null); onClose(); }}>{t('Uložit')}</Button></>}>
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Přejmenovat účet')} footer={<>{zpet}<Button variant="primary" onClick={() => { onPrejmenuj(jmeno.trim() || null); onClose(); }}>{t('Uložit')}</Button></>}>
       <Field label={t('Jméno účtu')} id="ucet-jmeno">
         <Input id="ucet-jmeno" autoFocus value={jmeno} maxLength={60} placeholder={t('Třeba Pavel (s sebou)')} onChange={e => setJmeno(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { onPrejmenuj(jmeno.trim() || null); onClose(); } }} />
@@ -53,7 +53,7 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
       pouzit(druhSlevy === 'pct' ? c.hodnota : null, druhSlevy === 'castka' ? c.hodnota : null);
     };
     return (
-      <Modal open onClose={onClose} size="sm" title={t('Sleva na účet')} subtitle={bill.summary.sleva > 0 ? t('Teď: −{castka}', { castka: price(bill.summary.sleva) }) : undefined}
+      <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Sleva na účet')} subtitle={bill.summary.sleva > 0 ? t('Teď: −{castka}', { castka: price(bill.summary.sleva) }) : undefined}
         footer={<>{zpet}<Button variant="primary" onClick={zadat}>{t('Dát slevu')}</Button></>}>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -72,7 +72,7 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
   }
 
   if (krok === 'storno') return (
-    <Modal open onClose={onClose} size="sm" title={t('Stornovat celý účet?')} subtitle={t('Všechny položky se stornují a účet se zavře bez zaplacení.')}
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Stornovat celý účet?')} subtitle={t('Všechny položky se stornují a účet se zavře bez zaplacení.')}
       footer={<>{zpet}<Button variant="danger-solid" disabled={!duvod.trim()} onClick={() => { onStornoUctu(duvod.trim()); onClose(); }}>{t('Stornovat účet')}</Button></>}>
       <div className="space-y-3">
         <p className="t-label">{t('Důvod storna')}</p>
@@ -94,7 +94,7 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
     { ikona: 'trash', text: t('Stornovat celý účet'), nebezpecne: true, jde: () => setKrok('storno'), zobraz: can.storno },
   ];
   return (
-    <Modal open onClose={onClose} size="sm" title={t('Akce účtu')} subtitle={nazevUctu(bill, t('Rychlý účet'))} footer={<Button variant="secondary" onClick={onClose}>{t('Zavřít')}</Button>}>
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Akce účtu')} subtitle={nazevUctu(bill, t('Rychlý účet'))} footer={<Button variant="secondary" onClick={onClose}>{t('Zavřít')}</Button>}>
       <ul className="space-y-2">
         {radky.filter(r => r.zobraz).map(r => (
           <li key={r.text}>
@@ -154,7 +154,7 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
   const hotovo = vybrano.length > 0 && (rezim === 'rozdel' || cil != null) && !(rezim === 'presun' && cil?.druh === 'ucet' && cil.uid === bill.uid);
 
   return (
-    <Modal open onClose={onClose} size="lg" title={rezim === 'rozdel' ? t('Rozdělit účet') : t('Přesunout')}
+    <Modal open onClose={onClose} className="terminal-okno" size="lg" title={rezim === 'rozdel' ? t('Rozdělit účet') : t('Přesunout')}
       subtitle={rezim === 'rozdel' ? t('Vyber položky, které půjdou na nový účet u stejného stolu.') : t('Vyber, co se přesune, a kam.')}
       footer={<>
         <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button>
@@ -239,13 +239,12 @@ export function operaceZPresunu(bill: TUcet, z: ZadaniPresunu): { druh: 'bill.up
   if (z.celyUcet && z.cil.druh === 'stul') {
     return { druh: 'bill.update', telo: { billUid: bill.uid, tableId: z.cil.tableId } };
   }
-  if (z.cil.druh === 'ucet') return { druh: 'bill.move', telo: { billUid: bill.uid, items, toBillUid: z.cil.uid }, novyUid: null };
-  if (z.cil.druh === 'stul') return { druh: 'bill.move', telo: { billUid: bill.uid, items, toTableId: z.cil.tableId, newBillUid: novyUuid() }, novyUid: null };
+  if (z.cil.druh === 'ucet') return { druh: 'bill.move', telo: { uid: novyUuid(), billUid: bill.uid, items, toBillUid: z.cil.uid }, novyUid: null };
+  if (z.cil.druh === 'stul') return { druh: 'bill.move', telo: { uid: novyUuid(), billUid: bill.uid, items, toTableId: z.cil.tableId, newBillUid: novyUuid() }, novyUid: null };
   const novyUid = novyUuid();
   return { druh: 'bill.move', telo: { billUid: bill.uid, items, newBillUid: novyUid }, novyUid };
 }
 
-export { otevreneUcty };
 
 // ---------------------------------------------------------------------------
 // Karta hosta (věrnost)
@@ -279,7 +278,7 @@ export function KartaHostaOkno({ open, bill, onClose, onPrirad }: {
   };
 
   return (
-    <Modal open={open} onClose={onClose} size="sm" title={t('Karta hosta')} subtitle={t('Body a odměny se připíšou po zaplacení účtu.')}
+    <Modal open={open} onClose={onClose} className="terminal-okno" size="sm" title={t('Karta hosta')} subtitle={t('Body a odměny se připíšou po zaplacení účtu.')}
       footer={<Button variant="secondary" onClick={onClose}>{t('Zavřít')}</Button>}>
       <div className="space-y-4">
         {bill?.customerId && (

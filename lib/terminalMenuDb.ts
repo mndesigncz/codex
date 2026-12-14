@@ -1,8 +1,9 @@
 // Terminál — úpravy menu navíc: příznaky položky, varianty (velikosti), skupiny příplatků.
 // Volá je uložení menu (app/api/menu) a API Terminálu; vždy podle podniku (team_id).
 
+import { variantyMeniCeny as variantyMeniCenePravidlo } from './terminalPravidla';
 import { neon } from '@neondatabase/serverless';
-import { cleanText, cleanPrice, MAX_NAME } from './menu';
+import { cleanText, cleanPrice, MAX_NAME, type MenuItem } from './menu';
 import { cenaZDb } from './cena';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -31,6 +32,19 @@ export interface RozsireniPolozky {
 /** Zda požadavek sahá do cen variant (pak je potřeba menu.ceny). */
 export function maVarianty(it: unknown): boolean {
   return Array.isArray((it as RozsireniPolozky | null)?.variants);
+}
+
+/**
+ * Mění odeslané varianty položky ceny nebo sadu variant oproti uloženým? Editor menu posílá `variants` vždy; beze změny
+ * to není důvod chtít `menu.ceny` (kdo smí jen upravovat obsah, by jinak menu s velikostmi nikdy neuložil).
+ */
+export async function variantyMeniCeny(teamId: number, it: unknown): Promise<boolean> {
+  if (!maVarianty(it)) return false;
+  const odeslane = (it as RozsireniPolozky).variants as any[];
+  const itemId = Number((it as any)?.id);
+  if (!Number.isInteger(itemId) || itemId <= 0) return odeslane.length > 0;
+  const ulozene = await sql`SELECT id, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${itemId}` as any[];
+  return variantyMeniCenePravidlo(ulozene.map(v => ({ id: Number(v.id), price: Number(v.price) })), odeslane);
 }
 
 /**
@@ -143,3 +157,70 @@ export async function nactiSkupiny(teamId: number, id?: number) {
   }));
 }
 
+
+/** Rozšíření položky tak, jak ho čte editor menu (a vrací `GET /api/menu`). */
+export interface RozsireniVystup {
+  onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null;
+  variants: { id: number; name: string; price: number }[]; modifierGroupIds: number[];
+}
+
+/**
+ * Příznaky, barva, sazba DPH, varianty a skupiny příplatků pro dané položky (podle id položky).
+ * Před migrací Terminálu (chybí sloupce nebo tabulky) vrací prázdnou mapu: editor pak nic z toho nenabízí a nic nepřepíše.
+ */
+export async function nactiRozsireni(teamId: number, itemIds: number[]): Promise<Map<number, RozsireniVystup>> {
+  const out = new Map<number, RozsireniVystup>();
+  const ids = Array.from(new Set(itemIds.filter(n => Number.isInteger(n) && n > 0)));
+  if (!ids.length) return out;
+  try {
+    const radky = await sql`SELECT id, on_terminal, on_menu, color, vat_rate FROM menu_items WHERE id = ANY(${ids})` as any[];
+    for (const r of radky) {
+      out.set(Number(r.id), {
+        onTerminal: r.on_terminal !== false, onMenu: r.on_menu !== false, color: r.color ?? null,
+        vatRate: r.vat_rate == null ? null : Number(r.vat_rate), variants: [], modifierGroupIds: [],
+      });
+    }
+    const varianty = await sql`
+      SELECT id, item_id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ANY(${ids}) ORDER BY position, id` as any[];
+    for (const v of varianty) out.get(Number(v.item_id))?.variants.push({ id: Number(v.id), name: String(v.name), price: cenaZDb(v.price) ?? 0 });
+    const skupiny = await sql`
+      SELECT item_id, group_id FROM menu_item_modifier_groups WHERE team_id = ${teamId} AND item_id = ANY(${ids}) ORDER BY group_id` as any[];
+    for (const s of skupiny) out.get(Number(s.item_id))?.modifierGroupIds.push(Number(s.group_id));
+  } catch {
+    return new Map();
+  }
+  return out;
+}
+
+/** Varianty (velikosti) položek pro hostovské menu: jen název a cena, podle id položky. */
+export async function nactiVarianty(itemIds: number[]): Promise<Map<number, { name: string; price: number }[]>> {
+  const out = new Map<number, { name: string; price: number }[]>();
+  const ids = Array.from(new Set(itemIds.filter(n => Number.isInteger(n) && n > 0)));
+  if (!ids.length) return out;
+  try {
+    const rows = await sql`SELECT item_id, name, price FROM menu_item_variants WHERE item_id = ANY(${ids}) ORDER BY position, id` as any[];
+    for (const r of rows) {
+      const a = out.get(Number(r.item_id)) ?? [];
+      a.push({ name: String(r.name), price: cenaZDb(r.price) ?? 0 });
+      out.set(Number(r.item_id), a);
+    }
+  } catch { /* tabulka variant ještě není */ }
+  return out;
+}
+
+/**
+ * Hostovské menu: položkám s velikostmi doplní `variants` a jako `price` dá cenu nejlevnější velikosti
+ * („od X“). Mění jen kopii desky pro hosta, do databáze se nic nezapisuje.
+ */
+export async function pripojVarianty(deska: { sections: { items: MenuItem[] }[] }): Promise<void> {
+  const mapa = await nactiVarianty(deska.sections.flatMap(s => s.items.map(i => i.id)));
+  if (!mapa.size) return;
+  for (const s of deska.sections) {
+    for (const i of s.items) {
+      const v = mapa.get(i.id);
+      if (!v?.length) continue;
+      i.variants = v;
+      i.price = Math.min(...v.map(x => x.price));
+    }
+  }
+}
