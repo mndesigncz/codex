@@ -3,7 +3,7 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, jeCerstva } from '@/lib/terminalUcet';
+import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -402,18 +402,16 @@ export const terminal: Obsluha = (p, k) => {
       if (!it) return chyba('Položka nenalezena.', 404);
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       if (metoda === 'DELETE' || p.telo?.void === true) {
-        // Jako server: čerstvou položku (do 2 minut) jde odebrat bez důvodu jako opravu.
-        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || (jeCerstva(it.addedAt, it.source) ? 'Oprava obsluhy' : '');
-        if (!reason) return chyba('Napiš důvod storna.');
+        // Jako server: odebrání nezaplacené položky stačí prodávat, důvod je volitelný.
+        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || 'Odebráno obsluhou';
         it.status = 'void'; it.voidReason = reason;
       } else if (metoda === 'PATCH') {
         if (p.telo?.qty !== undefined) {
           const q = Number(p.telo.qty);
           if (!Number.isInteger(q) || q < 1 || q > 99) return chyba('Množství musí být celé číslo od 1 do 99.');
-          // Snížení je storno: chce důvod (čerstvou položku jde opravit bez něj); rozdíl zůstane jako stornovaný řádek.
+          // Snížení = odebrání: stačí prodávat, důvod volitelný; rozdíl zůstane jako stornovaný řádek.
           if (q < it.qty) {
-            const duvod = String(p.telo?.reason ?? '').trim() || (jeCerstva(it.addedAt, it.source) ? 'Oprava obsluhy' : '');
-            if (!duvod) return chyba('Napiš důvod storna.');
+            const duvod = String(p.telo?.reason ?? '').trim() || 'Odebráno obsluhou';
             u.items.push({ ...it, id: dalsiItem++, uid: `40000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, qty: it.qty - q, status: 'void', voidReason: duvod });
           }
           it.qty = q;

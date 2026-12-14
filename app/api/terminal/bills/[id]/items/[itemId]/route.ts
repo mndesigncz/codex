@@ -1,7 +1,6 @@
 // Terminál: úprava a storno položky. `[itemId]` je číslo položky, nebo uid.
-//   PATCH  { qty?, note?, discountPct?, void?, reason? }   qty celé 1–99; SNÍŽENÍ qty je storno (terminal.storno + reason); sleva: terminal.sleva
-//   DELETE ?reason=…                      storno s důvodem: terminal.storno (po zaplacení jen vrácení účtu);
-//                                         položku přidanou před méně než 2 minutami smí odebrat i obsluha bez storna (oprava překlepu)
+//   PATCH  { qty?, note?, discountPct?, void?, reason? }   qty celé 1–99; snížení qty a odebrání nezaplacené položky stačí terminal.prodavat (důvod volitelný, audit se jménem); sleva: terminal.sleva
+//   DELETE ?reason=…                      odebrání nezaplacené položky: terminal.prodavat; po zaplacení jen vrácení účtu (terminal.storno)
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';

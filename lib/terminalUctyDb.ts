@@ -20,7 +20,7 @@ import {
 } from './terminalPravidla';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
-  normalizujZaokrouhleni, jeCerstva, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
+  normalizujZaokrouhleni, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -407,12 +407,9 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   };
 
   if (v.void === true) {
-    // Překlep se opravuje na místě: položku přidanou před chvílí smí odebrat i obsluha bez oprávnění ke stornu
-    // (důvod se doplní sám, audit ji pozná podle „oprava"). Starší položka je storno a chce oprávnění i důvod.
-    const oprava = !prava.storno && jeCerstva(r.added_at, r.source);
-    if (!prava.storno && !oprava) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
-    const reason = text(v.reason, 120) || (oprava ? 'Oprava obsluhy' : '');
-    if (!reason) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
+    // Odebrání nezaplacené položky smí každý, kdo prodává (terminal.prodavat); důvod je volitelný, audit je vždy se jménem.
+    // Oprávnění ke stornu (terminal.storno) chce až vrácení zaplaceného účtu.
+    const reason = text(v.reason, 120) || 'Odebráno obsluhou';
     if (r.status === 'void') return hotovo();
     const rows = await sql`
       WITH b AS (UPDATE terminal_bills SET version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' RETURNING id)
@@ -420,7 +417,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
       WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active' AND EXISTS (SELECT 1 FROM b)
       RETURNING id` as any[];
     if (!rows.length) return prohra(pol => pol.status === 'void');
-    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}${oprava ? ' (oprava do 2 min)' : ''}`);
+    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
@@ -436,11 +433,8 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   const druh = druhZmenyMnozstvi(staraQty, novaQty);
   let reasonSnizeni = '';
   if (druh === 'snizeni') {
-    // Překlep (+ místo −) se opravuje na místě jako u odebrání položky: čerstvý řádek smí snížit i obsluha bez storna.
-    const oprava = !prava.storno && jeCerstva(r.added_at, r.source);
-    if (!prava.storno && !oprava) return { ok: false, status: 403, error: 'Snížení množství je storno, na to nemáš oprávnění.' };
-    reasonSnizeni = text(v.reason, 120) || (oprava ? 'Oprava obsluhy' : '');
-    if (!reasonSnizeni) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
+    // Snížení množství nezaplacené položky je totéž co odebrání: stačí prodávat, důvod je volitelný.
+    reasonSnizeni = text(v.reason, 120) || 'Odebráno obsluhou';
   }
   const nastavNote = v.note !== undefined;
   const note = nastavNote ? (text(v.note, 200) || null) : null;
