@@ -16,7 +16,7 @@ import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku } from './terminalKatalog';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
-  normalizujZaokrouhleni, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
+  normalizujZaokrouhleni, jeCerstva, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -321,14 +321,17 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   if (!r) return { ok: false, status: 404, error: 'Položka nenalezena.' };
   const hotovo = async () => ({ ok: true as const, bill: (await nactiUcet(teamId, { id: Number(b.id) }))! });
   if (v.void === true) {
-    if (!prava.storno) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
-    const reason = text(v.reason, 120);
+    // Překlep se opravuje na místě: položku přidanou před chvílí smí odebrat i obsluha bez oprávnění ke stornu
+    // (důvod se doplní sám, audit ji pozná podle „oprava"). Starší položka je storno a chce oprávnění i důvod.
+    const oprava = !prava.storno && jeCerstva(r.added_at, r.source);
+    if (!prava.storno && !oprava) return { ok: false, status: 403, error: 'Na storno nemáš oprávnění.' };
+    const reason = text(v.reason, 120) || (oprava ? 'Oprava obsluhy' : '');
     if (!reason) return { ok: false, status: 400, error: 'Napiš důvod storna.' };
     if (r.status === 'void') return hotovo();
     await sql`
       UPDATE terminal_bill_items SET status = 'void', void_reason = ${reason}, void_by = ${userId}, void_at = NOW()
       WHERE id = ${Number(r.id)} AND team_id = ${teamId} AND status = 'active'`;
-    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', Number(b.id), `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
+    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', Number(b.id), `${String(r.name)} ×${Number(r.qty)}: ${reason}${oprava ? ' (oprava do 2 min)' : ''}`);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };

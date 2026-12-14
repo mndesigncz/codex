@@ -250,3 +250,15 @@ export function klicRadku(r: { menuItemId?: number | null; variantId?: number | 
   const mods = (r.modifiers ?? []).map(m => m.id ?? 0).sort((a, b) => a - b).join(',');
   return [r.menuItemId ?? '', r.variantId ?? '', mods, (r.note ?? '').trim(), r.discountPct ?? 0, r.unitPrice].join('|');
 }
+
+// ---- Oprava vlastní chyby ---------------------------------------------------
+
+/** Jak dlouho po přidání smí obsluha položku odebrat bez oprávnění ke stornu (překlep, špatná dlaždice). */
+export const OPRAVA_MS = 120_000;
+
+/** Přidaná před chvílí (a ne hostem z aplikace)? Takovou řádku jde odebrat jako opravu, ne jako storno. */
+export function jeCerstva(addedAt: string | Date | null | undefined, zdroj: string | null | undefined, ted: number = Date.now()): boolean {
+  if (zdroj === 'guest') return false;
+  const t = addedAt instanceof Date ? addedAt.getTime() : Date.parse(String(addedAt ?? ''));
+  return Number.isFinite(t) && ted - t >= -5000 && ted - t <= OPRAVA_MS;
+}

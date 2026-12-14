@@ -3,7 +3,7 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
+import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, jeCerstva } from '@/lib/terminalUcet';
 import { sestavSpayd } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
 
@@ -260,7 +260,8 @@ export const terminal: Obsluha = (p, k) => {
       if (!it) return chyba('Položka nenalezena.', 404);
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       if (metoda === 'DELETE' || p.telo?.void === true) {
-        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim();
+        // Jako server: čerstvou položku (do 2 minut) jde odebrat bez důvodu jako opravu.
+        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || (jeCerstva(it.addedAt, it.source) ? 'Oprava obsluhy' : '');
         if (!reason) return chyba('Napiš důvod storna.');
         it.status = 'void'; it.voidReason = reason;
       } else if (metoda === 'PATCH') {
