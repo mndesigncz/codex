@@ -30,7 +30,7 @@ export const prava = (c: Kontext): PravaTerminalu => pravaZOpravneni(c.role.opra
  * rozhoduje JEHO role v podniku, ne účet tabletu (ten je nikdy nemá). Bez jednající osoby platí práva session účtu.
  * Když se role jednajícího nepodaří načíst, citlivé operace zůstanou zamčené (nikdy se nepovolí naslepo).
  */
-export async function kdoJedna(c: Kontext, req: Request, actingAs?: unknown, schvaleni?: unknown): Promise<{ user: number; prava: PravaTerminalu; schvalil?: number }> {
+export async function kdoJedna(c: Kontext, req: Request, actingAs?: unknown, schvaleni?: unknown, hlavicka = true): Promise<{ user: number; prava: PravaTerminalu; schvalil?: number }> {
   const user = await jednajici(c, req, actingAs);
   let zaklad: PravaTerminalu;
   if (user === c.meId) zaklad = pravaZOpravneni(c.role.opravneni);
@@ -40,7 +40,8 @@ export async function kdoJedna(c: Kontext, req: Request, actingAs?: unknown, sch
     zaklad = pravaPodleJednajiciho(c.role.opravneni, true, role);
   }
   // Schválení vedoucím (X-Schvaleni / pole `schvaleni`): jednorázový token odemkne JEDNO právo, audit zapíše i schvalovatele.
-  const token = schvaleni ?? req.headers.get('x-schvaleni');
+  // V dávce se hlavička nečte: jeden token = jedna operace (pole `schvaleni` u operace), ne celá dávka.
+  const token = schvaleni ?? (hlavicka ? req.headers.get('x-schvaleni') : null);
   if (typeof token !== 'string' || !token) return { user, prava: zaklad };
   let tajemstvi: string;
   try { tajemstvi = podpisoveTajemstvi(); } catch { return { user, prava: zaklad }; }

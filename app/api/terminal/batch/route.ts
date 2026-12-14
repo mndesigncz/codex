@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     // Operace se schválením vedoucím (jednorázový token) se nesdílí s ostatními.
     if (typeof schvaleni === 'string' && schvaleni) return kdoJedna(c, req, acting, schvaleni);
     const k = String(acting ?? '');
-    if (!kdoCache.has(k)) kdoCache.set(k, kdoJedna(c, req, acting));
+    if (!kdoCache.has(k)) kdoCache.set(k, kdoJedna(c, req, acting, undefined, false));
     return kdoCache.get(k)!;
   };
   const rozpocet = rozpocetDavky(Date.now());
