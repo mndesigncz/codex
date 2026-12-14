@@ -190,7 +190,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
           {ZDROJE.map(z => (
             <VolbaRadek key={z} vybrano={zdroj === z} disabled={ukladam}
               onClick={() => { if (zdroj !== z) setCil(z); }}
-              titul={<><span className="block">{popisZdroje[z].titul}</span><span className="block t-meta font-normal">{popisZdroje[z].popis}</span></>} />
+              titul={<><span className="block">{popisZdroje[z].titul}</span><span className="block text-[0.8125rem] font-normal leading-snug opacity-75">{popisZdroje[z].popis}</span></>} />
           ))}
         </VolbyRadky>
 
