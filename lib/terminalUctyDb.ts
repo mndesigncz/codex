@@ -412,7 +412,15 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
   const z = await otevrenyUcet(teamId, ref);
   if (!z.ok) return z;
   const zdroj = z.bill;
-  const vyber = Array.isArray(v.items) ? (v.items as any[]).map(x => ({ id: Number(x?.id), qty: x?.qty == null ? null : Number(x.qty) })) : [];
+  // Položky se dají vybrat podle id, nebo podle uid (offline vytvořené položky id ještě neznají).
+  const uidy = Array.isArray(v.items) ? (v.items as any[]).map(x => x?.uid).filter(jeUuid) : [];
+  const poUid = new Map<string, number>();
+  if (uidy.length) {
+    for (const r of await sql`SELECT id, uid FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${Number(zdroj.id)} AND uid = ANY(${uidy}::uuid[])` as any[]) poUid.set(String(r.uid), Number(r.id));
+  }
+  const vyber = Array.isArray(v.items)
+    ? (v.items as any[]).map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }))
+    : [];
   if (!vyber.length || vyber.some(x => !Number.isInteger(x.id))) return { ok: false, status: 400, error: 'Vyber položky k přesunu.' };
 
   // Cílový účet

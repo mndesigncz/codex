@@ -1,0 +1,109 @@
+// Terminál: dávka operací z offline fronty tabletu.
+//   POST { ops: [ { type, uid, ... }, ... ] }   nejvýš 200 operací, provádějí se POSTUPNĚ v zadaném pořadí
+// Každá operace nese `uid` a je idempotentní: opakování po výpadku nic nezdvojí (`duplicate: true`).
+// Účet i položka se v operacích odkazují podle uid (`billUid`, `itemUid`) — offline vytvořené ještě nemají číslo
+// (`billId`, `itemId` jde použít u účtů, které tablet zná ze serveru).
+//
+//   bill.open    { uid, tableId?, name? }
+//   item.add     { uid, billUid|billId, menuItemId, variantId?, modifierIds?, qty?, note? }
+//   item.update  { billUid|billId, itemUid|itemId, qty?, note?, discountPct?, void?, reason? }   sleva / storno podle oprávnění
+//   bill.update  { billUid|billId, name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
+//   bill.move    { billUid|billId, items:[{ uid|id, qty? }], toBillUid?|toBillId?|toTableId?|newBillUid?, name? }   terminal.presun
+//   bill.split   { billUid|billId, items:[…], newBillUid?, name? }   terminal.presun
+//   bill.pay     { billUid|billId, method, qr?, cash?, tendered?, tip?, customerId? }
+//   cash.move    { uid, kind: 'in'|'out', amount, note? }   terminal.pokladna
+//
+// Odpověď: { results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number? }], applied, failed }.
+// Číslo účtenky přidělí server při zaplacení (`number` v odpovědi); offline zobrazené číslo je jen dočasné.
+import { NextResponse } from 'next/server';
+import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTarif } from '@/lib/tarifServer';
+import {
+  otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
+} from '@/lib/terminalUctyDb';
+import { teloJson, jednajici, prava, terminalZapnuty } from '@/lib/terminalRoute';
+
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+const MAX_OPS = 200;
+
+const refUctu = (o: any): Ref | null =>
+  o?.billId != null && Number.isInteger(Number(o.billId)) ? { id: Number(o.billId) } : jeUuid(o?.billUid) ? { uid: o.billUid } : null;
+const refPolozky = (o: any): Ref | null =>
+  o?.itemId != null && Number.isInteger(Number(o.itemId)) ? { id: Number(o.itemId) } : jeUuid(o?.itemUid) ? { uid: o.itemUid } : null;
+
+export async function POST(req: Request) {
+  const c = await pozaduj('terminal.prodavat');
+  if (jeOdpoved(c)) return c;
+  const tarif = await pozadujTarif(c.teamId, 'pro');
+  if (tarif) return tarif;
+  const zap = await terminalZapnuty(c.teamId);
+  if (zap) return zap;
+  const b = await teloJson(req);
+  const ops: any[] = Array.isArray(b.ops) ? b.ops : [];
+  if (!ops.length) return NextResponse.json({ error: 'Žádné operace k zapsání.' }, { status: 400 });
+  if (ops.length > MAX_OPS) return NextResponse.json({ error: 'Operací je najednou moc. Pošli je po menších dávkách.' }, { status: 400 });
+  const user = await jednajici(c, req, b.actingAs);
+  const p = prava(c);
+  const pokladna = c.role.opravneni.has('terminal.pokladna');
+  const results: any[] = [];
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i] ?? {};
+    const out: any = { index: i, type: String(o.type ?? ''), uid: jeUuid(o.uid) ? o.uid : (jeUuid(o.billUid) ? o.billUid : null), ok: false };
+    try {
+      const ucet = refUctu(o);
+      let r: any;
+      switch (o.type) {
+        case 'bill.open': { r = await otevriUcet(c.teamId, user, o); if (r.ok) { out.duplicate = r.existed; out.billId = r.bill.id; } break; }
+        case 'item.add': {
+          if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
+          r = await pridejPolozku(c.teamId, user, ucet, { ...o, source: 'terminal' });
+          if (r.ok) { out.duplicate = r.duplicate; out.billId = r.bill.id; }
+          break;
+        }
+        case 'item.update': {
+          const pol = refPolozky(o);
+          if (!ucet || !pol) { r = { ok: false, status: 404, error: 'Položka nenalezena.' }; break; }
+          r = await upravPolozku(c.teamId, user, ucet, pol, o, p);
+          if (r.ok) out.billId = r.bill.id;
+          break;
+        }
+        case 'bill.update': {
+          if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
+          r = await upravUcet(c.teamId, user, ucet, o, p);
+          if (r.ok) out.billId = r.bill.id;
+          break;
+        }
+        case 'bill.move':
+        case 'bill.split': {
+          if (!p.presun) { r = { ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.' }; break; }
+          if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
+          r = await presunNaUcet(c.teamId, user, ucet, o, o.type === 'bill.split' ? 'split' : 'move');
+          if (r.ok) { out.billId = r.from.id; out.toBillId = r.to.id; }
+          break;
+        }
+        case 'bill.pay': {
+          if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
+          r = await zaplatUcet(c.teamId, user, ucet, o);
+          if (r.ok) { out.duplicate = r.alreadyPaid; out.billId = r.bill.id; out.number = r.bill.number; out.receiptUrl = r.receiptUrl; out.change = r.change; }
+          break;
+        }
+        case 'cash.move': {
+          if (!pokladna) { r = { ok: false, status: 403, error: 'Na vklad a výběr hotovosti nemáš oprávnění.' }; break; }
+          r = await zapisPohyb(c.teamId, user, o);
+          if (r.ok) out.duplicate = r.duplicate;
+          break;
+        }
+        default: r = { ok: false, status: 400, error: 'Neznámá operace.' };
+      }
+      out.ok = !!r.ok;
+      if (!r.ok) { out.error = r.error; out.status = r.status; }
+    } catch (e) {
+      console.error('terminal/batch', o?.type, e);
+      out.error = 'Operaci se nepodařilo zapsat.'; out.status = 500;
+    }
+    results.push(out);
+  }
+  return NextResponse.json({ results, applied: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length });
+}

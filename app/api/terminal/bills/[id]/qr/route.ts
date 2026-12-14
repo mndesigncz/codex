@@ -1,0 +1,36 @@
+// Terminál: QR Platba (SPAYD) k účtu.
+//   GET ?qr=<částka QR při smíšené platbě>&tip=<spropitné>&format=svg|json
+//   svg (výchozí): obrázek QR kódu; json: { spayd, amount, vs, message, svg } — z řetězce SPAYD si tablet umí QR nakreslit i offline.
+// VS = číslo účtu v Terminálu (číslo účtenky se přidělí až při zaplacení). Bez IBAN v nastavení vrací 409.
+import { NextResponse } from 'next/server';
+import QRCode from 'qrcode';
+import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { nactiUcet, nastaveniTerminalu } from '@/lib/terminalUctyDb';
+import { refZAdresy } from '@/lib/terminalRoute';
+import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
+import { spocitejUhradu } from '@/lib/terminalUcet';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const c = await pozaduj('terminal.prodavat');
+  if (jeOdpoved(c)) return c;
+  const ref = refZAdresy((await params).id);
+  const n = await nastaveniTerminalu(c.teamId);
+  const bill = ref ? await nactiUcet(c.teamId, ref, n) : null;
+  if (!bill) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
+  if (bill.status !== 'open') return NextResponse.json({ error: 'Účet už není otevřený.' }, { status: 409 });
+  const iban = ibanZVstupu(n.payIban);
+  if (!iban) return NextResponse.json({ error: 'Chybí účet pro QR Platbu. Doplň IBAN v nastavení Terminálu.', code: 'iban_missing' }, { status: 409 });
+
+  const sp = new URL(req.url).searchParams;
+  const qrQuery = sp.get('qr');
+  const tip = Number(sp.get('tip') ?? 0) || 0;
+  const uh = spocitejUhradu({ total: bill.summary.total, method: qrQuery ? 'mixed' : 'qr', qr: qrQuery ? Number(qrQuery) : null, tip, rezim: n.cashRounding });
+  if (!uh.ok || !(uh.qrCelkem > 0)) return NextResponse.json({ error: uh.error ?? 'Účet nemá co platit.' }, { status: uh.ok ? 400 : 400 });
+  const zprava = `UCET ${bill.id}`;
+  const spayd = sestavSpayd({ iban, castka: uh.qrCelkem, vs: bill.id, zprava, prijemce: n.payAccountName || n.nazev, mena: n.mena });
+  const svg = await QRCode.toString(spayd, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  if (sp.get('format') === 'json') return NextResponse.json({ spayd, amount: uh.qrCelkem, vs: String(bill.id), message: zprava, svg });
+  return new NextResponse(svg, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' } });
+}

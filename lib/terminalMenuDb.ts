@@ -3,6 +3,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { cleanText, cleanPrice, MAX_NAME } from './menu';
+import { cenaZDb } from './cena';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -127,3 +128,18 @@ export async function ulozSkupinu(teamId: number, id: number | null, boardId: nu
   }
   return gid;
 }
+
+/** Skupiny příplatků podniku (nebo jedna) i s příplatky a položkami, ke kterým patří. */
+export async function nactiSkupiny(teamId: number, id?: number) {
+  const g = await sql`
+    SELECT id, board_id, name, min_sel, max_sel FROM menu_modifier_groups
+    WHERE team_id = ${teamId} AND (${id ?? null}::int IS NULL OR id = ${id ?? null}::int) ORDER BY position, id` as any[];
+  const m = await sql`SELECT id, group_id, name, price FROM menu_modifiers WHERE team_id = ${teamId} ORDER BY position, id` as any[];
+  const l = await sql`SELECT item_id, group_id FROM menu_item_modifier_groups WHERE team_id = ${teamId}` as any[];
+  return g.map(x => ({
+    id: Number(x.id), boardId: Number(x.board_id), name: String(x.name), min: Number(x.min_sel) || 0, max: Number(x.max_sel) || 1,
+    modifiers: m.filter(y => Number(y.group_id) === Number(x.id)).map(y => ({ id: Number(y.id), name: String(y.name), price: cenaZDb(y.price) ?? 0 })),
+    itemIds: l.filter(y => Number(y.group_id) === Number(x.id)).map(y => Number(y.item_id)),
+  }));
+}
+
