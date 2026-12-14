@@ -30,9 +30,13 @@ export async function eetPoPlatbe(teamId: number, v: { uid: string; cisloUctenky
 export async function eetPoVraceni(teamId: number, v: { uid: string; cisloUctenky: number | null; vraceno: Date }): Promise<EetStavTrzby | null> {
   try {
     if (v.cisloUctenky == null) return null;
-    const [orig] = await sql`SELECT celk_trzba FROM eet_records WHERE team_id = ${teamId} AND bill_ref = ${`pay:${v.uid}`}` as any[];
+    const [orig] = await sql`SELECT celk_trzba, provozovna, pokladna FROM eet_records WHERE team_id = ${teamId} AND bill_ref = ${`pay:${v.uid}`}` as any[];
     if (!orig) return null;
-    return stavZVysledku(await zaevidujTrzbu(teamId, eetVstupZVraceni({ uid: v.uid, cisloUctenky: v.cisloUctenky, puvodniCastka: Number(orig.celk_trzba), vraceno: v.vraceno })));
+    return stavZVysledku(await zaevidujTrzbu(teamId, {
+      ...eetVstupZVraceni({ uid: v.uid, cisloUctenky: v.cisloUctenky, puvodniCastka: Number(orig.celk_trzba), vraceno: v.vraceno }),
+      // Vratka patří do EET, i když se EET mezitím vypnulo nebo se smazal certifikát: jde s údaji původního záznamu a odešle se, až to půjde.
+      vynutit: true, provozovna: orig.provozovna ?? undefined, pokladna: orig.pokladna ?? undefined,
+    }));
   } catch (e) {
     console.error('eet: vratku se nepodařilo předat', (e as Error)?.message);
     return null;

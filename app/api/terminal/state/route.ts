@@ -19,6 +19,7 @@ export async function GET(req: Request) {
   const eet = await eetProTablet(c.teamId, n); // null, když je EET vypnuté; `aktivni` říká, jestli evidence opravdu běží
   return NextResponse.json({
     ...stav,
+    teamId: c.teamId,
     enabled: zdroj === 'terminal',
     eet,
     zdroj,

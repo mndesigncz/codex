@@ -479,5 +479,9 @@
   "EET: čeká {n}": "EET: {n} pending",
   "EET: zásah": "EET: action needed",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Sales must be sent before the legal deadline, about {h} h left. Management handles this in Settings → POS.",
-  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Some sales are waiting to be sent to EET. Payments are not blocked."
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Some sales are waiting to be sent to EET. Payments are not blocked.",
+  "Platba vyžaduje kontrolu": "Payment needs review",
+  "Peníze od hosta zkontroluj a rozhodni.": "Check the money from the guest and decide.",
+  "Zaplatit podle nové částky": "Pay the new amount",
+  "Zrušit platbu, účet zůstane otevřený": "Cancel payment, keep the bill open"
 }

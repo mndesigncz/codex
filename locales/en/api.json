@@ -278,7 +278,6 @@
   "Stornovanou položku nejde přesunout.": "A voided item can't be moved.",
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings.",
   "Na vrácení účtu nemáš oprávnění.": "You are not allowed to refund a bill.",
-  "Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.": "The register can no longer be renamed: receipts already have numbers and the series would restart from 1.",
   "Položka se mezitím změnila. Načti účet znovu.": "The item has changed in the meantime. Reload the bill.",
   "Snížení množství je storno, na to nemáš oprávnění.": "Reducing the quantity is a void and you are not allowed to do that.",
   "Identifikátor operace už patří jinému přesunu.": "This operation ID already belongs to a different transfer.",
@@ -300,5 +299,6 @@
   "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Without internet and a saved payee account the QR cannot be created. Cash payment still works.",
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "No internet and no saved data. Connect the tablet to a network.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "The menu cannot be edited without internet. Try again once the tablet is online.",
-  "Uložení se nepovedlo.": "Saving failed."
+  "Uložení se nepovedlo.": "Saving failed.",
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "The queue belongs to another business. Unsent operations stayed on the tablet."
 }

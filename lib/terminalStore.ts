@@ -31,6 +31,7 @@ const POLL_MS = 15_000;
 const POLL_VYPNUTO_MS = 120_000;
 const KATALOG_MS = 60_000;
 const MAX_ZAPLACENYCH = 20;
+const EET_TIK_MS = 5 * 60_000;
 
 export interface Hlaska { id: number; text: string; tone: 'ok' | 'bad' }
 
@@ -68,11 +69,13 @@ export interface TerminalSnap {
   hlasky: Hlaska[];
   zaplacene: Record<string, Zaplaceno>;
   den: DenTerminalu | null;
+  /** Offline platby, které server nechtěl zapsat (účet se mezitím změnil): peníze jsou vybrané, rozhodne obsluha. Nikdy se tiše nezahazují. */
+  kontrola: { op: Op; text: string }[];
 }
 
 const PRAZDNY: TerminalSnap = {
   nacteno: false, nacitam: false, chyba: null, offline: false, blokovano: null, stav: null, katalog: null, ucty: {}, fronta: [],
-  odesilam: false, hlasky: [], zaplacene: {}, den: null,
+  odesilam: false, hlasky: [], zaplacene: {}, den: null, kontrola: [],
 };
 
 export type VysledekPlatby =
@@ -88,18 +91,26 @@ const HLASKA_NEULOZENO = 'Uložení se nepovedlo.';
 
 const jeSit = (e: unknown) => !(e instanceof ApiError);
 
-function cist(): any | null {
+/** Mezipaměť a fronta patří podniku: klíč nese id podniku, ukazatel říká, který podnik tablet používal naposled. */
+const klicTymu = (teamId: number | null) => (teamId == null ? KLIC : `${KLIC}:${teamId}`);
+const KLIC_AKTIVNI = `${KLIC}:aktivni`;
+function cistTym(): number | null {
+  try { const n = Number(localStorage.getItem(KLIC_AKTIVNI)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; }
+}
+function psatTym(teamId: number) { try { localStorage.setItem(KLIC_AKTIVNI, String(teamId)); } catch { /* bez úložiště */ } }
+
+function cist(teamId: number | null): any | null {
   try {
-    const raw = localStorage.getItem(KLIC);
+    const raw = localStorage.getItem(klicTymu(teamId));
     if (!raw) return null;
     const d = JSON.parse(raw);
     return d && d.v === 1 ? d : null;
   } catch { return null; }
 }
-function psat(d: unknown) {
+function psat(d: unknown, teamId: number | null) {
   try {
     const s = JSON.stringify(d);
-    if (s.length < 4_000_000) localStorage.setItem(KLIC, s);
+    if (s.length < 4_000_000) localStorage.setItem(klicTymu(teamId), s);
   } catch { /* soukromé okno, plné úložiště: tablet jede dál jen z paměti */ }
 }
 
@@ -116,6 +127,9 @@ class TerminalStore {
   /** Zvyšuje se při každé lokální změně; srovnání se serverem, které začalo dřív, se zahodí. */
   private verze = 0;
   private katalogOd = 0;
+  private eetTikOd = 0;
+  /** Podnik, kterému patří fronta a mezipaměť na tabletu (null = ještě nevíme). */
+  private teamId: number | null = null;
   private hlaskaId = 0;
   private qrZaklad: ZakladSpayd | null = null;
   private obnovuji: Promise<void> | null = null;
@@ -143,10 +157,13 @@ class TerminalStore {
   private zapis() {
     const s = this.snap;
     if (!s.nacteno) return;
+    if (this.teamId == null && s.stav?.teamId != null) this.teamId = Number(s.stav.teamId);
+    if (this.teamId == null && s.fronta.length) return; // cizí / neznámý podnik: nepřepisovat, dokud nevíme čí
     psat({
       v: 1, ulozeno: new Date().toISOString(), stav: s.stav, katalog: s.katalog, ucty: s.ucty, fronta: s.fronta, qrZaklad: this.qrZaklad,
-      zaplacene: s.zaplacene, den: s.den,
-    });
+      zaplacene: s.zaplacene, den: s.den, kontrola: s.kontrola,
+    }, this.teamId);
+    if (this.teamId != null) { psatTym(this.teamId); try { localStorage.removeItem(KLIC); } catch { /* bez úložiště */ } }
   }
 
   private kontext(): KontextAplikace {
@@ -160,12 +177,13 @@ class TerminalStore {
     this.odberatele++;
     if (!this.bezi) {
       this.bezi = true;
-      const c = cist();
+      this.teamId = cistTym();
+      const c = cist(this.teamId);
       if (c && !this.snap.nacteno) {
         this.qrZaklad = c.qrZaklad ?? null;
         this.snap = {
           ...this.snap, nacteno: !!c.stav, stav: c.stav ?? null, katalog: c.katalog ?? null, ucty: c.ucty ?? {}, fronta: Array.isArray(c.fronta) ? c.fronta : [],
-          zaplacene: c.zaplacene ?? {}, den: c.den ?? null,
+          zaplacene: c.zaplacene ?? {}, den: c.den ?? null, kontrola: Array.isArray(c.kontrola) ? c.kontrola : [],
         };
         this.listeners.forEach(f => f());
       }
@@ -198,8 +216,27 @@ class TerminalStore {
   private async tik(prvni = false) {
     // Podnik bez Terminálu: stav se ptá jen občas (jednou za dvě minuty), ať tablet zbytečně nezatěžuje server.
     if (!prvni && this.snap.stav && !this.snap.stav.enabled && ++this.pocitadlo % (POLL_VYPNUTO_MS / POLL_MS) !== 0) return;
+    // Stará fronta bez podniku (před aktualizací): nejdřív zjistit, čí je, a teprve pak ji odeslat.
+    if (this.teamId == null && this.snap.fronta.length) { this.teamId = await this.zjistiTym(); if (this.teamId == null) return; }
     if (this.snap.fronta.length) await this.flush();
     if (!this.snap.fronta.length) await this.obnov(prvni);
+    this.eetTik();
+  }
+
+  /** Dohnání fronty EET z otevřeného Terminálu (cron na Hobby plánu běží jen jednou denně): nejvýš jednou za 5 minut, jen online a při aktivním EET s čekajícími tržbami. */
+  private eetTik() {
+    const e = this.snap.stav?.eet;
+    if (!e || e.aktivni !== true || !(e.pending > 0) || this.snap.offline) return;
+    if (Date.now() - this.eetTikOd < EET_TIK_MS) return;
+    this.eetTikOd = Date.now();
+    void fetch('/api/eet/tick', { cache: 'no-store' }).catch(() => undefined);
+  }
+
+  private async zjistiTym(): Promise<number | null> {
+    try {
+      const st = await fetch('/api/terminal/state', { cache: 'no-store' }).then(okJson);
+      return st?.teamId != null ? Number(st.teamId) : null;
+    } catch { return null; /* bez spojení se fronta neposílá, příště */ }
   }
 
   // ----- načítání ze serveru -----
@@ -210,12 +247,40 @@ class TerminalStore {
     return this.obnovuji;
   }
 
+  /**
+   * Tablet se přihlásil do jiného podniku, než kterému patří fronta a mezipaměť: nic se neodešle ani nesmaže.
+   * Cizí data zůstanou v úložišti pod klíčem svého podniku (po návratu se vrátí) a obsluha dostane varování.
+   */
+  private zmenaTymu(novy: number | null) {
+    const stary = this.teamId;
+    const pocet = this.snap.fronta.length;
+    this.zapis();
+    if (this.ulozit) { clearTimeout(this.ulozit); this.ulozit = null; }
+    this.teamId = novy;
+    const c = novy != null ? cist(novy) : null;
+    this.snap = {
+      ...PRAZDNY, nacteno: !!c?.stav, stav: c?.stav ?? null, katalog: c?.katalog ?? null, ucty: c?.ucty ?? {}, fronta: Array.isArray(c?.fronta) ? c.fronta : [],
+      zaplacene: c?.zaplacene ?? {}, den: c?.den ?? null, kontrola: Array.isArray(c?.kontrola) ? c.kontrola : [],
+    };
+    this.qrZaklad = c?.qrZaklad ?? null;
+    this.katalogOd = 0;
+    if (novy != null) psatTym(novy); else { try { localStorage.removeItem(KLIC_AKTIVNI); } catch { /* bez úložiště */ } }
+    this.listeners.forEach(f => f());
+    if (pocet > 0 && stary !== novy) this.hlaska(tg('Na tabletu čeká neodeslaná fronta z jiného podniku. Neposlala se; zůstane uložená, dokud se do něj tablet nepřihlásí zpět.'), 'bad');
+    void this.tik(true);
+  }
+
   private async obnovImpl(prvni: boolean) {
     if (this.snap.fronta.length || this.flushuje) return;
     const verze = this.verze;
     if (!this.snap.nacteno) this.set({ nacitam: true });
     try {
       const stav: TStav = normalizujStav(await fetch(`/api/terminal/state${this.jednajici != null ? `?actingAs=${this.jednajici}` : ''}`, { cache: 'no-store' }).then(okJson));
+      if (stav.teamId != null && this.teamId !== stav.teamId) {
+        // První start po aktualizaci (starý klíč bez podniku) jen převezme podnik; jinak jde o přepnutí podniku.
+        if (this.teamId == null && !this.snap.fronta.length && !this.snap.nacteno) this.teamId = stav.teamId;
+        else { this.set({ nacitam: false }); this.zmenaTymu(stav.teamId); return; }
+      }
       let katalog = this.snap.katalog;
       if (stav.enabled && (!katalog || Date.now() - this.katalogOd > KATALOG_MS || prvni)) {
         katalog = await fetch('/api/terminal/catalog', { cache: 'no-store' }).then(okJson);
@@ -308,7 +373,7 @@ class TerminalStore {
           try {
             res = await fetch('/api/terminal/batch', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ops: davka.ops.map(telaOperace), ...(davka.by != null ? { actingAs: davka.by } : {}) }),
+              body: JSON.stringify({ ops: davka.ops.map(telaOperace), ...(this.teamId != null ? { teamId: this.teamId } : {}), ...(davka.by != null ? { actingAs: davka.by } : {}) }),
             });
           } catch {
             davka.ops.forEach(o => this.odeslane.delete(o.opId));
@@ -321,6 +386,7 @@ class TerminalStore {
           if (!res.ok || !Array.isArray(telo?.results)) {
             davka.ops.forEach(o => this.odeslane.delete(o.opId));
             // Dávku server nevzal jako celek: nic z fronty nemažeme, hlavička řekne proč.
+            if (res.status === 409 && telo?.code === 'team_mismatch') { void this.zjistiTym().then(t => this.zmenaTymu(t)); pokracovat = false; break; }
             const text = typeof telo?.error === 'string' ? tg(telo.error) : tg('Server právě nestíhá.');
             this.set({ blokovano: res.status >= 500 ? null : text, offline: res.status >= 500 });
             pokracovat = false;
@@ -340,7 +406,14 @@ class TerminalStore {
             }
           });
           this.set({ fronta: this.snap.fronta.filter(o => !hotovo.has(o.opId)), zaplacene, offline: false, blokovano: null });
-          for (const x of z.odmitnute) this.hlaska(tg(x.error), 'bad');
+          // Offline platba, kterou server nezapsal, protože se účet změnil: nezahazovat, dát ke kontrole.
+          const kKontrole = z.odmitnute.filter(x => x.op.type === 'bill.pay' && x.code === 'offline_review');
+          if (kKontrole.length) {
+            const zap = { ...this.snap.zaplacene };
+            for (const x of kKontrole) delete zap[x.op.billUid];
+            this.set({ kontrola: [...this.snap.kontrola, ...kKontrole.map(x => ({ op: x.op, text: x.error }))], zaplacene: zap });
+          }
+          for (const x of z.odmitnute) if (!kKontrole.includes(x)) this.hlaska(tg(x.error), 'bad');
           // Odmítnutí = lokální odhad nesedí se serverem; po vyprázdnění fronty se účty načtou znovu.
           if (z.odmitnute.length) this.katalogOd = 0;
         }
@@ -452,7 +525,7 @@ class TerminalStore {
     }
     // Bez spojení (nebo s neodeslanou frontou): platba jde do fronty, lokálně je účet zaplacený.
     const op = this.dispatch('bill.pay', {
-      billUid, version: lokalni.version, paidAt: new Date().toISOString(), method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined,
+      billUid, version: lokalni.version, offline: true, expectedTotal: lokalni.summary.total, paidAt: new Date().toISOString(), method: p.method, qr: p.qr, tendered: p.tendered, tip: p.tip || undefined, customerId: p.customerId ?? lokalni.customerId ?? undefined,
       hotovoLokalne: { hotove: uhrada.hotove, qr: uhrada.qr, zaokrouhleni: uhrada.zaokrouhleni, uctovano: uhrada.uctovano, spropitne: uhrada.spropitne, zmena: p.tendered != null ? Math.max(0, Math.round((p.tendered - uhrada.hotoveCelkem) * 100) / 100) : 0 },
     }, by);
     const bill = this.snap.ucty[billUid] ?? { ...lokalni, status: 'paid' as const };
@@ -460,6 +533,28 @@ class TerminalStore {
     const ucty = { ...this.snap.ucty }; delete ucty[billUid];
     this.set({ ucty, zaplacene: pridejZaplacene(this.snap.zaplacene, zaplaceno) });
     return { druh: 'ceka', zaplaceno };
+  }
+
+  /** Kontrola offline platby: znovu odeslat s aktuální částkou účtu (obsluha viděla rozdíl a potvrdila), nebo platbu zrušit (účet zůstane otevřený). */
+  async kontrolaZopakuj(opId: string): Promise<void> {
+    const k = this.snap.kontrola.find(x => x.op.opId === opId);
+    if (!k) return;
+    try {
+      const r = await fetch(`/api/terminal/bills/${k.op.billUid}`, { cache: 'no-store' }).then(okJson);
+      const b: TUcet | undefined = r.bill;
+      if (!b || b.status !== 'open') { this.hlaska(tg('Účet už není otevřený. Zkontroluj ho v historii.'), 'bad'); return; }
+      const op: Op = { ...k.op, version: b.version, expectedTotal: b.summary.total, offline: true };
+      this.verze++;
+      this.set({ kontrola: this.snap.kontrola.filter(x => x.op.opId !== opId), fronta: [...this.snap.fronta, op] });
+      void this.flush();
+    } catch (e) {
+      if (jeSit(e)) this.set({ offline: true }); else this.hlaska(e instanceof ApiError ? tg(e.message) : tg('Načtení se nepovedlo.'), 'bad');
+    }
+  }
+  kontrolaZrus(opId: string) {
+    this.katalogOd = 0;
+    this.set({ kontrola: this.snap.kontrola.filter(x => x.op.opId !== opId) });
+    void this.obnov();
   }
 
   /** Znovu načte stav po akci, kterou server udělal mimo frontu (vrácení účtu apod.). */

@@ -3205,5 +3205,6 @@
   "EET 2.0 (volitelné)": "EET 2.0 (nepovinné)",
   "Zatím nepovinné": "Zatiaľ nepovinné",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Evidencia tržieb podľa zákona č. 180/2026 Z. z. Terminál funguje naplno aj bez nej. Zapni ju, keď budeš chcieť tržby evidovať; nastavenie vedie zoznam nižšie.",
-  "Chci evidovat tržby (EET)": "Chcem evidovať tržby (EET)"
+  "Chci evidovat tržby (EET)": "Chcem evidovať tržby (EET)",
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "V evidencii tržieb čaká na odoslanie {n, plural, one {# záznam} few {# záznamy} other {# záznamov}} (napr. vratka už evidovanej tržby). Odošlú sa, keď bude certifikát a nastavenie v poriadku; neodstraňuj certifikát ani údaje."
 }

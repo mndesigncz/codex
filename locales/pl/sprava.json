@@ -3205,5 +3205,6 @@
   "EET 2.0 (volitelné)": "EET 2.0 (opcjonalne)",
   "Zatím nepovinné": "Jeszcze nieobowiązkowe",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Ewidencja sprzedaży wg ustawy nr 180/2026 Dz.U. Terminal działa w pełni także bez niej. Włącz ją, gdy zechcesz ewidencjonować sprzedaż; konfigurację prowadzi lista poniżej.",
-  "Chci evidovat tržby (EET)": "Chcę ewidencjonować sprzedaż (EET)"
+  "Chci evidovat tržby (EET)": "Chcę ewidencjonować sprzedaż (EET)",
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "W ewidencji sprzedaży czeka na wysłanie {n, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}} (np. zwrot już zaewidencjonowanej sprzedaży). Zostaną wysłane, gdy certyfikat i ustawienia będą w porządku; nie usuwaj certyfikatu ani danych."
 }

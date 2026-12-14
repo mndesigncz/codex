@@ -278,7 +278,6 @@
   "Stornovanou položku nejde přesunout.": "Stornovanú položku sa nedá presunúť.",
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
   "Na vrácení účtu nemáš oprávnění.": "Na vrátenie účtu nemáš oprávnenie.",
-  "Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.": "Pokladnicu už nejde premenovať: účtenky majú čísla a po zmene by rad začal od jednotky.",
   "Položka se mezitím změnila. Načti účet znovu.": "Položka sa medzitým zmenila. Načítaj účet znova.",
   "Snížení množství je storno, na to nemáš oprávnění.": "Zníženie množstva je storno a na to nemáš oprávnenie.",
   "Identifikátor operace už patří jinému přesunu.": "Identifikátor operácie už patrí inému presunu.",
@@ -300,5 +299,6 @@
   "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Bez internetu a bez uloženého účtu príjemcu sa QR nedá vytvoriť. Platba hotovosťou ide ďalej.",
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Bez internetu a bez uložených dát. Pripoj tablet k sieti.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu sa menu nedá upraviť. Skús to, keď sa tablet pripojí.",
-  "Uložení se nepovedlo.": "Uloženie sa nepodarilo."
+  "Uložení se nepovedlo.": "Uloženie sa nepodarilo.",
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Fronta patrí inému podniku. Neodoslané operácie zostali na tablete."
 }

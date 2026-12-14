@@ -479,5 +479,9 @@
   "EET: čeká {n}": "EET: {n} ausstehend",
   "EET: zásah": "EET: Eingriff nötig",
   "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Die Umsätze müssen vor der gesetzlichen Frist gesendet werden, noch etwa {h} Std. Die Leitung klärt das unter Einstellungen → Kasse.",
-  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Einige Umsätze warten auf die Übermittlung an EET. Zahlungen werden dadurch nicht blockiert."
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Einige Umsätze warten auf die Übermittlung an EET. Zahlungen werden dadurch nicht blockiert.",
+  "Platba vyžaduje kontrolu": "Zahlung muss geprüft werden",
+  "Peníze od hosta zkontroluj a rozhodni.": "Prüfe das Geld des Gastes und entscheide.",
+  "Zaplatit podle nové částky": "Mit neuem Betrag bezahlen",
+  "Zrušit platbu, účet zůstane otevřený": "Zahlung abbrechen, Rechnung bleibt offen"
 }

@@ -3205,5 +3205,6 @@
   "EET 2.0 (volitelné)": "EET 2.0 (optional)",
   "Zatím nepovinné": "Not required yet",
   "Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.": "Sales recording under Act No. 180/2026 Coll. The Terminal works fully without it. Turn it on when you want to record sales; the checklist below guides the setup.",
-  "Chci evidovat tržby (EET)": "I want to record sales (EET)"
+  "Chci evidovat tržby (EET)": "I want to record sales (EET)",
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "{n, plural, one {# record is} other {# records are}} waiting to be sent in sales reporting (e.g. a refund of an already reported sale). They will be sent once the certificate and settings are in order; do not remove the certificate or settings."
 }

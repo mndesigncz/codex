@@ -1,6 +1,6 @@
 // Terminál × EET 2.0 — mapování platby a vrácení na záznam tržby (číslo, částka, čas, ref).
 import type { Testy } from './_testy.ts';
-import { eetRozhodnuti, eetVstupZPlatby, eetVstupZVraceni, eetPoradCisPlatby, eetPoradCisVraceni, stavZVysledku } from '../../lib/terminalPravidla.ts';
+import { rozhodniOfflinePlatbu, eetRozhodnuti, eetVstupZPlatby, eetVstupZVraceni, eetPoradCisPlatby, eetPoradCisVraceni, stavZVysledku } from '../../lib/terminalPravidla.ts';
 import { castkaEet, sestavData } from '../../lib/eet2/zprava.ts';
 
 export default function ({ eq, ok }: Testy) {
@@ -49,4 +49,11 @@ export default function ({ eq, ok }: Testy) {
   eq('EET aktivní: špatné ID provozovny ne', eetRozhodnuti({ ...celek, provozovna: 'abc' }).aktivni, false);
   eq('EET aktivní: bez ID pokladny ne', eetRozhodnuti({ ...celek, pokladna: '  ' }).aktivni, false);
   eq('EET stav: nenastaveno → null (nic se neeviduje)', stavZVysledku({ stav: 'nenastaveno' }), null);
+
+  // Offline platba ve frontě (H2): zastaralá verze se nezahazuje, když se částka účtu nezměnila; jinak jde ke kontrole.
+  eq('offline platba: verze sedí', rozhodniOfflinePlatbu({ offline: true, verzeKlient: 3, verzeServer: 3, totalKlient: 100, totalServer: 100 }).akce, 'verze-sedi');
+  eq('offline platba: stará verze, stejná částka → převzít verzi serveru', rozhodniOfflinePlatbu({ offline: true, verzeKlient: 3, verzeServer: 4, totalKlient: 100, totalServer: 100 }), { akce: 'prevzit-verzi', verze: 4 });
+  eq('offline platba: stará verze, jiná částka → ke kontrole', rozhodniOfflinePlatbu({ offline: true, verzeKlient: 3, verzeServer: 4, totalKlient: 100, totalServer: 130 }), { akce: 'ke-kontrole', rozdil: 30 });
+  eq('offline platba: bez očekávané částky → ke kontrole', rozhodniOfflinePlatbu({ offline: true, verzeKlient: 3, verzeServer: 4, totalKlient: null, totalServer: 130 }).akce, 'ke-kontrole');
+  eq('online platba: stará verze zůstává 409 (použije se verze klienta)', rozhodniOfflinePlatbu({ offline: false, verzeKlient: 3, verzeServer: 4, totalKlient: 100, totalServer: 100 }), { akce: 'verze-sedi', verze: 3 });
 }
