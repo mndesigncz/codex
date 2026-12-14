@@ -105,9 +105,19 @@ nenačtené roli zůstává vše citlivé zamčené.
 
 ## EET 2.0 (fáze 2)
 
-Po vydání certifikátu v DIS+ (MOJE daně) ho vedení nahraje v nastavení. Každé zaplacení vytvoří
-záznam (DIČ, provozovna, pokladna, pořadové číslo, čas, částka), fronta s opakováním a alarmem
-48 h. Technický popis: `docs/EET2.md` (doplní se z oficiálního popisu rozhraní).
+Po vydání certifikátu v DIS+ (MOJE daně → Evidence tržeb → certifikát pokladny) ho vedení nahraje v nastavení Pokladny. Každé zaplacení
+vytvoří záznam ve frontě (EIČ z certifikátu, provozovna a pokladna z nastavení, pořadové číslo, čas, částka), fronta s opakováním a alarmem
+(upozornění 12 h, poplach 40 h, zákonná lhůta 48 h). Technický popis: `docs/EET2.md`.
+
+Napojení (`lib/terminalEet.ts`, volá `zaplatUcet` a `vratUcet` až PO commitu transakce; platbu to nikdy neblokuje ani nezhatí, `zaevidujTrzbu` nevyhazuje):
+
+- **Kdy**: `teams.eet_enabled`. Tržba se uloží do fronty vždy, i když certifikát ještě není (stav `queued`, důvod „chybí certifikát“, po nahrání certifikátu odejde sama; tržba se tak neztratí a zákonná lhůta běží od okamžiku platby).
+- **`porad_cis`** = číslo účtenky (`bill.number`; pokladna je zvlášť v `id_pokl`), **`id_jednotky`** = `eet_provozovna`, **`id_pokl`** = `eet_pokladna`, **čas** = `paid_at` (u offline platby čas z tabletu), **idempotence** `billRef = pay:<uid účtu>`.
+- **`celk_trzba` = co host zaplatil za účet, tedy hotovost + QR po zaokrouhlení hotovosti (`bill.total`), BEZ spropitného.** Spropitné je dobrovolný dar obsluze,
+  ne protiplnění za zboží nebo službu, a do tržby nepatří (stejně jako v EET 1.0). Zaokrouhlení hotovosti do tržby patří (host zaplatil právě tolik). Pokud by účetní rozhodla jinak,
+  mění se to na jednom místě: `eetVstupZPlatby` v `lib/terminalPravidla.ts`.
+- **Vrácení**: nový záznam se **zápornou** částkou (opak toho, co šlo ven při platbě), vlastním číslem `S<číslo vrácené účtenky>`, časem vratky a `billRef = refund:<uid>`. Když platba v EET evidovaná nebyla (EET se zapnulo později), vratka se neposílá.
+- Tablet o chybě EET nic nerozhoduje: odpověď platby nese `eet`, UI jen ukáže stav (viz API).
 
 ## Budoucí kroky (návrh)
 
@@ -139,7 +149,8 @@ zadat číslem, nebo uid (`/api/terminal/bills/<id|uid>/items/<itemId|uid>`) —
 
 | Požadavek | Odpověď |
 |---|---|
-| `GET /api/terminal/state` | `{ tables: [{ id, name, seats, mapX, mapY, mapW, mapH, shape, rot, bills, total, since }], bills: [{ id, uid, tableId, tableName, name, openedAt, openedByName, total, items, guestItems, customerId }], enabled, zdroj, settings: { teamName, currency, vatPayer, cashRounding, qrReady, receiptFooter }, can: { sell, storno, discount, move, cash, settings, prices, soldOut, editMenu } }` |
+| `GET /api/terminal/state` | `{ eet, tables: [{ id, name, seats, mapX, mapY, mapW, mapH, shape, rot, bills, total, since }], bills: [{ id, uid, tableId, tableName, name, openedAt, openedByName, total, items, guestItems, customerId }], enabled, zdroj, settings: { teamName, currency, vatPayer, cashRounding, qrReady, receiptFooter }, can: { sell, storno, discount, move, cash, settings, prices, soldOut, editMenu } }` |
+| `GET /api/terminal/state` → `eet` | `null`, když EET není zapnuté, jinak `{ pending, oldestHours, alarm: 'ok'\|'upozorneni'\|'poplach', hoursLeft, lastError, failing, certificate: 'ok'\|'missing'\|'expired'\|'soon', environment: 'playground'\|'production' }`. `pending` = tržby čekající na odeslání, `oldestHours` = stáří nejstarší, `alarm` = `upozorneni` nad 12 h a `poplach` nad **40 h** (zbývá `hoursLeft` do zákonných 48 h), `failing` = kolik tržeb chce zásah (certifikát, číslo jednotky). Tablet ukáže pruh: `poplach` červeně, `upozorneni` a `certificate !== 'ok'` výrazně, `environment: 'playground'` jako „testovací režim“, jinak malý odznak s `pending`. |
 | `GET /api/terminal/catalog` (`?all=1` s `menu.upravit`: i položky skryté z Terminálu) | `{ boardId, boardName, currency, sections: [{ id, title, position, items: [{ id, name, price, priceFrom, description, soldOut, onTerminal, onMenu, color, vatRate, productId, variants: [{ id, name, price, productId }], modifierGroups: [{ id, name, min, max, modifiers: [{ id, name, price }] }] }] }] }`. Menu: `teams.terminal_board_id` → menu klientské sekce (`menu_slug`) → první menu podniku. `priceFrom` = položka má varianty, před přidáním se musí vybrat. Čtení dorovná zrcadlo do `pos_products`. |
 | `GET /api/terminal/bills` | otevřené účty (stejný tvar jako `state.bills`) |
 | `GET /api/terminal/bills?status=paid&day=YYYY-MM-DD` | `{ day, bills: [bill bez items + itemCount] }` zaplacené a vrácené účty obchodního dne (den končí v 6:00) |
@@ -170,7 +181,11 @@ Po zaplacení účet nejde měnit (409) — použij vrácení.
 ### Platba a účtenka
 
 `POST /api/terminal/bills/<id>/pay` — `{ method: 'cash'|'qr'|'mixed', qr?, cash?, tendered?, tip?, customerId?, version?, paidAt? }` →
-`{ bill, alreadyPaid, change, receiptUrl: '/u/<token>', loyalty: { ok, message|error } | null }`.
+`{ bill, alreadyPaid, change, receiptUrl: '/u/<token>', loyalty: { ok, message|error } | null, eet }`.
+
+- **`eet`** (EET 2.0, `docs/EET2.md`): `null` = EET vypnuté; `{ state: 'sent', pok, test }` = Finanční správa potvrdila (`pok` = potvrzení, z playgroundu končí `-ff` a `test: true`);
+  `{ state: 'queued', reason }` = uloženo a odešle se, až to půjde (výpadek, timeout 2,5 s, chybí certifikát); `{ state: 'error', reason }` = uloženo, ale odeslání vázne a chce zásah (špatný certifikát, číslo evidenční jednotky).
+  **Platba je v každém případě hotová**, `eet` je jen informace. Volá se až po commitu platby. Stejné pole je v `bill.eet` u `GET /api/terminal/bills/<id>` zaplaceného účtu (u vráceného je to stav vratky), v odpovědi `bill.pay` v dávce a v `refund`. Veřejná účtenka `/api/u/<token>` nic navíc neukazuje (POK se netiskne).
 
 - `cash`: hotově; částka se zaokrouhlí na celé koruny podle `teams.cash_rounding` (`nearest` | `up` | `down` | `none`), QR a spropitné se nezaokrouhlují.
 - `qr`: platba QR Platbou (obsluha potvrdí „Zaplaceno“); `mixed`: `qr` = část QR, zbytek hotově (nebo pošli `cash` a `qr` se dopočítá).
@@ -190,7 +205,7 @@ se přidělí až při zaplacení), `MSG` = „UCET <id>“, `RN` = `pay_account
 `POST /api/terminal/bills/<id>/refund` — `{ reason }`, `terminal.storno` (jednající osoby): vrátí zaplacený účet (`status: 'void'`). **Původní účtenka a její den se nemění**; vrácení se zapíše jako
 záporná účtenka `mgr-r-<id>` (`refunded_bill_id` = `mgr-<id>`, částka, hotovost, QR, spropitné a DPH s opačným znaménkem) v **obchodní den vrácení**, jako opravná účtenka Storyous.
 Tržba, hotovost (`expectedCash`) a QR dne vrácení se o ni snižují, počet účtů ne (vykáže se jako `refundCount`/`refundTotal`), takže **výběr hotovosti se ručně nezapisuje**.
-Věrnost za účet vezme zpět stávající `stornujUctenky`; **sklad se nevrací** (zboží je vydané, návrat zapíše obsluha ručně). Opakované vrácení se stejným `reason` vrátí hotový účet.
+Věrnost za účet vezme zpět stávající `stornujUctenky`; **sklad se nevrací** (zboží je vydané, návrat zapíše obsluha ručně). Opakované vrácení se stejným `reason` vrátí hotový účet. Odpověď `{ bill, eet }`: u EET se pošle záporný záznam s vlastním číslem `S<číslo účtenky>` (viz EET 2.0).
 
 `GET /api/u/<token>` — **veřejná účtenka**, bez přihlášení; token má 32 náhodných znaků. `{ receipt: { podnik: { nazev, ico, dic, adresa }, cislo, zaplaceno, mena, metoda,
 polozky: [{ nazev, mnozstvi, cena, priplatky, poznamka (vždy null, poznámky k položkám jsou soukromé), celkem }], mezisoucet, sleva, zaokrouhleni, spropitne, celkem, dph, paticka, vracena } }`. Žádná jména ani id; nenalezeno = 404.
@@ -226,4 +241,5 @@ v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, 
 - **Odpis skladu** (`runPosSync`) drží pro Terminál zapůjčený zámek po celý běh (`teams.terminal_sync_at`, 120 s, uvolní se na konci).
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
 - **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše.
-- **Zatím není**: EET odesílání (fáze 2, sloupce `eet_*` jsou připravené), e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).
+- **EET 2.0**: platba i vrácení se evidují (viz „EET 2.0“); sloupce `terminal_bills.eet_*` se nepoužívají, stav je v `eet_records`.
+- **Zatím není**: e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).

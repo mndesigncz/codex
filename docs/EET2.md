@@ -51,7 +51,7 @@ Průběžné dohánění proto dělá `GET /api/eet/tick` z otevřeného Termin�
 
 ## Integrace
 
-### Co musí udělat platba v Terminálu
+### Co musí udělat platba v Terminálu (hotovo: `lib/terminalEet.ts`, rozhodnutí o částce v `docs/TERMINAL.md` „EET 2.0“)
 
 Po úspěšném zaplacení účtu (až po zápisu platby do DB) zavolat:
 
@@ -74,7 +74,7 @@ after(async () => {
 - Funkce je **idempotentní** podle `billRef`: opakované volání (znovu doručená offline dávka, opakovaný požadavek) nic neduplikuje.
 - Provozovna a pokladna se berou z nastavení Terminálu; jde je přepsat polem `provozovna` / `pokladna`.
 - Co se do EET **nehlásí**: neplacené účty, storno položky před zaplacením, bezhotovostní platby na dálku mimo kasu.
-  Hlásí se platba přijatá u kasy (hotovost, karta, QR u stolu). Spropitné patří do tržby jen tehdy, když ho host zaplatil spolu s účtem (rozhodnutí účetní; kód vezme to, co mu volající dá v `castka`).
+  Hlásí se platba přijatá u kasy (hotovost, karta, QR u stolu). Spropitné se do tržby **nepočítá** (dobrovolný dar, ne protiplnění); Terminál posílá `bill.total` (po zaokrouhlení hotovosti, bez spropitného).
 - **Vrácení zaplaceného účtu / storno po zaplacení**: zavolat znovu se **zápornou** částkou,
   `billRef: `refund:${bill.uid}``, **novým** `porad_cis` (např. `S${number}`) a časem vratky. Částečná vratka je stejná věc s menší částkou.
 - Změna platby (storno + nový účet) jsou dvě oddělené tržby, každá s vlastním `billRef` a `porad_cis`.

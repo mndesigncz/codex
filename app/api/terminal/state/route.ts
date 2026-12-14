@@ -5,6 +5,7 @@ import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
 import { stavTerminalu, nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { ibanZVstupu } from '@/lib/spayd';
 import { kdoJedna } from '@/lib/terminalRoute';
+import { eetProTablet } from '@/lib/terminalEet';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +16,11 @@ export async function GET(req: Request) {
   // `can` ukazuje, co smí JEDNAJÍCÍ osoba: za tabletem odpíchnutý člověk (?actingAs= nebo cookie), jinak přihlášený.
   const kdo = await kdoJedna(c, req, new URL(req.url).searchParams.get('actingAs'));
   const o = c.role.opravneni;
+  const eet = n.eetEnabled ? await eetProTablet(c.teamId) : null;
   return NextResponse.json({
     ...stav,
     enabled: zdroj === 'terminal',
+    eet,
     zdroj,
     settings: {
       teamName: n.nazev, currency: n.mena, vatPayer: n.vatPayer, cashRounding: n.cashRounding,

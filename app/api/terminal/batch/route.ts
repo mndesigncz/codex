@@ -17,7 +17,7 @@
 //   operace různých lidí se tak nepřipíšou tomu, kdo je zrovna při synchronizaci za tabletem.
 //   bill.pay smí nést `paidAt` (čas platby z tabletu, ISO) a `version` (verze účtu, kterou obsluha viděla).
 //
-// Odpověď: { results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number? }], applied, failed, remaining, timedOut? }.
+// Odpověď: { results: [{ index, type, uid, ok, duplicate?, error?, status?, billId?, number?, eet? }], applied, failed, remaining, timedOut? }.
 // Dávka má časový rozpočet (~40 s z 60 s limitu funkce). Co se do něj nevejde, se NEZPRACUJE a vrátí se v `remaining`
 // (počet zbylých operací od konce `results`): tablet je pošle znovu (`ops.slice(results.length)`). Operace jsou idempotentní,
 // takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí.
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         case 'bill.pay': {
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
           r = await zaplatUcet(c.teamId, user, ucet, o);
-          if (r.ok) { out.duplicate = r.alreadyPaid; out.billId = r.bill.id; out.number = r.bill.number; out.receiptUrl = r.receiptUrl; out.change = r.change; }
+          if (r.ok) { out.duplicate = r.alreadyPaid; out.billId = r.bill.id; out.number = r.bill.number; out.receiptUrl = r.receiptUrl; out.change = r.change; out.eet = r.eet; }
           break;
         }
         case 'cash.move': {

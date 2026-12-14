@@ -1,7 +1,7 @@
 // Terminál: vrácení zaplaceného účtu (storno po zaplacení) — terminal.storno.
 //   POST { reason }
-// Účet se označí, tržba se z přehledů a uzávěrky odečte (pos_bills.refunded). Hotovost vrací obsluha z pokladny
-// a zapíše ji jako výběr (POST /api/terminal/cash-moves).
+// Původní účtenka zůstává, vrácení je záporná účtenka `mgr-r-<id>` (tržba dne vrácení se o ni sníží). EET 2.0: záporný
+// záznam s vlastním číslem vratky (odpověď nese `eet`).
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
@@ -25,5 +25,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!kdo.prava.storno) return NextResponse.json({ error: 'Na vrácení účtu nemáš oprávnění.' }, { status: 403 });
   const r = await vratUcet(c.teamId, kdo.user, ref, b.reason);
   if (!r.ok) return odpoved(r);
-  return NextResponse.json({ bill: r.bill });
+  return NextResponse.json({ bill: r.bill, eet: r.eet });
 }

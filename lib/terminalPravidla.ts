@@ -153,6 +153,50 @@ export function jeVraceniTerminalu(b: { orderProvider?: string | null; refundedB
   return b.orderProvider === 'managero' && !!b.refundedBillId && b.finalPrice < 0;
 }
 
+// ---- EET 2.0: mapování platby a vrácení na záznam tržby -------------------------------------------
+
+/** Pořadové číslo dokladu pro EET: číslo účtenky z řady pokladny (pokladna je v EET zvlášť v `id_pokl`). Jen [0-9a-zA-Z.,:;/#-_ ], nejvýš 25 znaků. */
+export const eetPoradCisPlatby = (cisloUctenky: number): string => String(Math.trunc(cisloUctenky)).slice(0, 25);
+
+/** Vlastní číslo vratky: `S` + číslo vrácené účtenky (vrátit jde účet jen jednou, takže je jednoznačné a nekoliduje s číselnou řadou účtenek). */
+export const eetPoradCisVraceni = (cisloUctenky: number): string => `S${Math.trunc(cisloUctenky)}`.slice(0, 25);
+
+/**
+ * Co se hlásí jako `celk_trzba`: **to, co host zaplatil za účet** (hotovost + QR po zaokrouhlení hotovosti = `total` účtu),
+ * BEZ spropitného. Spropitné je dobrovolný dar obsluze, ne protiplnění za zboží ani službu, a proto nepatří do tržby
+ * (stejně jako v EET 1.0). Zaokrouhlení hotovosti do tržby patří, protože host zaplatil právě tolik.
+ */
+export function eetVstupZPlatby(v: { uid: string; cisloUctenky: number; uctovano: number; zaplaceno: Date }): { billRef: string; porad_cis: string; castka: number; cas: Date } {
+  return { billRef: `pay:${v.uid}`, porad_cis: eetPoradCisPlatby(v.cisloUctenky), castka: Math.round(v.uctovano * 100) / 100, cas: v.zaplaceno };
+}
+
+/**
+ * Vratka = nový záznam se ZÁPORNOU částkou, vlastním číslem a časem vratky (s původní tržbou se nespojuje).
+ * Částka je opak toho, co se hlásilo při platbě (`puvodniCastka`), takže vratka ruší přesně to, co šlo ven.
+ */
+export function eetVstupZVraceni(v: { uid: string; cisloUctenky: number; puvodniCastka: number; vraceno: Date }): { billRef: string; porad_cis: string; castka: number; cas: Date } {
+  return { billRef: `refund:${v.uid}`, porad_cis: eetPoradCisVraceni(v.cisloUctenky), castka: -Math.abs(Math.round(v.puvodniCastka * 100) / 100), cas: v.vraceno };
+}
+
+/**
+ * Stav evidence jedné tržby, jak ho vidí tablet. `null` = EET není zapnuté (nebo se tržba neevidovala).
+ *  - `sent`: Finanční správa potvrdila, `pok` je potvrzení (z playgroundu končí `-ff`, `test: true`);
+ *  - `queued`: uloženo, odešle se, až to půjde (výpadek, chybí certifikát, timeout); platba je v pořádku;
+ *  - `error`: uloženo, ale odeslání vázne a chce zásah (špatný certifikát nebo číslo evidenční jednotky).
+ */
+export type EetStavTrzby =
+  | { state: 'sent'; pok: string; test: boolean }
+  | { state: 'queued'; reason: string | null }
+  | { state: 'error'; reason: string };
+
+export function stavZVysledku(r: { stav: 'vypnuto' } | { stav: 'sent'; pok: string; test: boolean } | { stav: 'pending'; duvod: string | null } | { stav: 'error'; duvod: string }): EetStavTrzby | null {
+  if (r.stav === 'vypnuto') return null;
+  if (r.stav === 'sent') return { state: 'sent', pok: r.pok, test: r.test };
+  if (r.stav === 'pending') return { state: 'queued', reason: r.duvod };
+  return { state: 'error', reason: r.duvod };
+}
+
+
 // ---- rozpočet času dávky ---------------------------------------------------------------------
 
 /** Kolik času z limitu funkce se dávka smí „utratit", než přestane brát další operace. */

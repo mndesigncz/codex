@@ -14,6 +14,7 @@ import { cenaZDb } from './cena';
 import { audit } from './audit';
 import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku } from './terminalKatalog';
+import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
   overMnozstvi, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka,
 } from './terminalPravidla';
@@ -99,6 +100,8 @@ export interface UcetTvar {
   cashDue: number; cashRounding: number;
   /** U zaplaceného účtu konečná částka (po zaokrouhlení). */
   total: number | null;
+  /** Evidence tržby v EET 2.0 (jen u `GET účtu` a odpovědí platby / vrácení): `null` = neevidováno (EET vypnuté). */
+  eet?: EetStavTrzby | null;
 }
 
 const iso = (v: unknown): string | null => {
@@ -189,7 +192,10 @@ async function polozkyUctu(teamId: number, billId: number): Promise<any[]> {
 export async function nactiUcet(teamId: number, ref: Ref, n?: NastaveniTerminalu): Promise<UcetTvar | null> {
   const b = await radekUctu(teamId, ref);
   if (!b) return null;
-  return tvarUctu(b, await polozkyUctu(teamId, Number(b.id)), n ?? await nastaveniTerminalu(teamId));
+  const tvar = tvarUctu(b, await polozkyUctu(teamId, Number(b.id)), n ?? await nastaveniTerminalu(teamId));
+  // Zaplacený / vrácený účet nese stav evidence v EET (z fronty); u vráceného je to stav vratky.
+  if (tvar.status !== 'open') tvar.eet = await eetStavUctu(teamId, tvar.uid, tvar.status === 'void');
+  return tvar;
 }
 
 /** Víc účtů najednou (dva dotazy místo dvou na účet): zachová pořadí `ids`, neexistující / cizí účty vynechá. */
@@ -707,6 +713,8 @@ export interface PlatbaVstup {
 
 export interface VysledekPlatby {
   ok: true; bill: UcetTvar; alreadyPaid: boolean;
+  /** Stav EET: `sent` s POK, `queued` (čeká ve frontě), `error` (chce zásah) nebo `null` (EET vypnuté). Platba je v každém případě hotová. */
+  eet: EetStavTrzby | null;
   change: number; receiptUrl: string;
   loyalty: { ok: boolean; message?: string; error?: string } | null;
 }
@@ -729,7 +737,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const n = await nastaveniTerminalu(teamId);
   if (b.status === 'paid') {
     const bill = (await nactiUcet(teamId, { id: Number(b.id) }, n))!;
-    return { ok: true, bill, alreadyPaid: true, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
+    return { ok: true, bill, alreadyPaid: true, eet: bill.eet ?? null, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
   }
   if (b.status !== 'open') return { ok: false, status: 409, error: 'Účet už není otevřený.' };
   // Verzi účtu čteme PŘED položkami: kdyby se položky změnily mezi čtením a platbou, verze nebude sedět a platba spadne na 409.
@@ -840,7 +848,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const vyhral = Array.isArray(vysledky?.[0]) && (vysledky[0] as any[]).length > 0;
   const bill = (await nactiUcet(teamId, { id: billId }, n))!;
   if (!vyhral) {
-    if (bill.status === 'paid') return { ok: true, bill, alreadyPaid: true, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
+    if (bill.status === 'paid') return { ok: true, bill, alreadyPaid: true, eet: bill.eet ?? null, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
     return { ok: false, status: 409, error: 'Účet se mezitím změnil. Načti ho znovu a zkus platbu zopakovat.', code: 'bill_changed' };
   }
 
@@ -861,9 +869,13 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
     catch { await runPosSync(teamId, null, true); }
   } catch { /* odpis dožene tik nebo cron */ }
 
+  // EET 2.0: až po commitu platby. Nikdy neblokuje ani nezhatí platbu (uloží do fronty, online pokus má timeout 2,5 s).
+  const eet = await eetPoPlatbe(teamId, { uid: bill.uid, cisloUctenky: bill.number, uctovano: uh.uctovano, zaplaceno: kdy });
+  bill.eet = eet;
+
   // Při platbě bez hotovosti (QR) se nic nevrací, ať `tendered` nevyjde jako „vrátit celou částku“.
   const zmena = tendered != null && uh.hotoveCelkem > 0 ? vratit(tendered, uh.hotoveCelkem).zmena : 0;
-  return { ok: true, bill, alreadyPaid: false, change: zmena, receiptUrl: `/u/${token}`, loyalty };
+  return { ok: true, bill, alreadyPaid: false, eet, change: zmena, receiptUrl: `/u/${token}`, loyalty };
 }
 
 /**
@@ -875,12 +887,12 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
  * ruční výběr se nezapisuje), věrnost za účet vezme zpět `stornujUctenky`. Sklad se NEVRACÍ (zboží je vydané a spotřebované;
  * případný návrat na sklad obsluha zapíše ručně).
  */
-export async function vratUcet(teamId: number, userId: number, ref: Ref, reasonRaw: unknown): Promise<{ ok: true; bill: UcetTvar } | Chyba> {
+export async function vratUcet(teamId: number, userId: number, ref: Ref, reasonRaw: unknown): Promise<{ ok: true; bill: UcetTvar; eet: EetStavTrzby | null } | Chyba> {
   const b = await radekUctu(teamId, ref);
   if (!b) return { ok: false, status: 404, error: 'Účet nenalezen.' };
   const reason = text(reasonRaw, 120);
   // Opakování už provedeného vrácení (stejný důvod) vrátí hotový účet.
-  if (b.status === 'void' && b.paid_at && reason && b.void_reason === reason) return { ok: true, bill: (await nactiUcet(teamId, { id: Number(b.id) }))! };
+  if (b.status === 'void' && b.paid_at && reason && b.void_reason === reason) { const bill = (await nactiUcet(teamId, { id: Number(b.id) }))!; return { ok: true, bill, eet: bill.eet ?? null }; }
   if (b.status !== 'paid') return { ok: false, status: 409, error: 'Vrátit jde jen zaplacený účet.' };
   if (!reason) return { ok: false, status: 400, error: 'Napiš důvod vrácení.' };
   const billId = Number(b.id);
@@ -909,13 +921,17 @@ export async function vratUcet(teamId: number, userId: number, ref: Ref, reasonR
   if (!Array.isArray(res?.[0]) || !(res[0] as any[]).length) {
     // Souběžné vrácení: kdo prohrál, vrátí hotový účet, když je účet už vrácený.
     const cur = await radekUctu(teamId, { id: billId });
-    if (cur?.status === 'void' && cur.paid_at) return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))! };
+    if (cur?.status === 'void' && cur.paid_at) { const bill = (await nactiUcet(teamId, { id: billId }))!; return { ok: true, bill, eet: bill.eet ?? null }; }
     return { ok: false, status: 409, error: 'Vrátit jde jen zaplacený účet.' };
   }
   await audit(teamId, userId, 'terminal.vraceni', 'terminal_bill', billId, reason);
   // Věrnost za vrácený účet: opravná účtenka se záporem a odkazem na původní spustí stejné storno bodů jako u pokladny partnera.
   try { const { stornujUctenky } = await import('./bodyPravidlaDb'); await stornujUctenky(teamId); } catch { /* dožene další synchronizace */ }
-  return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))! };
+  // EET 2.0: záporný záznam s vlastním číslem (S<číslo účtenky>) a časem vratky; až po commitu vrácení.
+  const eet = await eetPoVraceni(teamId, { uid: String(b.uid), cisloUctenky: b.number != null ? Number(b.number) : null, vraceno: kdy });
+  const bill = (await nactiUcet(teamId, { id: billId }))!;
+  bill.eet = eet ?? bill.eet ?? null;
+  return { ok: true, bill, eet: bill.eet };
 }
 
 // ---- Hotovostní pohyby a přehled dne ------------------------------------------------------------

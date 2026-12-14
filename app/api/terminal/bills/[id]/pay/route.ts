@@ -24,5 +24,5 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const b = await teloJson(req);
   const r = await zaplatUcet(c.teamId, await jednajici(c, req, b.actingAs), ref, b);
   if (!r.ok) return odpoved(r);
-  return NextResponse.json({ bill: r.bill, alreadyPaid: r.alreadyPaid, change: r.change, receiptUrl: r.receiptUrl, loyalty: r.loyalty });
+  return NextResponse.json({ bill: r.bill, alreadyPaid: r.alreadyPaid, change: r.change, receiptUrl: r.receiptUrl, loyalty: r.loyalty, eet: r.eet });
 }
