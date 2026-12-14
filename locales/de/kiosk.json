@@ -467,7 +467,7 @@
   "Účty: {n}": "Rechnungen: {n}",
   "Účtů": "Rechnungen",
   "Čeká na odeslání": "Wartet auf Übertragung",
-  "Čeká na odeslání: {n}": "Wartet auf Übertragung: {n}",
+  "Čeká na odeslání: {n}": "Wartet auf Versand: {n}",
   "Částka": "Betrag",
   "Částka přes QR": "Betrag per QR",
   "Částka přes QR musí být větší než nula a menší než účet.": "Der QR-Betrag muss größer als null und kleiner als die Rechnung sein.",
@@ -475,5 +475,9 @@
   "čeká na odeslání": "wartet auf Übertragung",
   "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "Die Rechnung ist zurückgenommen. Die Rücknahme wird automatisch von Bargeld und Umsatz des Tages abgezogen.",
   "Snížit množství": "Menge verringern",
-  "Snížit o kus": "Um eins verringern"
+  "Snížit o kus": "Um eins verringern",
+  "EET: čeká {n}": "EET: {n} ausstehend",
+  "EET: zásah": "EET: Eingriff nötig",
+  "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Die Umsätze müssen vor der gesetzlichen Frist gesendet werden, noch etwa {h} Std. Die Leitung klärt das unter Einstellungen → Kasse.",
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Einige Umsätze warten auf die Übermittlung an EET. Zahlungen werden dadurch nicht blockiert."
 }

@@ -4,7 +4,7 @@ import {
   aplikuj, aplikujVsechny, novaOperace, telaOperace, rozdelNaDavky, zpracujDavku, zaradDoFronty, novyPrazdnyUcet, prepocti,
   najdiSlucitelnyRadek, slozPolozku, chybiVeVyberu, cenaVyberu, potrebujeVyber, dlazdice, sekceKProdeji, stavyStolu, uctyBezStolu,
   rychleCastky, klavesnice, castkaZTextu, zakladZeSpayd, spaydProUcet, variabilniSymbol, minutOd, trvani, novyUuid, vyberKPresunu,
-  aktivniPolozky, pocetKusu, nazevUctu, type TKatalog, type TStul, type UctyPodleUid, type TPolozkaMenu,
+  aktivniPolozky, pocetKusu, nazevUctu, eetZnacka, type TEet, type TKatalog, type TStul, type UctyPodleUid, type TPolozkaMenu,
 } from '../../lib/terminalKlient.ts';
 import { sestavSpayd } from '../../lib/spayd.ts';
 
@@ -162,4 +162,13 @@ export default function ({ eq, ok }: Testy) {
   ok('SPAYD: offline řetězec jde sestavit', spaydProUcet(zaklad, 99.5, { id: null, uid: B }).startsWith('SPD*1.0*ACC:' + IBAN));
   eq('SPAYD: cizí text není SPAYD', zakladZeSpayd('https://example.com'), null);
   eq('prepočet: prázdný účet', prepocti(novyPrazdnyUcet('x')).summary.total, 0);
+
+  // EET 2.0: značka v hlavičce jen při poplachu nebo tržbě starší než hodina; při vypnutém EET nic.
+  const eet = (e: Partial<TEet>): TEet => ({ aktivni: true, pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: 'ok', environment: 'production', ...e });
+  eq('EET: vypnuté = žádná značka', eetZnacka(null), null);
+  eq('EET: zapnuté, ale nedokončené = žádná značka ani při poplachu', eetZnacka(eet({ aktivni: false, pending: 3, oldestHours: 50, alarm: 'poplach' })), null);
+  eq('EET: prázdná fronta = žádná značka', eetZnacka(eet({})), null);
+  eq('EET: čekání do hodiny = žádná značka', eetZnacka(eet({ pending: 2, oldestHours: 0.5 })), null);
+  eq('EET: čeká déle než hodinu = upozornění', eetZnacka(eet({ pending: 2, oldestHours: 1.5 })), { tone: 'wait', pending: 2 });
+  eq('EET: poplach fronty = červená', eetZnacka(eet({ pending: 1, oldestHours: 41, alarm: 'poplach' })), { tone: 'bad', pending: 1 });
 }

@@ -104,8 +104,25 @@ export interface TNastaveni {
   teamName: string; currency: string; vatPayer: boolean; cashRounding: string; qrReady: boolean; receiptFooter: string | null;
 }
 
+/** Fronta EET 2.0 ve stavu tabletu (`GET /state` → `eet`); `null` = EET vypnuté (docs/TERMINAL.md, API). */
+export interface TEet {
+  pending: number; oldestHours: number | null; alarm: 'ok' | 'upozorneni' | 'poplach'; hoursLeft: number | null;
+  lastError: string | null; failing: number; certificate: 'ok' | 'missing' | 'expired' | 'soon'; environment: 'playground' | 'production';
+  /** EET je volitelné: evidence běží, jen když je zapnutá a dokončená (certifikát, ID provozovny, ID pokladny). */
+  aktivni?: boolean; nastaveni?: { certifikat: boolean; provozovna: boolean; pokladna: boolean };
+}
+
 export interface TStav {
-  tables: TStul[]; bills: TPrehledUctu[]; enabled: boolean; zdroj: string; settings: TNastaveni; can: TPrava;
+  tables: TStul[]; bills: TPrehledUctu[]; enabled: boolean; zdroj: string; settings: TNastaveni; can: TPrava; eet: TEet | null;
+}
+
+/** Malá nerušivá značka v hlavičce Terminálu: jen když fronta EET dává poplach nebo něco čeká déle než hodinu. */
+export function eetZnacka(eet: TEet | null | undefined): { tone: 'wait' | 'bad'; pending: number } | null {
+  if (!eet || eet.aktivni !== true) return null; // vypnuté nebo nedokončené EET: tablet nic neukazuje
+  const stara = eet.pending > 0 && (eet.oldestHours ?? 0) > 1;
+  if (eet.alarm === 'poplach') return { tone: 'bad', pending: eet.pending };
+  if (eet.alarm === 'upozorneni' || stara) return { tone: 'wait', pending: eet.pending };
+  return null;
 }
 
 export interface TVarianta { id: number; name: string; price: number; productId?: string | null }

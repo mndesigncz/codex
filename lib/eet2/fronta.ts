@@ -11,6 +11,7 @@ import { nastaveniTerminalu, pokladnaTymu } from '../terminalUctyDb';
 import { nactiP12, podepisZpravu, ChybaCertifikatu, type NactenyCertifikat } from './podpis.ts';
 import { trzbaXml, hlavickaPokusu, zkontrolujData, castkaEet, datumEet, type DataTrzby } from './zprava.ts';
 import { odesliZpravu, zvolProstredi, TIMEOUT_ONLINE_MS, TIMEOUT_FRONTA_MS, type Prostredi } from './klient.ts';
+import { eetRozhodnuti } from '../terminalPravidla';
 import { poOdeslani, alarmFronty, dnuDoKonceCertifikatu, odkladMin, ODKLAD_BEZ_CERTIFIKATU_MIN, ODKLAD_TRVALA_MIN, CERTIFIKAT_UPOZORNIT_DNU, type StavAlarmu } from './planovac.ts';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -31,6 +32,8 @@ export interface VstupTrzby {
 
 export type VysledekZaevidovani =
   | { stav: 'vypnuto' }
+  /** EET je zapnuté, ale nastavení není dokončené (certifikát, ID provozovny, ID pokladny): nic se nefrontuje. */
+  | { stav: 'nenastaveno' }
   | { stav: 'sent'; pok: string; test: boolean }
   | { stav: 'pending'; duvod: string | null }
   | { stav: 'error'; duvod: string };
@@ -143,6 +146,8 @@ export async function zaevidujTrzbu(teamId: number, v: VstupTrzby): Promise<Vysl
     const provozovna = (v.provozovna ?? n.eetProvozovna ?? '').trim() || null;
     const pokladna = (v.pokladna ?? pokladnaTymu(n)).trim() || null;
     const ulozeny = await nactiCertifikatTymu(teamId);
+    // Volitelné EET: bez dokončeného nastavení se nic neukládá (platba proběhne, účtenka je beze změny).
+    if (!eetRozhodnuti({ zapnuto: true, certifikat: !!ulozeny, provozovna, pokladna: n.eetPokladna }).aktivni) return { stav: 'nenastaveno' };
     const eic = ulozeny?.cert.eic ?? null;
     const celk = castkaEet(v.castka);
     const kus = { eic, provozovna, pokladna, porad_cis: v.porad_cis, dat_trzby: v.cas, celk_trzba: celk };

@@ -475,5 +475,9 @@
   "čeká na odeslání": "waiting to be sent",
   "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "The bill is refunded. The refund is deducted from today's cash and sales automatically.",
   "Snížit množství": "Reduce quantity",
-  "Snížit o kus": "Reduce by one"
+  "Snížit o kus": "Reduce by one",
+  "EET: čeká {n}": "EET: {n} pending",
+  "EET: zásah": "EET: action needed",
+  "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Sales must be sent before the legal deadline, about {h} h left. Management handles this in Settings → POS.",
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Some sales are waiting to be sent to EET. Payments are not blocked."
 }

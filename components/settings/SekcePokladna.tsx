@@ -18,6 +18,7 @@ import { VolbaRadek, VolbyRadky } from '../ui/Volby';
 import { ErrorState } from '../ui/ErrorState';
 import { Icon } from '../Icons';
 import EetCertifikat from './EetCertifikat';
+import EetKroky from './EetKroky';
 import { useOpravneni } from '../role/useOpravneni';
 import { useNavigace } from '../widgety/NavigaceKontext';
 import { usePrice } from '../CurrencyProvider';
@@ -67,6 +68,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
   const [paticka, setPaticka] = useState<string | null>(null);
   const [eetProv, setEetProv] = useState<string | null>(null);
   const [eetPok, setEetPok] = useState<string | null>(null);
+  const [eetVerze, setEetVerze] = useState(0);
 
   const hlas = (text: string, tone: 'ok' | 'bad' = 'ok') => setToast({ text, tone, id: Date.now() });
 
@@ -268,28 +270,33 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
 
           <Card as="section" aria-labelledby="pok-eet-t">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="pok-eet-t" className="t-card">{t('EET 2.0')}</h2>
-              <Chip size="sm" tone="wait">{t('Od 1. 1. 2027')}</Chip>
+              <h2 id="pok-eet-t" className="t-card">{t('EET 2.0 (volitelné)')}</h2>
+              <Chip size="sm" tone="muted">{t('Zatím nepovinné')}</Chip>
             </div>
-            <p className="t-meta mt-1 text-pretty">{t('Evidence tržeb podle zákona č. 180/2026 Sb. Terminál si uloží data pro odeslání (EIČ z certifikátu, provozovnu, pokladnu a souvislé číslo účtenky); odesílání se zapne s certifikátem pokladny.')}</p>
+            <p className="t-meta mt-1 text-pretty">{t('Evidence tržeb podle zákona č. 180/2026 Sb. Terminál funguje naplno i bez ní. Zapni ji, až budeš chtít tržby evidovat; nastavení vede kontrolní seznam níž.')}</p>
             <ul className="list mt-2">
-              <SwitchRow title={t('Evidovat tržby (EET)')} checked={data.eetEnabled} disabled={ukladam}
-                onChange={v => void uloz({ eetEnabled: v }, v ? t('Evidence tržeb je zapnutá.') : t('Evidence tržeb je vypnutá.'))} />
+              <SwitchRow title={t('Chci evidovat tržby (EET)')} checked={data.eetEnabled} disabled={ukladam}
+                onChange={v => void uloz({ eetEnabled: v }, v ? t('Evidence tržeb je zapnutá.') : t('Evidence tržeb je vypnutá.')).then(() => setEetVerze(x => x + 1))} />
             </ul>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="pok-eet-prov" label={t('ID provozovny')}>
-                <Input id="pok-eet-prov" value={eetProv ?? data.eetProvozovna ?? ''} maxLength={20} inputMode="numeric" autoComplete="off" onChange={e => setEetProv(e.target.value)} />
-              </Field>
-              <Field id="pok-eet-pok" label={t('ID pokladny')}>
-                <Input id="pok-eet-pok" value={eetPok ?? data.eetPokladna ?? ''} maxLength={20} autoComplete="off" onChange={e => setEetPok(e.target.value)} />
-              </Field>
-            </div>
-            <div className="mt-3">
-              <Button variant="secondary" className="w-full sm:w-auto" loading={ukladam}
-                disabled={(eetProv == null || eetProv.trim() === (data.eetProvozovna ?? '')) && (eetPok == null || eetPok.trim() === (data.eetPokladna ?? ''))}
-                onClick={() => void uloz({ eetProvozovna: (eetProv ?? data.eetProvozovna ?? '').trim(), eetPokladna: (eetPok ?? data.eetPokladna ?? '').trim() }, t('Údaje pro EET jsou uložené.')).then(ok => { if (ok) { setEetProv(null); setEetPok(null); } })}>{t('Uložit údaje pro EET')}</Button>
-            </div>
-            <EetCertifikat hlas={hlas} />
+            {data.eetEnabled && (
+              <>
+                <EetKroky verze={eetVerze} />
+                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field id="pok-eet-prov" label={t('ID provozovny')}>
+                    <Input id="pok-eet-prov" value={eetProv ?? data.eetProvozovna ?? ''} maxLength={20} inputMode="numeric" autoComplete="off" onChange={e => setEetProv(e.target.value)} />
+                  </Field>
+                  <Field id="pok-eet-pok" label={t('ID pokladny')}>
+                    <Input id="pok-eet-pok" value={eetPok ?? data.eetPokladna ?? ''} maxLength={20} autoComplete="off" onChange={e => setEetPok(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="mt-3">
+                  <Button variant="secondary" className="w-full sm:w-auto" loading={ukladam}
+                    disabled={(eetProv == null || eetProv.trim() === (data.eetProvozovna ?? '')) && (eetPok == null || eetPok.trim() === (data.eetPokladna ?? ''))}
+                    onClick={() => void uloz({ eetProvozovna: (eetProv ?? data.eetProvozovna ?? '').trim(), eetPokladna: (eetPok ?? data.eetPokladna ?? '').trim() }, t('Údaje pro EET jsou uložené.')).then(ok => { if (ok) { setEetProv(null); setEetPok(null); setEetVerze(x => x + 1); } })}>{t('Uložit údaje pro EET')}</Button>
+                </div>
+                <EetCertifikat hlas={hlas} onZmena={() => setEetVerze(x => x + 1)} />
+              </>
+            )}
           </Card>
         </>
       )}

@@ -22,8 +22,8 @@ export type PohledTerminalu =
   | { druh: 'ucet'; uid: string; tableId: number | null; name: string | null }
   | { druh: 'uctenka'; uid: string };
 
-/** Odkaz do nastavení pro vedení (tablet ho sám nepoužije, vedení ho vidí z aplikace). */
-const ODKAZ_NASTAVENI = '/employer/overview?view=settings';
+/** Odkaz do Nastavení → Pokladna (sekce `pos`: zdroj tržeb, Terminál, EET); `tab` čte rozeberAdresu z lib/navigace. */
+const ODKAZ_NASTAVENI = '/employer/overview?view=settings&tab=pos';
 
 export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCelaObrazovka: (cela: boolean) => void; jdiNaUzaverku: () => void }) {
   const t = useT('kiosk');

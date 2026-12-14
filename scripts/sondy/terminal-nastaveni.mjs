@@ -61,7 +61,7 @@ const pretece = (p) => p.evaluate(() => document.documentElement.scrollWidth > d
   await zdroje.getByRole('button', { name: /Integrovaný terminál/ }).click();
   await okno.getByRole('button', { name: 'Přepnout zdroj' }).click();
   await p.getByRole('heading', { name: 'QR Platba' }).waitFor({ timeout: 5000 });
-  tvrdi('T2 s Terminálem jsou karty QR, DPH a EET', await p.getByRole('heading', { name: 'Pokladna a účtenka' }).isVisible() && await p.getByRole('heading', { name: 'EET 2.0' }).isVisible());
+  tvrdi('T2 s Terminálem jsou karty QR, DPH a EET', await p.getByRole('heading', { name: 'Pokladna a účtenka' }).isVisible() && await p.getByRole('heading', { name: 'EET 2.0 (volitelné)' }).isVisible());
 
   // T3
   const ucet = p.locator('#pok-ucet');
@@ -79,6 +79,10 @@ const pretece = (p) => p.evaluate(() => document.documentElement.scrollWidth > d
   tvrdi('T3 uložení projde (v poli zůstane IBAN)', (await ucet.inputValue()) === 'CZ6508000000192000145399', await ucet.inputValue());
 
   // T4
+  tvrdi('T4 EET je výchozně vypnuté: žádný průvodce ani certifikát', (await p.locator('[data-eet-kroky]').count()) === 0 && (await p.locator('[data-eet-certifikat]').count()) === 0);
+  await p.getByRole('switch', { name: 'Chci evidovat tržby (EET)' }).click();
+  await p.locator('[data-eet-kroky]').waitFor({ timeout: 5000 });
+  tvrdi('T4 po zapnutí kontrolní seznam: 3 povinné kroky chybí, evidence neběží', (await p.locator('[data-eet-kroky]').getByText('chybí', { exact: true }).count()) === 3 && await p.locator('[data-eet-neni-aktivni]').isVisible());
   tvrdi('T4 certifikát EET: stav „Zatím nenahraný“', await p.locator('[data-eet-certifikat]').getByText('Zatím nenahraný', { exact: true }).isVisible());
 
   // T5: editor menu v Managero client → Menu (stejný editor jako Menu v aplikaci)

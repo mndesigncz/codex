@@ -32,7 +32,10 @@ v `scripts/testy/data/` a testy proti nim běží). Označení je **EIČ** (ne D
   Záznam se nikdy nevzdává: přechodná chyba se zkouší po 1, 2, 5, 10, 20 a pak po 30 min, trvalá chyba
   (špatný podpis, neplatná data) po 6 h, aby se po opravě certifikátu odeslalo samo.
 - **Storno / vratka** = nová zpráva se zápornou `celk_trzba`, **novým** `porad_cis` a časem vratky; s původní tržbou se nespojuje.
-- Bez certifikátu se tržba uloží a čeká (stav `pending`, chyba „chybí certifikát“), po nahrání certifikátu jde ven.
+- **EET je volitelné** (zatím není povinné). Výchozí stav je vypnuto. Evidence je **aktivní** jen když platí všechno: `eetEnabled` + nahraný certifikát
+  + platné ID provozovny + zadané ID pokladny (čistá funkce `eetRozhodnuti` v `lib/terminalPravidla.ts`). Dokud to neplatí, `zaevidujTrzbu` vrátí
+  `{ stav: 'nenastaveno' }` a **nic neukládá do fronty**: platby i účtenky jedou jako dřív a tržba z doby před dokončením nastavení se zpětně neposílá
+  (odeslání po lhůtě 48 h by bylo špatně). Záznamy, které už ve frontě jsou, se dál doženou.
 - `zaevidujTrzbu` nikdy nevyhazuje: placení se kvůli EET nesmí zablokovat.
 - Soukromý klíč jen na serveru; `.p12` i heslo jsou v DB zašifrované přes `lib/secretBox` (AES-256-GCM).
   Bez šifrovacího klíče se certifikát neuloží.
@@ -67,7 +70,7 @@ after(async () => {
     castka: totalPaid,                          // Kč včetně DPH, co host skutečně zaplatil (po zaokrouhlení hotovosti)
     cas: paidAt,                                // okamžik přijetí platby (u offline účtu čas z tabletu, ne čas doručení)
   });
-  // r.stav: 'vypnuto' | 'sent' | 'pending' | 'error'; nic dalšího se s tím dělat nemusí
+  // r.stav: 'vypnuto' | 'nenastaveno' | 'sent' | 'pending' | 'error'; nic dalšího se s tím dělat nemusí
 });
 ```
 
@@ -83,11 +86,12 @@ after(async () => {
 
 ### Co ukázat v rozhraní
 
-1. **Nastavení → EET**: zapnutí, evidenční jednotka a pokladna, nahrání certifikátu (`POST /api/eet/certifikat`, pole `file` a `password`), EIČ a platnost z `GET /api/eet/certifikat`.
+1. **Nastavení → Pokladna → EET 2.0 (volitelné)**: přepínač „Chci evidovat tržby (EET)“ (výchozí vypnuto); po zapnutí kontrolní seznam ① certifikát ② ID provozovny ③ ID pokladny ④ ověřovací zpráva (nepovinné) se stavem hotovo / chybí a poznámkou „Evidence zatím neběží — dokonči nastavení“ (data: `aktivni` a `nastaveni: { certifikat, provozovna, pokladna }` z `GET /api/eet/stav`). Zapnutí jde uložit i s neúplným nastavením. Evidenční jednotka a pokladna, nahrání certifikátu (`POST /api/eet/certifikat`, pole `file` a `password`), EIČ a platnost z `GET /api/eet/certifikat`.
    Chybové věty z API jsou česky a jsou přeložené (klíče v `locales/*/api.json`).
 2. **Pruh stavu v Terminálu** podle `GET /api/eet/stav`:
    - `prostredi === 'playground'`: trvalý štítek „Testovací režim EET, tržby se neevidují ostře“.
-   - `certifikat === null` při `zapnuto`: výzva nahrát certifikát (tržby se mezitím ukládají a neztratí se).
+   - Značku v Terminálu ukazuj jen při `aktivni === true`; při vypnutém nebo nedokončeném EET na tabletu nic (nedokončené vidí vedení v nastavení).
+   - `certifikat === null` při `zapnuto`: výzva nahrát certifikát (evidence do té doby neběží a nic se neukládá).
    - `cekajici > 0`: „EET: N tržeb čeká na odeslání“ (nejstarší `nejstarsiHodin`), klidně jen malý odznak.
    - `alarm.uroven === 'upozorneni'` (nad 12 h): výrazné upozornění; `'poplach'` (nad 40 h, zbývá `alarm.zbyvaHodin`): červená výstraha, kontaktovat podporu / zkontrolovat připojení a certifikát.
    - `chybnych > 0` s `posledniChyba`: „odeslání vázne, zkontroluj certifikát a číslo evidenční jednotky“.

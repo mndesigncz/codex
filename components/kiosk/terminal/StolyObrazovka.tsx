@@ -14,6 +14,7 @@ import type { TerminalSnap } from '@/lib/terminalStore';
 import { useNow } from '../KioskShiftGate';
 import { DLOUHO_SEDI_MIN } from './terminalUi';
 import PokladnaPanel from './PokladnaPanel';
+import EetZnacka from './EetZnacka';
 
 type Zobrazeni = 'mapa' | 'seznam' | 'pokladna';
 const KLIC_ZOBRAZENI = 'managero-terminal-zobrazeni';
@@ -62,6 +63,7 @@ export default function StolyObrazovka({ snap, stoly, by, onStul, onRychly, onUc
           <Chip tone={otevrene.length ? 'ink' : 'muted'}>{t('Otevřeno: {n}', { n: otevrene.length })}</Chip>
           {otevrene.length > 0 && <span className="font-semibold tabular-nums text-[#16181A]">{price(soucet)}</span>}
           {hosteCelkem > 0 && <Chip tone="info" icon="bell">{t('Od hostů: {n}', { n: hosteCelkem })}</Chip>}
+          <EetZnacka eet={snap.stav?.eet} />
         </div>
         {zobrazeni !== 'pokladna' && snap.stav?.can.sell && (
           <Button variant="accent" size="lg" icon="plus" onClick={onRychly}>{t('Rychlý účet')}</Button>

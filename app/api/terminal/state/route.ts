@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   // `can` ukazuje, co smí JEDNAJÍCÍ osoba: za tabletem odpíchnutý člověk (?actingAs= nebo cookie), jinak přihlášený.
   const kdo = await kdoJedna(c, req, new URL(req.url).searchParams.get('actingAs'));
   const o = c.role.opravneni;
-  const eet = n.eetEnabled ? await eetProTablet(c.teamId) : null;
+  const eet = await eetProTablet(c.teamId, n); // null, když je EET vypnuté; `aktivni` říká, jestli evidence opravdu běží
   return NextResponse.json({
     ...stav,
     enabled: zdroj === 'terminal',

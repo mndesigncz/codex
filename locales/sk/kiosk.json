@@ -475,5 +475,9 @@
   "čeká na odeslání": "čaká na odoslanie",
   "Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.": "Účet je vrátený. Vrátenie sa odpočíta z dnešnej hotovosti a tržieb samo.",
   "Snížit množství": "Znížiť množstvo",
-  "Snížit o kus": "Znížiť o kus"
+  "Snížit o kus": "Znížiť o kus",
+  "EET: čeká {n}": "EET: čaká {n}",
+  "EET: zásah": "EET: treba zasiahnuť",
+  "Tržby se musí odeslat do zákonné lhůty, zbývá asi {h} h. Vedení to řeší v Nastavení → Pokladna.": "Tržby treba odoslať pred zákonnou lehotou, zostáva približne {h} hod. Rieši to vedenie v Nastavenia → Pokladnica.",
+  "Část tržeb čeká na odeslání do EET. Platby to neblokuje.": "Časť tržieb čaká na odoslanie do EET. Platby to neblokuje."
 }

@@ -2,6 +2,7 @@
 // (playground, EIČ ukázkového podniku). Nahrání certifikátu v ukázce jen přepne stav na „nahráno“.
 
 import { ok, chyba, type Obsluha } from '../typy';
+import { eetRozhodnuti } from '@/lib/terminalPravidla';
 
 const DNU = 24 * 3_600_000;
 let nahran = false;
@@ -13,13 +14,21 @@ const certifikat = () => (nahran ? {
 
 export const demoCertifikatNahran = () => nahran;
 
+/** Nastavení EET z ukázky Terminálu (zapíše terminal.ts; tady zůstává jen čtečka, ať se moduly neimportují do kruhu). */
+let cteNastaveni: () => { zapnuto: boolean; provozovna: string | null; pokladna: string | null } = () => ({ zapnuto: false, provozovna: null, pokladna: null });
+export const zaregistrujNastaveniEet = (f: typeof cteNastaveni) => { cteNastaveni = f; };
+
+/** Stejné rozhodnutí jako server (lib/terminalPravidla.eetRozhodnuti): zapnuté + certifikát + ID provozovny + ID pokladny. */
+export const demoEetRozhodnuti = () => { const n = cteNastaveni(); return eetRozhodnuti({ zapnuto: n.zapnuto, certifikat: nahran, provozovna: n.provozovna, pokladna: n.pokladna }); };
+
 const alarm = { uroven: 'ok', hodin: null, zbyvaHodin: null };
 
 export const eet: Obsluha = (p) => {
   if (!p.cesta.startsWith('/api/eet/')) return undefined;
   const m = p.metoda;
   if (p.cesta === '/api/eet/stav' && m === 'GET') {
-    return ok({ zapnuto: true, provozovna: '303', pokladna: 'POKLADNA 1', certifikat: certifikat(), prostredi: 'playground', cekajici: 0, chybnych: 0, nejstarsiHodin: null, alarm, posledniChyba: null });
+    const n = cteNastaveni();
+    return ok({ zapnuto: n.zapnuto, provozovna: n.provozovna, pokladna: n.pokladna, ...demoEetRozhodnuti(), certifikat: certifikat(), prostredi: 'playground', cekajici: 0, chybnych: 0, nejstarsiHodin: null, alarm, posledniChyba: null });
   }
   if (p.cesta === '/api/eet/certifikat') {
     if (m === 'GET') return ok({ certifikat: certifikat(), prostredi: 'playground' });

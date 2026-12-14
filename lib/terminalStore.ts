@@ -483,6 +483,7 @@ function normalizujStav(d: any): TStav {
     zdroj: String(d?.zdroj ?? ''),
     settings: { teamName: '', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: false, receiptFooter: null, ...(d?.settings ?? {}) },
     can: { ...VYCHOZI_PRAVA, ...(d?.can ?? {}) },
+    eet: d?.eet && typeof d.eet === 'object' ? d.eet : null,
   };
 }
 

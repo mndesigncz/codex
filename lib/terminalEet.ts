@@ -5,7 +5,8 @@
 // Mapování platba → záznam (číslo, částka, čas) je čistá funkce v lib/terminalPravidla.ts (eetVstupZPlatby / eetVstupZVraceni).
 import { neon } from '@neondatabase/serverless';
 import { zaevidujTrzbu, stavEet } from './eet2/fronta';
-import { eetVstupZPlatby, eetVstupZVraceni, stavZVysledku, type EetStavTrzby } from './terminalPravidla';
+import { eetVstupZPlatby, eetVstupZVraceni, stavZVysledku, eetRozhodnuti, type EetStavTrzby, type EetNastaveniKroky } from './terminalPravidla';
+import type { NastaveniTerminalu } from './terminalUctyDb';
 
 export type { EetStavTrzby };
 
@@ -64,16 +65,22 @@ export interface EetProTablet {
   /** `ok` | `missing` (nenahraný) | `expired` | `soon` (do 21 dnů vyprší). */
   certificate: 'ok' | 'missing' | 'expired' | 'soon';
   environment: 'playground' | 'production';
+  /** EET běží (zapnuté + certifikát + ID provozovny + ID pokladny). Tablet značku ukazuje jen při `true`. */
+  aktivni: boolean;
+  /** Které kroky nastavení jsou hotové. */
+  nastaveni: EetNastaveniKroky;
 }
 
-export async function eetProTablet(teamId: number): Promise<EetProTablet | null> {
+export async function eetProTablet(teamId: number, n: NastaveniTerminalu): Promise<EetProTablet | null> {
   try {
+    if (!n.eetEnabled) return null;
     const s = await stavEet(teamId);
     const c = s.certifikat;
+    const { aktivni, nastaveni } = eetRozhodnuti({ zapnuto: true, certifikat: !!c, provozovna: n.eetProvozovna, pokladna: n.eetPokladna });
     return {
       pending: s.cekajici, oldestHours: s.nejstarsiHodin == null ? null : Math.round(s.nejstarsiHodin * 10) / 10, alarm: s.alarm.uroven,
       hoursLeft: s.alarm.zbyvaHodin == null ? null : Math.round(s.alarm.zbyvaHodin * 10) / 10, lastError: s.posledniChyba, failing: s.chybnych,
-      certificate: !c ? 'missing' : c.prosly ? 'expired' : c.brzyVyprsi ? 'soon' : 'ok', environment: s.prostredi,
+      certificate: !c ? 'missing' : c.prosly ? 'expired' : c.brzyVyprsi ? 'soon' : 'ok', environment: s.prostredi, aktivni, nastaveni,
     };
   } catch { return null; }
 }

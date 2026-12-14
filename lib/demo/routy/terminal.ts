@@ -4,7 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, jeCerstva } from '@/lib/terminalUcet';
-import { demoCertifikatNahran } from './eet';
+import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
 
@@ -176,8 +176,9 @@ function zaplat(u: DUcet, t: any) {
   return { bill: tvar(u), alreadyPaid: false, change: tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
 }
 
-/** Stav EET tržby v ukázce: při zapnutém EET „odesláno“ se zkušebním POK (-ff), jinak null. */
-const demoEet = () => (SETTINGS.eetEnabled ? { state: 'sent' as const, pok: 'DEMO-ff', test: true } : null);
+/** Stav EET tržby v ukázce: jen když EET běží (zapnuté a dokončené) „odesláno“ se zkušebním POK (-ff), jinak null. */
+zaregistrujNastaveniEet(() => ({ zapnuto: SETTINGS.eetEnabled, provozovna: SETTINGS.eetProvozovna, pokladna: SETTINGS.eetPokladna }));
+const demoEet = () => (demoEetRozhodnuti().aktivni ? { state: 'sent' as const, pok: 'DEMO-ff', test: true } : null);
 
 export const terminal: Obsluha = (p, k) => {
   const { cesta, metoda } = p;
@@ -197,7 +198,7 @@ export const terminal: Obsluha = (p, k) => {
     return ok({
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
-      eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground' } : null,
+      eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
       settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
     });

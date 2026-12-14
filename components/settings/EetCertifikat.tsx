@@ -20,7 +20,7 @@ interface StavEet {
 }
 type Overeni = { stav: 'ok' | 'chyba' | 'bez_certifikatu' | 'bez_nastaveni'; duvod?: string; prostredi?: string };
 
-export default function EetCertifikat({ hlas }: { hlas: (text: string, tone?: 'ok' | 'bad') => void }) {
+export default function EetCertifikat({ hlas, onZmena }: { hlas: (text: string, tone?: 'ok' | 'bad') => void; onZmena?: () => void }) {
   const t = useT('sprava');
   const { jazyk } = useJazyk();
   const [stav, setStav] = useState<StavEet | null>(null);
@@ -48,7 +48,7 @@ export default function EetCertifikat({ hlas }: { hlas: (text: string, tone?: 'o
       setSoubor(null); setHeslo(''); setOvereni(null);
       if (vstup.current) vstup.current.value = '';
       hlas(t('Certifikát je nahraný.'));
-      nacti();
+      nacti(); onZmena?.();
     } catch (e) {
       hlas(apiMessage(e, t('Certifikát se nepodařilo nahrát.')), 'bad');
     } finally { setNahravam(false); }

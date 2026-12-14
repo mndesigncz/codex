@@ -1,6 +1,6 @@
 // Terminál × EET 2.0 — mapování platby a vrácení na záznam tržby (číslo, částka, čas, ref).
 import type { Testy } from './_testy.ts';
-import { eetVstupZPlatby, eetVstupZVraceni, eetPoradCisPlatby, eetPoradCisVraceni, stavZVysledku } from '../../lib/terminalPravidla.ts';
+import { eetRozhodnuti, eetVstupZPlatby, eetVstupZVraceni, eetPoradCisPlatby, eetPoradCisVraceni, stavZVysledku } from '../../lib/terminalPravidla.ts';
 import { castkaEet, sestavData } from '../../lib/eet2/zprava.ts';
 
 export default function ({ eq, ok }: Testy) {
@@ -39,4 +39,14 @@ export default function ({ eq, ok }: Testy) {
   eq('EET stav: odesláno s POK', stavZVysledku({ stav: 'sent', pok: 'ABC-ff', test: true }), { state: 'sent', pok: 'ABC-ff', test: true });
   eq('EET stav: čeká ve frontě', stavZVysledku({ stav: 'pending', duvod: 'timeout' }), { state: 'queued', reason: 'timeout' });
   eq('EET stav: chyba chce zásah', stavZVysledku({ stav: 'error', duvod: 'neplatná pole: id_jednotky' }), { state: 'error', reason: 'neplatná pole: id_jednotky' });
+
+  // Volitelné EET: aktivní jen zapnuté + certifikát + ID provozovny + ID pokladny; jinak se nic nefrontuje.
+  const celek = { zapnuto: true, certifikat: true, provozovna: '303', pokladna: 'POKLADNA 1' };
+  eq('EET aktivní: vše hotovo', eetRozhodnuti(celek).aktivni, true);
+  eq('EET aktivní: vypnuté (výchozí) není aktivní', eetRozhodnuti({ ...celek, zapnuto: false }).aktivni, false);
+  eq('EET aktivní: bez certifikátu ne', eetRozhodnuti({ ...celek, certifikat: false }), { aktivni: false, nastaveni: { certifikat: false, provozovna: true, pokladna: true } });
+  eq('EET aktivní: bez ID provozovny ne', eetRozhodnuti({ ...celek, provozovna: null }).nastaveni.provozovna, false);
+  eq('EET aktivní: špatné ID provozovny ne', eetRozhodnuti({ ...celek, provozovna: 'abc' }).aktivni, false);
+  eq('EET aktivní: bez ID pokladny ne', eetRozhodnuti({ ...celek, pokladna: '  ' }).aktivni, false);
+  eq('EET stav: nenastaveno → null (nic se neeviduje)', stavZVysledku({ stav: 'nenastaveno' }), null);
 }

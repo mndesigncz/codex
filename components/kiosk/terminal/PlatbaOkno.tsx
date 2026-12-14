@@ -68,10 +68,10 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
   };
   const rychle = rychleCastky(hotove);
   const klavesy = (
-    <div className="grid grid-cols-4 gap-1.5 w-fit" role="group" aria-label={t('Klávesnice')}>
+    <div className="grid grid-cols-4 gap-2 w-full max-w-[460px]" role="group" aria-label={t('Klávesnice')}>
       {['7', '8', '9', '<', '4', '5', '6', 'C', '1', '2', '3', ',', '0'].map(k => (
         <button key={k} type="button" onClick={() => klic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
-          className={`h-14 rounded-xl text-xl font-bold bg-black/[0.06] hover:bg-black/[0.1] active:scale-90 transition ${k === '0' ? 'col-span-2 w-[7.25rem]' : 'w-14'}`}>
+          className={`h-14 rounded-xl text-2xl font-bold bg-black/[0.06] hover:bg-black/[0.1] active:scale-90 transition ${k === '0' ? 'col-span-2' : ''}`}>
           {k === '<' ? <Icon name="chevronLeft" size={22} className="mx-auto" /> : k}
         </button>
       ))}
@@ -106,7 +106,7 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
           {zpusob === 'cash' ? t('Zaplaceno hotově') : zpusob === 'qr' ? t('Zaplaceno QR') : t('Zaplaceno')}
         </Button>
       </>}>
-      <div className="grid gap-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className={`grid gap-5 ${zpusob === 'qr' ? 'md:grid-cols-2' : 'md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]'}`}>
         {/* Levý sloupec: způsob, dýško, rekapitulace */}
         <div className="space-y-4">
           <div role="radiogroup" aria-label={t('Způsob platby')} className="grid gap-2">
@@ -149,15 +149,15 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
           {!uhrada.ok && zpusob === 'mixed' && qrCast !== '' && <p role="alert" className="note note-danger">{t('Částka přes QR musí být větší než nula a menší než účet.')}</p>}
 
           {potrebujeQr && (
-            <div className="flex gap-4 items-center flex-wrap">
-              <div className="w-56 h-56 shrink-0 grid place-items-center rounded-[var(--r-md)] bg-white border border-[var(--surface-line)]">
+            <div className={zpusob === 'qr' ? 'flex flex-col items-center gap-3' : 'flex gap-4 items-center flex-wrap'}>
+              <div className={`shrink-0 grid place-items-center rounded-[var(--r-md)] bg-white border border-[var(--surface-line)] ${zpusob === 'qr' ? 'w-full max-w-[460px] min-w-[360px] aspect-square' : 'w-56 h-56'}`}>
                 {qr && 'spayd' in qr ? <QrKod text={qr.spayd} popisek={t('QR Platba')} className="w-full h-full" />
                   : ibanChybi ? <Icon name="warning" size={40} className="text-black/40" />
                   : qr && 'chyba' in qr ? <Icon name="warning" size={40} className="text-black/40" />
                   : <span className="t-meta">{t('Připravuji QR…')}</span>}
               </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-3xl font-bold tabular-nums">{price(uhrada.ok ? uhrada.qrCelkem : 0)}</p>
+              <div className={`min-w-0 space-y-1 ${zpusob === 'qr' ? 'w-full max-w-[460px] text-center' : 'flex-1'}`}>
+                <p className={`font-bold tabular-nums ${zpusob === 'qr' ? 'text-5xl leading-none' : 'text-3xl'}`}>{price(uhrada.ok ? uhrada.qrCelkem : 0)}</p>
                 {qr && 'spayd' in qr && <p className="t-meta tabular-nums">{t('Variabilní symbol: {vs}', { vs: qr.vs })}</p>}
                 {qr && 'spayd' in qr && qr.offline && <Chip tone="wait" icon="warning">{t('QR sestaven na tabletu bez internetu')}</Chip>}
                 <p className="t-meta text-pretty">{t('Host naskenuje QR v bankovní aplikaci. Až platba dorazí, klepni na Zaplaceno.')}</p>
@@ -191,16 +191,14 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
                   </button>
                 ))}
               </div>
-              <div className="grid grid-cols-[1fr_auto] gap-3 items-stretch">
-                <button type="button" onClick={() => setCilKlavesnice('prijato')}
-                  className={`rounded-2xl border-2 px-4 py-2 text-left ${cilKlavesnice === 'prijato' ? 'border-[#16181A]' : 'border-transparent bg-black/[0.04]'}`}>
-                  <span className="t-label block">{cilKlavesnice === 'tip' ? t('Dýško') : cilKlavesnice === 'qr' ? t('Částka přes QR') : t('Přijato')}</span>
-                  <span className="block text-2xl font-bold tabular-nums">
-                    {cilKlavesnice === 'tip' ? (tipPole || '0') : cilKlavesnice === 'qr' ? (qrCast || '—') : prijato == null ? price(hotove) : (prijato || '—')}
-                  </span>
-                </button>
-                {klavesy}
-              </div>
+              <button type="button" onClick={() => setCilKlavesnice('prijato')} aria-label={cilKlavesnice === 'tip' ? t('Dýško') : cilKlavesnice === 'qr' ? t('Částka přes QR') : t('Přijato')}
+                className={`w-full max-w-[460px] rounded-2xl border-2 px-4 min-h-14 flex items-baseline justify-between gap-3 ${cilKlavesnice === 'prijato' ? 'border-[#16181A]' : 'border-transparent bg-black/[0.04]'}`}>
+                <span className="t-label">{cilKlavesnice === 'tip' ? t('Dýško') : cilKlavesnice === 'qr' ? t('Částka přes QR') : t('Přijato')}</span>
+                <span className="text-3xl font-bold tabular-nums">
+                  {cilKlavesnice === 'tip' ? (tipPole || '0') : cilKlavesnice === 'qr' ? (qrCast || '—') : prijato == null ? price(hotove) : (prijato || '—')}
+                </span>
+              </button>
+              {klavesy}
             </div>
           )}
           {!potrebujeHotovost && (zpusob === 'mixed' || cilKlavesnice === 'tip') && klavesy}

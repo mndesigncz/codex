@@ -3,6 +3,7 @@
 // Účet: vlevo kategorie (sekce menu), uprostřed dlaždice s hledáním, vpravo účet s velkým „Zaplatit".
 // Klepnutí na dlaždici = +1 (u položky s velikostí nebo povinným příplatkem se otevře výběr), dlouhý stisk
 // = rychlá úprava ceny / vyprodáno. Účet u stolu se zakládá až první položkou (žádné prázdné účty).
+import EetZnacka from './EetZnacka';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip, SearchField, EmptyState } from '../../ui';
 import { Icon } from '../../Icons';
@@ -123,6 +124,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
             {bill.cekaNaOdeslani && snap.fronta.length > 0 ? ` · ${t('čeká na odeslání')}` : ''}
           </p>
         </div>
+        <EetZnacka eet={snap.stav?.eet} />
         {bill.customerId != null && <Chip tone="ok" icon="user">{t('Host s kartou')}</Chip>}
         {can.move && <Button variant="secondary" icon="swap" disabled={!obsazeno} onClick={() => setPresun({ rezim: 'rozdel', predvybrano: null })}>{t('Rozdělit')}</Button>}
         {can.move && <Button variant="secondary" icon="share" disabled={!obsazeno} onClick={() => setPresun({ rezim: 'presun', predvybrano: null })}>{t('Přesunout')}</Button>}
@@ -155,7 +157,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               ) : skupiny.map(g => (
                 <section key={g.sekce.id} aria-label={g.sekce.title}>
                   {dotaz && <p className="t-label mb-2">{g.sekce.title}</p>}
-                  <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(148px,1fr))]">
+                  <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start">
                     {g.polozky.map(p => (
                       <li key={p.id}>
                         <Dlazdice p={p} pocet={naUcte.get(p.id) ?? 0} onKlep={() => klepnuti(p)} onDlouhy={can.prices || can.soldOut ? () => setUprava(p) : undefined} />
@@ -169,7 +171,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         </div>
 
         {/* Účet */}
-        <aside aria-label={t('Účet')} className="card w-full sm:w-[340px] min-[1000px]:w-[390px] shrink-0 max-sm:min-h-[360px] sm:min-h-0 flex flex-col p-0 overflow-hidden">
+        <aside aria-label={t('Účet')} className="card w-full sm:w-[380px] min-[1000px]:w-[430px] shrink-0 max-sm:min-h-[360px] sm:min-h-0 flex flex-col p-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto">
             {!obsazeno ? (
               <div className="h-full min-h-48 grid place-items-center p-6 text-center text-black/55">
@@ -178,20 +180,20 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
             ) : (
               <ul>
                 {radky.map(r => (
-                  <li key={r.uid} className="px-3.5 py-2.5 border-b border-[var(--surface-line)] last:border-b-0">
-                    <button type="button" onClick={() => setRadek(r)} className="w-full min-h-11 text-left flex items-start justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="block font-semibold leading-snug">{r.name}</span>
-                        {r.modifiers.length > 0 && <span className="block t-meta text-pretty">+ {r.modifiers.map(m => m.name).join(', ')}</span>}
-                        {r.note && <span className="block t-meta italic text-pretty">„{r.note}“</span>}
-                        {(r.discountPct ?? 0) > 0 && <span className="block t-meta">{t('Sleva {n} %', { n: r.discountPct })}</span>}
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums">{price(r.lineTotal)}</span>
+                  <li key={r.uid} className="px-3 py-1 border-b border-[var(--surface-line)] last:border-b-0 flex items-center gap-1.5 min-h-[52px]">
+                    <button type="button" onClick={() => setRadek(r)} className="flex-1 min-w-0 min-h-11 text-left flex flex-col justify-center">
+                      <span className="block font-semibold leading-tight line-clamp-2 text-pretty">{r.name}</span>
+                      {(r.modifiers.length > 0 || r.note || (r.discountPct ?? 0) > 0 || r.source === 'guest') && (
+                        <span className="block t-meta leading-tight truncate">
+                          {r.source === 'guest' ? `${t('Z aplikace')} · ` : ''}
+                          {r.modifiers.length > 0 ? `+ ${r.modifiers.map(m => m.name).join(', ')}` : ''}
+                          {r.note ? `${r.modifiers.length > 0 ? ' · ' : ''}„${r.note}“` : ''}
+                          {(r.discountPct ?? 0) > 0 ? ` · ${t('Sleva {n} %', { n: r.discountPct })}` : ''}
+                        </span>
+                      )}
                     </button>
-                    <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <Stepper value={r.qty} minusLabel={t('Ubrat kus: {nazev}', { nazev: r.name })} plusLabel={t('Přidat kus: {nazev}', { nazev: r.name })} onMinus={() => ubrat(r)} onPlus={() => qty(r, r.qty + 1)} />
-                      {r.source === 'guest' && <Chip tone="info" icon="bell">{t('Z aplikace')}</Chip>}
-                    </div>
+                    <Stepper value={r.qty} minusLabel={t('Ubrat kus: {nazev}', { nazev: r.name })} plusLabel={t('Přidat kus: {nazev}', { nazev: r.name })} onMinus={() => ubrat(r)} onPlus={() => qty(r, r.qty + 1)} />
+                    <span className="shrink-0 min-w-[4.25rem] text-right font-semibold tabular-nums whitespace-nowrap">{price(r.lineTotal)}</span>
                   </li>
                 ))}
               </ul>
@@ -259,9 +261,9 @@ function Dlazdice({ p, pocet, onKlep, onDlouhy }: { p: TPolozkaMenu; pocet: numb
       onPointerUp={zrus} onPointerCancel={zrus} onPointerLeave={zrus}
       onContextMenu={e => e.preventDefault()}
       onClick={() => { if (spustil.current) { spustil.current = false; return; } onKlep(); }}
-      className={`relative w-full min-h-[92px] rounded-[var(--r-md)] border border-[var(--surface-line)] bg-[var(--surface)] px-3 pt-2.5 pb-2 text-left flex flex-col justify-between gap-1 select-none touch-manipulation transition active:scale-[0.96] hover:border-black/25 ${p.soldOut ? 'opacity-55' : ''}`}>
+      className={`relative w-full h-[88px] rounded-[var(--r-md)] border border-[var(--surface-line)] bg-[var(--surface)] px-3 py-2 text-left flex flex-col justify-between gap-1 select-none touch-manipulation transition active:scale-[0.96] hover:border-black/25 ${p.soldOut ? 'opacity-55' : ''}`}>
       {barva && <span aria-hidden className="absolute left-0 top-3 bottom-3 w-1.5 rounded-r-full" style={{ background: barva }} />}
-      <span className="font-semibold leading-snug line-clamp-2 text-pretty">{p.name}</span>
+      <span className="text-[17px] font-semibold leading-tight line-clamp-2 text-pretty">{p.name}</span>
       <span className="flex items-end justify-between gap-2">
         <span className="tabular-nums text-black/65">{p.priceFrom ? t('od {cena}', { cena: price(p.price) }) : price(p.price)}</span>
         {p.soldOut && <Chip tone="bad" size="sm">{t('Vyprodáno')}</Chip>}
