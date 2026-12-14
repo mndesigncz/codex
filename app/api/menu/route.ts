@@ -24,6 +24,8 @@ import { cistiAlergeny, cistiStitky } from '@/lib/alergeny';
 import { normalizeMenuTheme, zeSdilenehoVzhledu, VYCHOZI_THEME } from '@/lib/menuTheme';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { cenaKZapisu } from '@/lib/cenaSloupce';
+import { ulozRozsireniPolozky, maVarianty } from '@/lib/terminalMenuDb';
+import { zrcadliPoZmeneMenu } from '@/lib/terminalKatalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -260,6 +262,11 @@ export async function PUT(request: Request) {
   if (!c.role.opravneni.has('menu.ceny') && await meniCeny(id, body?.sections)) {
     return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
   }
+  // Varianty (velikosti) nesou vlastní ceny: bez oprávnění k cenám je měnit nejde.
+  if (!c.role.opravneni.has('menu.ceny') && Array.isArray(body?.sections)
+    && body.sections.some((s: any) => Array.isArray(s?.items) && s.items.some((it: any) => maVarianty(it)))) {
+    return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
+  }
   if (slug !== board.slug) {
     const [clash] = await sql`
       SELECT id, team_id, name FROM menu_boards WHERE slug = ${slug} AND id <> ${id}`;
@@ -412,6 +419,8 @@ export async function PUT(request: Request) {
             if (maPreklad) await sql`UPDATE menu_items SET i18n = ${JSON.stringify(cleanI18n(it.i18n, POLE_POLOZKY, MAX_POLOZKA_I18N, langsDesky.vychozi))}::jsonb WHERE id = ${itemId}`;
           } catch { /* sloupce ještě nejsou */ }
         }
+        // Terminál: příznaky, varianty a skupiny příplatků (jen to, co klient poslal).
+        try { await ulozRozsireniPolozky(me.teamId, itemId, it ?? {}); } catch { /* sloupce a tabulky Terminálu ještě nejsou */ }
       }
 
       for (const stary of Array.from(znameP)) {
@@ -428,6 +437,7 @@ export async function PUT(request: Request) {
   }
 
   const [fresh] = await sql`SELECT * FROM menu_boards WHERE id = ${id}`;
+  await zrcadliPoZmeneMenu(me.teamId);
   return NextResponse.json({ board: await loadBoard(fresh) });
 }
 
@@ -449,5 +459,6 @@ export async function DELETE(request: Request) {
     WHERE section_id IN (SELECT id FROM menu_sections WHERE board_id = ${id})`;
   await sql`DELETE FROM menu_sections WHERE board_id = ${id}`;
   await sql`DELETE FROM menu_boards WHERE id = ${id}`;
+  await zrcadliPoZmeneMenu(me.teamId);
   return NextResponse.json({ ok: true });
 }

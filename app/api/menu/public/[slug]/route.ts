@@ -96,6 +96,7 @@ export async function GET(request: Request, props: { params: Promise<{ slug: str
             SELECT id, section_id, name, price, description, sold_out, pos_product_id, position, allergens, tags, i18n
             FROM menu_items
             WHERE section_id IN (SELECT id FROM menu_sections WHERE board_id = ${board.id})
+              AND on_menu IS NOT FALSE
             ORDER BY position, id` as any[]
         : [];
     } catch {

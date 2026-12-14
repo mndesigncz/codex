@@ -52,7 +52,7 @@ async function menuFor(teamId: number, menuSlug: string | null, lang: string | n
       items = await sql`
         SELECT i.id, i.section_id, i.name, i.price, i.description, i.sold_out, i.position, i.allergens, i.tags, i.i18n
         FROM menu_items i JOIN menu_sections s ON s.id = i.section_id
-        WHERE s.board_id = ${board.id} ORDER BY i.position, i.id` as any[];
+        WHERE s.board_id = ${board.id} AND i.on_menu IS NOT FALSE ORDER BY i.position, i.id` as any[];
     } catch {
       sections = await sql`SELECT id, title, position FROM menu_sections WHERE board_id = ${board.id} ORDER BY position, id` as any[];
       items = await sql`

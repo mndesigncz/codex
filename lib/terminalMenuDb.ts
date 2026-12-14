@@ -1,0 +1,129 @@
+// Terminál — úpravy menu navíc: příznaky položky, varianty (velikosti), skupiny příplatků.
+// Volá je uložení menu (app/api/menu) a API Terminálu; vždy podle podniku (team_id).
+
+import { neon } from '@neondatabase/serverless';
+import { cleanText, cleanPrice, MAX_NAME } from './menu';
+
+const sql = neon(process.env.DATABASE_URL!);
+
+export const MAX_VARIANT = 12;
+export const MAX_GROUPS_PER_ITEM = 8;
+export const MAX_MODIFIERS = 30;
+
+/** Barva dlaždice je token z palety (např. „accent", „sage"), ne CSS: jen malá písmena, číslice a pomlčka. */
+export const cistaBarva = (raw: unknown): string | null => {
+  const t = String(raw ?? '').trim().toLowerCase();
+  return /^[a-z0-9-]{1,24}$/.test(t) ? t : null;
+};
+
+export const cistaSazbaDph = (raw: unknown): number | null => {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 100) / 100 : null;
+};
+
+export interface RozsireniPolozky {
+  onTerminal?: unknown; onMenu?: unknown; color?: unknown; vatRate?: unknown;
+  variants?: unknown; modifierGroupIds?: unknown;
+}
+
+/** Zda požadavek sahá do cen variant (pak je potřeba menu.ceny). */
+export function maVarianty(it: unknown): boolean {
+  return Array.isArray((it as RozsireniPolozky | null)?.variants);
+}
+
+/**
+ * Uloží to, co klient poslal (co nepřišlo, se nemění): příznaky, barvu, sazbu DPH, varianty, skupiny příplatků.
+ * Položka musí patřit podniku — ověřuje volající (id vzniklo z menu podniku).
+ */
+export async function ulozRozsireniPolozky(teamId: number, itemId: number, it: RozsireniPolozky): Promise<void> {
+  const ma = (k: keyof RozsireniPolozky) => Object.prototype.hasOwnProperty.call(it ?? {}, k);
+  if (ma('onTerminal') && typeof it.onTerminal === 'boolean') await sql`UPDATE menu_items SET on_terminal = ${it.onTerminal} WHERE id = ${itemId}`;
+  if (ma('onMenu') && typeof it.onMenu === 'boolean') await sql`UPDATE menu_items SET on_menu = ${it.onMenu} WHERE id = ${itemId}`;
+  if (ma('color')) await sql`UPDATE menu_items SET color = ${cistaBarva(it.color)} WHERE id = ${itemId}`;
+  if (ma('vatRate')) await sql`UPDATE menu_items SET vat_rate = ${cistaSazbaDph(it.vatRate)} WHERE id = ${itemId}`;
+
+  if (Array.isArray(it.variants)) {
+    const stare = await sql`SELECT id FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${itemId}` as any[];
+    const zname = new Set(stare.map(r => Number(r.id)));
+    const ponechat: number[] = [];
+    let pos = 0;
+    for (const v of (it.variants as any[]).slice(0, MAX_VARIANT)) {
+      const nazev = cleanText(v?.name, MAX_NAME);
+      if (!nazev) continue;
+      const cena = cleanPrice(v?.price);
+      const id = Number(v?.id);
+      if (Number.isInteger(id) && zname.has(id)) {
+        await sql`UPDATE menu_item_variants SET name = ${nazev}, price = ${cena}, position = ${pos} WHERE id = ${id} AND team_id = ${teamId}`;
+        ponechat.push(id);
+      } else {
+        const [n] = await sql`
+          INSERT INTO menu_item_variants (team_id, item_id, name, price, position) VALUES (${teamId}, ${itemId}, ${nazev}, ${cena}, ${pos}) RETURNING id`;
+        ponechat.push(Number(n.id));
+      }
+      pos++;
+    }
+    for (const id of zname) if (!ponechat.includes(id)) await sql`DELETE FROM menu_item_variants WHERE id = ${id} AND team_id = ${teamId}`;
+  }
+
+  if (Array.isArray(it.modifierGroupIds)) {
+    const chci = Array.from(new Set((it.modifierGroupIds as unknown[]).map(Number).filter(n => Number.isInteger(n) && n > 0))).slice(0, MAX_GROUPS_PER_ITEM);
+    const platne = chci.length
+      ? (await sql`SELECT id FROM menu_modifier_groups WHERE team_id = ${teamId} AND id = ANY(${chci})` as any[]).map(r => Number(r.id))
+      : [];
+    await sql`DELETE FROM menu_item_modifier_groups WHERE team_id = ${teamId} AND item_id = ${itemId}`;
+    for (const g of platne) {
+      await sql`INSERT INTO menu_item_modifier_groups (team_id, item_id, group_id) VALUES (${teamId}, ${itemId}, ${g}) ON CONFLICT DO NOTHING`;
+    }
+  }
+}
+
+export interface SkupinaVstup {
+  boardId?: unknown; name?: unknown; min?: unknown; max?: unknown;
+  modifiers?: unknown;
+}
+
+const cele = (v: unknown, lo: number, hi: number, vychozi: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : vychozi;
+};
+
+/** Uloží (nebo založí) skupinu příplatků včetně seznamu příplatků; id příplatků zůstávají stabilní. */
+export async function ulozSkupinu(teamId: number, id: number | null, boardId: number, v: SkupinaVstup): Promise<number | null> {
+  const nazev = cleanText(v.name, MAX_NAME);
+  if (!nazev) return null;
+  const min = cele(v.min, 0, 10, 0);
+  const max = Math.max(cele(v.max, 1, 20, 1), min, 1);
+  let gid = id;
+  if (gid == null) {
+    const [n] = await sql`
+      INSERT INTO menu_modifier_groups (team_id, board_id, name, min_sel, max_sel) VALUES (${teamId}, ${boardId}, ${nazev}, ${min}, ${max}) RETURNING id`;
+    gid = Number(n.id);
+  } else {
+    const upd = await sql`
+      UPDATE menu_modifier_groups SET name = ${nazev}, min_sel = ${min}, max_sel = ${max} WHERE id = ${gid} AND team_id = ${teamId} RETURNING id`;
+    if (!upd.length) return null;
+  }
+  if (Array.isArray(v.modifiers)) {
+    const stare = await sql`SELECT id FROM menu_modifiers WHERE team_id = ${teamId} AND group_id = ${gid}` as any[];
+    const zname = new Set(stare.map(r => Number(r.id)));
+    const ponechat: number[] = [];
+    let pos = 0;
+    for (const m of (v.modifiers as any[]).slice(0, MAX_MODIFIERS)) {
+      const mn = cleanText(m?.name, MAX_NAME);
+      if (!mn) continue;
+      const cena = cleanPrice(m?.price);
+      const mid = Number(m?.id);
+      if (Number.isInteger(mid) && zname.has(mid)) {
+        await sql`UPDATE menu_modifiers SET name = ${mn}, price = ${cena}, position = ${pos} WHERE id = ${mid} AND team_id = ${teamId}`;
+        ponechat.push(mid);
+      } else {
+        const [n] = await sql`INSERT INTO menu_modifiers (team_id, group_id, name, price, position) VALUES (${teamId}, ${gid}, ${mn}, ${cena}, ${pos}) RETURNING id`;
+        ponechat.push(Number(n.id));
+      }
+      pos++;
+    }
+    for (const mid of zname) if (!ponechat.includes(mid)) await sql`DELETE FROM menu_modifiers WHERE id = ${mid} AND team_id = ${teamId}`;
+  }
+  return gid;
+}
