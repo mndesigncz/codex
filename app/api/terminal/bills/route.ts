@@ -7,7 +7,7 @@ import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { otevriUcet, stavTerminalu, nastaveniTerminalu, nactiUcet } from '@/lib/terminalUctyDb';
 import { teloJson, jednajici, odpoved, terminalZapnuty } from '@/lib/terminalRoute';
-import { businessDayOf } from '@/lib/pragueTime';
+import { businessDayOf, pragueToday } from '@/lib/pragueTime';
 
 export const dynamic = 'force-dynamic';
 const sql = neon(process.env.DATABASE_URL!);
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   if (jeOdpoved(c)) return c;
   const sp = new URL(req.url).searchParams;
   if (sp.get('status') === 'paid') {
-    const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('day') ?? '') ? String(sp.get('day')) : (businessDayOf(new Date()) || new Date().toISOString().slice(0, 10));
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('day') ?? '') ? String(sp.get('day')) : (businessDayOf(new Date()) || pragueToday());
     const n = await nastaveniTerminalu(c.teamId);
     const rows = await sql`
       SELECT id FROM terminal_bills

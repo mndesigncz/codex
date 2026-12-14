@@ -228,7 +228,7 @@ export async function zrcadliKatalog(teamId: number): Promise<{ produktu: number
   if (ids.length) {
     await sql`
       INSERT INTO pos_products (team_id, product_id, name, category, price, vat_rate, show_in_pos, price_variable, type, active, updated_at)
-      SELECT ${teamId}, x.id, x.name, x.category, x.price, x.vat, TRUE, FALSE, 'managero', TRUE, NOW()
+      SELECT ${teamId}::int, x.id, x.name, x.category, x.price, x.vat, TRUE, FALSE, 'managero', TRUE, NOW()
       FROM unnest(${ids}::text[], ${nazvy}::text[], ${kategorie}::text[], ${ceny}::numeric[], ${dph}::numeric[]) AS x(id, name, category, price, vat)
       ON CONFLICT (team_id, product_id) DO UPDATE SET
         name = EXCLUDED.name, category = EXCLUDED.category, price = EXCLUDED.price, vat_rate = EXCLUDED.vat_rate,

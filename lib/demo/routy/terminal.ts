@@ -1,10 +1,11 @@
 // Ukázka: Terminál (vlastní pokladna) — stejný tvar odpovědí jako app/api/terminal/*.
 // Stav žije v paměti stránky: účty, platby i hotovostní pohyby jsou vidět hned, nic nejde na skutečné API.
-// Čajovna s pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
+// Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
 import { sestavSpayd } from '@/lib/spayd';
+import { pragueToday } from '@/lib/pragueTime';
 
 const DEMO_IBAN = 'CZ6508000000192000145399';
 
@@ -37,12 +38,12 @@ const polozka = (id: number, name: string, price: number, extra: Record<string, 
   vatRate: null as number | null, productId: `m:${id}`, variants: [] as any[], modifierGroups: [] as any[], ...extra,
 });
 const KATALOG = {
-  boardId: 1, boardName: 'Čajovna', currency: 'CZK',
+  boardId: 1, boardName: 'Menu', currency: 'CZK',
   sections: [
     { id: 1, title: 'Čaje', position: 0, items: [
-      polozka(101, 'Sencha Fukujyu', 85, { priceFrom: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
-      polozka(102, 'Matcha latte', 95, { priceFrom: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
-      polozka(103, 'Oolong Milky', 90, { priceFrom: true, variants: [{ id: 5, name: 'Malá konvička', price: 90, productId: 'm:103:v5' }, { id: 6, name: 'Velká konvička', price: 160, productId: 'm:103:v6' }], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(101, 'Zelený čaj', 85, { priceFrom: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(102, 'Chai latte', 95, { priceFrom: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(103, 'Černý čaj', 90, { priceFrom: true, variants: [{ id: 5, name: 'Malá konvička', price: 90, productId: 'm:103:v5' }, { id: 6, name: 'Velká konvička', price: 160, productId: 'm:103:v6' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(104, 'Bylinný čaj', 70, { modifierGroups: [SKUPINA_DOPLNKY] }),
     ] },
     { id: 2, title: 'Káva', position: 1, items: [
@@ -64,10 +65,10 @@ const mk = (id: number, itemId: number, name: string, price: number, qty: number
 const UCTY: DUcet[] = [
   { id: 1, uid: '10000000-0000-4000-8000-000000000001', tableId: 2, name: null, status: 'open', number: null, openedAt: minuty(52), paidAt: null, note: null, customerId: null, splitFrom: null,
     discountPct: null, discountAmount: null, method: null, cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null, token: null,
-    items: [mk(1, 101, 'Sencha Fukujyu – Velká konvička', 150, 1, { variantId: 2, productId: 'm:101:v2', modifiers: [MED] }), mk(2, 302, 'Domácí dort', 85, 2)] },
+    items: [mk(1, 101, 'Zelený čaj – Velká konvička', 150, 1, { variantId: 2, productId: 'm:101:v2', modifiers: [MED] }), mk(2, 302, 'Domácí dort', 85, 2)] },
   { id: 2, uid: '10000000-0000-4000-8000-000000000002', tableId: 4, name: null, status: 'open', number: null, openedAt: minuty(18), paidAt: null, note: null, customerId: null, splitFrom: null,
     discountPct: null, discountAmount: null, method: null, cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null, token: null,
-    items: [mk(3, 102, 'Matcha latte – Velká', 125, 2, { variantId: 4, productId: 'm:102:v4' }), mk(4, 202, 'Cappuccino', 75, 1, { modifiers: [MLEKO] }), mk(5, 301, 'Toast se sýrem', 95, 1, { source: 'guest' })] },
+    items: [mk(3, 102, 'Chai latte – Velká', 125, 2, { variantId: 4, productId: 'm:102:v4' }), mk(4, 202, 'Cappuccino', 75, 1, { modifiers: [MLEKO] }), mk(5, 301, 'Toast se sýrem', 95, 1, { source: 'guest' })] },
   { id: 3, uid: '10000000-0000-4000-8000-000000000003', tableId: null, name: 'Pavel (s sebou)', status: 'open', number: null, openedAt: minuty(4), paidAt: null, note: null, customerId: null, splitFrom: null,
     discountPct: null, discountAmount: null, method: null, cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null, token: null,
     items: [mk(6, 201, 'Espresso', 55, 2)] },
@@ -110,16 +111,16 @@ function den() {
   const cashOut = MOVES.filter(m => m.kind === 'out').reduce((a, m) => a + m.amount, 0);
   const otevrene = UCTY.filter(u => u.status === 'open');
   return {
-    day: new Date().toISOString().slice(0, 10), bills: ZAPLACENO_DNES.n + dnes.length, total: naKoruny(naHalere(cash) + naHalere(qr)), cash, qr,
+    day: pragueToday(), bills: ZAPLACENO_DNES.n + dnes.length, total: naKoruny(naHalere(cash) + naHalere(qr)), cash, qr,
     tips: ZAPLACENO_DNES.tips + dnes.reduce((a, u) => a + u.tip, 0), rounding: ZAPLACENO_DNES.rounding, discounts: ZAPLACENO_DNES.discounts,
     moves: MOVES, cashIn, cashOut, expectedCash: naKoruny(naHalere(cash) + naHalere(cashIn) - naHalere(cashOut)),
     openBills: otevrene.length, openTotal: naKoruny(otevrene.reduce((a, u) => a + naHalere(souhrn(u).total), 0)),
   };
 }
 
-const SETTINGS = { posMode: 'terminal', zdroj: 'terminal', partnerConnected: false, payIban: DEMO_IBAN, payAccountName: 'Čajovna (ukázka)', vatPayer: false, cashRounding: 'nearest',
+const SETTINGS = { posMode: 'terminal', zdroj: 'terminal', partnerConnected: false, payIban: DEMO_IBAN, payAccountName: 'Kavárna U Lípy (ukázka)', vatPayer: false, cashRounding: 'nearest',
   receiptFooter: 'Děkujeme za návštěvu', eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
-  effectiveBoard: { id: 1, name: 'Čajovna', currency: 'CZK' }, ico: null as string | null, dic: null as string | null };
+  effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null };
 
 function pridej(u: DUcet, t: any) {
   const it = vsechnyPolozky().find(p => p.id === Number(t?.menuItemId));
@@ -157,7 +158,7 @@ export const terminal: Obsluha = (p, k) => {
     const u = UCTY.find(x => x.token === cesta.slice('/api/u/'.length));
     if (!u) return chyba('Účtenka nenalezena.', 404);
     const b = tvar(u);
-    return ok({ receipt: { podnik: { nazev: 'Čajovna (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
+    return ok({ receipt: { podnik: { nazev: 'Kavárna U Lípy (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
       polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: i.note, celkem: i.lineTotal })),
       mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
   }
@@ -169,7 +170,7 @@ export const terminal: Obsluha = (p, k) => {
     return ok({
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: true, zdroj: 'terminal',
-      settings: { teamName: 'Čajovna (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
+      settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
     });
   }

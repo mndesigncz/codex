@@ -11,7 +11,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
-import { businessDayOf } from './pragueTime';
+import { audit } from './audit';
+import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku } from './terminalKatalog';
 import {
   radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
@@ -327,6 +328,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     await sql`
       UPDATE terminal_bill_items SET status = 'void', void_reason = ${reason}, void_by = ${userId}, void_at = NOW()
       WHERE id = ${Number(r.id)} AND team_id = ${teamId} AND status = 'active'`;
+    await audit(teamId, userId, 'terminal.storno', 'terminal_bill', Number(b.id), `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
@@ -341,6 +343,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     const p = v.discountPct === null || v.discountPct === '' ? null : Number(v.discountPct);
     if (p != null && (!Number.isFinite(p) || p < 0 || p > 100)) return { ok: false, status: 400, error: 'Sleva musí být 0 až 100 %.' };
     await sql`UPDATE terminal_bill_items SET discount_pct = ${p} WHERE id = ${Number(r.id)} AND team_id = ${teamId}`;
+    await audit(teamId, userId, 'terminal.sleva', 'terminal_bill', Number(b.id), `${String(r.name)}: ${p ?? 0} %`);
   }
   return hotovo();
 }
@@ -365,6 +368,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
           WHERE bill_id = ${id} AND team_id = ${teamId} AND status = 'active'`,
       sql`UPDATE terminal_bills SET status = 'void', void_reason = ${reason} WHERE id = ${id} AND team_id = ${teamId} AND status = 'open'`,
     ]);
+    await audit(teamId, userId, 'terminal.storno_uctu', 'terminal_bill', id, reason);
     return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
   }
   if (v.name !== undefined) await sql`UPDATE terminal_bills SET name = ${text(v.name, 60) || null} WHERE id = ${id} AND team_id = ${teamId}`;
@@ -391,6 +395,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
     }
     if (pct !== undefined) await sql`UPDATE terminal_bills SET discount_pct = ${pct} WHERE id = ${id} AND team_id = ${teamId}`;
     if (amt !== undefined) await sql`UPDATE terminal_bills SET discount_amount = ${amt} WHERE id = ${id} AND team_id = ${teamId}`;
+    await audit(teamId, userId, 'terminal.sleva', 'terminal_bill', id, `účet: ${pct ?? 0} % / ${amt ?? 0}`);
   }
   return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
 }
@@ -462,7 +467,7 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
       writes.push(sql`UPDATE terminal_bill_items SET qty = ${Math.round((puvodni.qty - m.qty) * 1000) / 1000} WHERE id = ${m.zdrojId} AND team_id = ${teamId} AND bill_id = ${Number(zdroj.id)}`);
       writes.push(sql`
         INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, discount_pct, added_by, added_at, source)
-        SELECT team_id, ${Number(cil.id)}, ${randomUUID()}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${m.qty}, modifiers, note, vat_rate, discount_pct, added_by, added_at, source
+        SELECT team_id, ${Number(cil.id)}::int, ${randomUUID()}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${m.qty}::numeric, modifiers, note, vat_rate, discount_pct, added_by, added_at, source
         FROM terminal_bill_items WHERE id = ${m.zdrojId} AND team_id = ${teamId}`);
     }
     celeIds.delete(m.zdrojId);
@@ -647,7 +652,7 @@ export async function vratUcet(teamId: number, userId: number, ref: Ref, reasonR
     sql`UPDATE terminal_bills SET status = 'void', void_reason = ${reason} WHERE id = ${Number(b.id)} AND team_id = ${teamId} AND status = 'paid'`,
     sql`UPDATE pos_bills SET refunded = TRUE, modified_at = ${new Date().toISOString()}, updated_at = NOW() WHERE team_id = ${teamId} AND bill_id = ${posId}`,
   ]);
-  void userId;
+  await audit(teamId, userId, 'terminal.vraceni', 'terminal_bill', Number(b.id), reason);
   return { ok: true, bill: (await nactiUcet(teamId, { id: Number(b.id) }))! };
 }
 
@@ -677,7 +682,7 @@ export interface PrehledDne {
 
 /** Přehled obchodního dne: hotově / QR / počet účtů z pos_bills (zdroj pro uzávěrku) + hotovostní pohyby. */
 export async function prehledDne(teamId: number, den?: string): Promise<PrehledDne> {
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(den ?? '')) ? String(den) : (businessDayOf(new Date()) || new Date().toISOString().slice(0, 10));
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(den ?? '')) ? String(den) : (businessDayOf(new Date()) || pragueToday());
   const [s] = await sql`
     SELECT COUNT(*)::int AS n, COALESCE(SUM(final_price), 0) AS total, COALESCE(SUM(cash), 0) AS cash, COALESCE(SUM(other), 0) AS qr,
            COALESCE(SUM(tips), 0) AS tips, COALESCE(SUM(rounding), 0) AS rounding, COALESCE(SUM(discount), 0) AS discounts
