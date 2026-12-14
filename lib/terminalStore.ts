@@ -71,11 +71,17 @@ export interface TerminalSnap {
   den: DenTerminalu | null;
   /** Offline platby, které server nechtěl zapsat (účet se mezitím změnil): peníze jsou vybrané, rozhodne obsluha. Nikdy se tiše nezahazují. */
   kontrola: { op: Op; text: string }[];
+  /** Otevřené okno „Schválit vedoucím“ (PIN): čeká se na člověka, akce je zastavená, ne zahozená. */
+  schvaleni: PozadavekSchvaleni | null;
 }
+
+/** Akce, které smí odklepnout vedoucí svým PINem (POST /api/terminal/schvaleni). */
+export type AkceSchvaleni = 'sleva' | 'storno' | 'presun' | 'vraceni';
+export interface PozadavekSchvaleni { id: number; akce: AkceSchvaleni; text: string }
 
 const PRAZDNY: TerminalSnap = {
   nacteno: false, nacitam: false, chyba: null, offline: false, blokovano: null, stav: null, katalog: null, ucty: {}, fronta: [],
-  odesilam: false, hlasky: [], zaplacene: {}, den: null, kontrola: [],
+  odesilam: false, hlasky: [], zaplacene: {}, den: null, kontrola: [], schvaleni: null,
 };
 
 export type VysledekPlatby =
@@ -135,6 +141,9 @@ class TerminalStore {
   private obnovuji: Promise<void> | null = null;
   private pocitadlo = 0;
   private jednajici: number | null = null;
+  private schvRes: ((token: string | null) => void) | null = null;
+  private schvId = 0;
+  private schvRetez: Promise<unknown> = Promise.resolve();
 
   /** Kdo u tabletu stojí: práva (storno, sleva, přesun) se berou podle jeho role, proto se s ním stav načítá. */
   nastavJednajiciho(id: number | null) {
@@ -361,6 +370,7 @@ class TerminalStore {
     if (this.flushuje) { this.znovuFlush = true; return; }
     this.flushuje = true;
     this.set({ odesilam: true });
+    const schvalit: { op: Op; akce: AkceSchvaleni }[] = [];
     try {
       do {
         this.znovuFlush = false;
@@ -413,7 +423,12 @@ class TerminalStore {
             for (const x of kKontrole) delete zap[x.op.billUid];
             this.set({ kontrola: [...this.snap.kontrola, ...kKontrole.map(x => ({ op: x.op, text: x.error }))], zaplacene: zap });
           }
-          for (const x of z.odmitnute) if (!kKontrole.includes(x)) this.hlaska(tg(x.error), 'bad');
+          for (const x of z.odmitnute) {
+            if (kKontrole.includes(x)) continue;
+            // 403 needs_approval: akce na to nemá oprávnění jednající, ale vedoucí ji smí odklepnout PINem. Okno se otevře po dobehnutí fronty.
+            if (x.code === 'needs_approval' && !x.op.schvaleni) schvalit.push({ op: x.op, akce: akceZOperace(x.op, x.akce) });
+            else this.hlaska(tg(x.error), 'bad');
+          }
           // Odmítnutí = lokální odhad nesedí se serverem; po vyprázdnění fronty se účty načtou znovu.
           if (z.odmitnute.length) this.katalogOd = 0;
         }
@@ -424,6 +439,56 @@ class TerminalStore {
       this.set({ odesilam: false });
     }
     if (!this.snap.fronta.length) void this.obnov();
+    if (schvalit.length) void this.schvalAOpakuj(schvalit);
+  }
+
+  // ----- schválení vedoucím -----
+
+  /**
+   * Otevře okno s PINem a vrátí jednorázový token schválení (platí 60 s), nebo `null`, když obsluha okno zavřela.
+   * Žádosti se řadí za sebe, okno je vždy jedno. Token patří k jedné akci: pošle se jako `schvaleni` v operaci
+   * nebo hlavičkou `X-Schvaleni`.
+   */
+  pozadujSchvaleni(akce: AkceSchvaleni, text: string): Promise<string | null> {
+    const p = this.schvRetez.then(() => new Promise<string | null>(res => {
+      this.schvRes = res;
+      this.set({ schvaleni: { id: ++this.schvId, akce, text } });
+    }));
+    this.schvRetez = p.catch(() => null);
+    return p;
+  }
+
+  /** Ověří PIN vedoucího; při úspěchu okno zavře a předá token tomu, kdo o schválení žádal. */
+  async potvrdPin(pin: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const s = this.snap.schvaleni;
+    if (!s) return { ok: false, error: tg('Okno schválení už není otevřené.') };
+    try {
+      const r = await fetch('/api/terminal/schvaleni', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, akce: s.akce }) }).then(okJson);
+      if (typeof r?.token !== 'string' || !r.token) return { ok: false, error: tg('Schválení se nepovedlo.') };
+      const res = this.schvRes; this.schvRes = null;
+      this.set({ schvaleni: null });
+      if (r.kdo?.jmeno) this.hlaska(tg('Schválil(a): {jmeno}', { jmeno: String(r.kdo.jmeno) }), 'ok');
+      res?.(r.token);
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof ApiError) return { ok: false, error: tg(e.message) };
+      return { ok: false, error: tg('Bez internetu nejde ověřit PIN. Připoj tablet k síti.') };
+    }
+  }
+
+  zrusSchvaleni() {
+    const res = this.schvRes; this.schvRes = null;
+    this.set({ schvaleni: null });
+    res?.(null);
+  }
+
+  /** Odmítnuté operace, které chtěly schválení: zeptá se na PIN a pošle je znovu s tokenem. Bez schválení se nic nezmění a obsluha to ví. */
+  private async schvalAOpakuj(seznam: { op: Op; akce: AkceSchvaleni }[]) {
+    for (const { op, akce } of seznam) {
+      const token = await this.pozadujSchvaleni(akce, popisAkce(akce, op, this.snap.ucty));
+      if (!token) { this.hlaska(tg('Bez schválení vedoucího se nic nezměnilo.'), 'bad'); void this.obnov(); continue; }
+      this.dispatch(op.type, { ...op, schvaleni: token }, op.by);
+    }
   }
 
   // ----- vyšší akce pro obrazovky -----
@@ -439,6 +504,15 @@ class TerminalStore {
     const slucit = !v.note ? najdiSlucitelnyRadek(b, p, v.variantId ?? null, v.modifierIds ?? []) : null;
     if (slucit) this.dispatch('item.update', { billUid, itemUid: slucit.uid, qty: slucit.qty + (v.qty ?? 1) }, by);
     else this.dispatch('item.add', { uid: novyUuid(), billUid, menuItemId: p.id, variantId: v.variantId ?? undefined, modifierIds: v.modifierIds?.length ? v.modifierIds : undefined, qty: v.qty && v.qty !== 1 ? v.qty : undefined, note: v.note || undefined }, by);
+  }
+
+  /** Volná položka (název a cena z hlavy obsluhy); `saveToMenu` ji server založí i v menu (jen s oprávněním k menu). */
+  pridejVolnou(by: number | null, billUid: string, v: { name: string; price: number; qty?: number; saveToMenu?: boolean; sectionId?: number | null }, koncept: { tableId?: number | null; name?: string | null }): void {
+    if (!this.snap.ucty[billUid]) this.dispatch('bill.open', { uid: billUid, tableId: koncept.tableId ?? null, name: koncept.name ?? null }, by);
+    if (!this.snap.ucty[billUid]) return;
+    const custom = { name: v.name, price: v.price, ...(v.sectionId != null ? { sectionId: v.sectionId } : {}) };
+    if (v.saveToMenu) this.katalogOd = 0; // po odeslání se katalog načte znovu a nová dlaždice se objeví
+    this.dispatch('item.add', { uid: novyUuid(), billUid, custom, qty: v.qty && v.qty !== 1 ? v.qty : undefined, ...(v.saveToMenu ? { saveToMenu: true, sectionId: v.sectionId ?? undefined } : {}) }, by);
   }
 
   otevri(by: number | null, v: { tableId?: number | null; name?: string | null }): string {
@@ -559,6 +633,26 @@ class TerminalStore {
 
   /** Znovu načte stav po akci, kterou server udělal mimo frontu (vrácení účtu apod.). */
   async pozadujObnovu() { this.katalogOd = 0; await this.obnov(); }
+}
+
+/** Která akce chce schválení: server ji posílá (`akce`), jinak se odvodí z operace. */
+function akceZOperace(op: Op, z?: string): AkceSchvaleni {
+  if (z === 'sleva' || z === 'storno' || z === 'presun' || z === 'vraceni') return z;
+  if (op.type === 'bill.move' || op.type === 'bill.split') return 'presun';
+  if (op.discountPct !== undefined || op.discountAmount !== undefined) return 'sleva';
+  return 'storno';
+}
+
+/** Věta do okna schválení: co se vlastně schvaluje (název položky, sleva). */
+function popisAkce(akce: AkceSchvaleni, op: Op, ucty: UctyPodleUid): string {
+  const radek = typeof op.itemUid === 'string' ? ucty[op.billUid]?.items.find(i => i.uid === op.itemUid)?.name : undefined;
+  if (akce === 'sleva') {
+    const hodnota = op.discountPct != null ? `${op.discountPct} %` : op.discountAmount != null ? String(op.discountAmount) : '';
+    return radek ? tg('Sleva {hodnota} na položku {nazev}', { hodnota, nazev: radek }) : tg('Sleva {hodnota} na účet', { hodnota });
+  }
+  if (akce === 'presun') return tg('Přesun nebo rozdělení účtu');
+  if (akce === 'vraceni') return tg('Vrácení zaplaceného účtu');
+  return radek ? tg('Odebrání položky {nazev}', { nazev: radek }) : tg('Storno na účtu');
 }
 
 function pridejZaplacene(z: Record<string, Zaplaceno>, n: Zaplaceno): Record<string, Zaplaceno> {

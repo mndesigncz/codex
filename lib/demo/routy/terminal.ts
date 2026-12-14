@@ -3,7 +3,7 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, jeCerstva } from '@/lib/terminalUcet';
+import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -61,7 +61,7 @@ const polozka = (id: number, name: string, price: number, extra: Record<string, 
   vatRate: null as number | null, productId: `m:${id}`, variants: [] as any[], modifierGroups: [] as any[], ...extra,
 });
 const KATALOG = {
-  boardId: 1, boardName: 'Menu', currency: 'CZK',
+  boardId: 1, boardName: 'Menu', currency: 'CZK', canAddToMenu: true,
   sections: [
     { id: 1, title: 'Čaje', position: 0, items: [
       polozka(101, 'Zelený čaj', 85, { priceFrom: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
@@ -75,11 +75,25 @@ const KATALOG = {
     { id: 3, title: 'Jídlo', position: 2, items: [
       polozka(301, 'Toast se sýrem', 95), polozka(302, 'Domácí dort', 85), polozka(303, 'Hummus s pečivem', 110),
     ] },
+    { id: 4, title: 'Nealko', position: 3, items: [
+      polozka(401, 'Cola 0,33', 49), polozka(402, 'Sprite 0,33', 49), polozka(403, 'Kofola 0,5', 45), polozka(404, 'Voda perlivá', 35),
+    ] },
+    { id: 5, title: 'Vánoční nabídka', position: 4, items: [
+      polozka(501, 'Svařák', 75), polozka(502, 'Vánoční punč', 85), polozka(503, 'Medovina', 90), polozka(504, 'Perníčky', 40),
+    ] },
   ],
 };
+/** Produkty ze Storyous, které v menu chybí (ukázka karty „Nabídka ze Storyous“). */
+const STORYOUS_PRIPOJENO = true;
+const STORYOUS: { name: string; category: string; price: number; pridano: boolean }[] = [
+  { name: 'Pure Spirit 0,05', category: 'Nealko', price: 95, pridano: false },
+  { name: 'Potion Karkade', category: 'Nealko', price: 79, pridano: false },
+  { name: 'Víno bílé 0,1', category: 'Víno', price: 69, pridano: false },
+  { name: 'Víno červené 0,1', category: 'Víno', price: 69, pridano: false },
+];
 const vsechnyPolozky = () => KATALOG.sections.flatMap(s => s.items);
 
-let dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
+let dalsiMenu = 601, dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
 const minuty = (n: number) => new Date(Date.now() - n * 60000).toISOString();
 const mk = (id: number, itemId: number, name: string, price: number, qty: number, extra: Partial<DPolozka> = {}): DPolozka => ({
   id, uid: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, menuItemId: itemId, variantId: null, productId: `m:${itemId}`, name, unitPrice: price, qty,
@@ -149,6 +163,27 @@ const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partn
 export const demoPlatceDph = () => SETTINGS.vatPayer;
 
 function pridej(u: DUcet, t: any) {
+  if (t?.custom) {
+    // Volná položka (S6): název 1–80 znaků, cena 0–100 000; product_id `x:volna`. S `saveToMenu` vznikne i dlaždice v menu.
+    const nazev = String(t.custom.name ?? '').replace(/\s+/g, ' ').trim();
+    const cena = Number(t.custom.price);
+    if (!nazev || nazev.length > 80) return chyba('Název volné položky má mít 1 až 80 znaků.');
+    if (!Number.isFinite(cena) || cena < 0 || cena > 100000) return chyba('Cena volné položky je 0 až 100 000.');
+    if (t?.uid && u.items.some(p => p.uid === t.uid)) return null;
+    let menuItemId: number | null = null;
+    if (t.saveToMenu === true) {
+      const sek = KATALOG.sections.find(x => x.id === Number(t.sectionId ?? t.custom.sectionId)) ?? KATALOG.sections[0];
+      const nova = polozka(dalsiMenu++, nazev, Math.round(cena * 100) / 100, { onMenu: false });
+      sek.items.push(nova);
+      menuItemId = nova.id;
+    }
+    u.items.push({
+      id: dalsiItem++, uid: t?.uid ?? `20000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, menuItemId: menuItemId as any, variantId: null, productId: menuItemId ? `m:${menuItemId}` : 'x:volna',
+      name: nazev, unitPrice: Math.round(cena * 100) / 100, qty: Math.max(0.001, Number(t?.qty) || 1), modifiers: [], note: null, vatRate: null, discountPct: null,
+      status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null,
+    });
+    return null;
+  }
   const it = vsechnyPolozky().find(p => p.id === Number(t?.menuItemId));
   if (!it) return chyba('Položka v menu není.', 404);
   if (it.soldOut) return chyba('Položka je vyprodaná.', 409);
@@ -195,6 +230,20 @@ export function demoPosSouhrn(datum: string) {
 
 /** Stav EET tržby v ukázce: jen když EET běží (zapnuté a dokončené) „odesláno“ se zkušebním POK (-ff), jinak null. */
 zaregistrujNastaveniEet(() => ({ zapnuto: SETTINGS.eetEnabled, provozovna: SETTINGS.eetProvozovna, pokladna: SETTINGS.eetPokladna }));
+/**
+ * Ukázka schválení vedoucím (S4): sleva 100 % („zdarma“) chce PIN vedoucího; v ukázce platí PIN 123456.
+ * Skutečný server rozhoduje podle oprávnění jednajícího, tady jen předvádí celý tok (403 needs_approval → PIN → token → zopakování).
+ */
+const DEMO_PIN = '123456';
+const TOKENY = new Set<string>();
+let spatnePiny = 0, zamcenoDo = 0;
+const zadaSchvaleni = (t: any, _akce: string, pct: unknown, zdarma = false) => {
+  if (!(Number(pct) >= 100 || zdarma)) return false;
+  const tok = String(t?.schvaleni ?? '');
+  if (tok && TOKENY.delete(tok)) return false;
+  return true;
+};
+const schvaleniChyba = (akce: string) => chyba('Tohle smí jen vedoucí. Požádej ho o schválení.', 403, { code: 'needs_approval', akce });
 const demoEet = () => (demoEetRozhodnuti().aktivni ? { state: 'sent' as const, pok: 'DEMO-ff', test: true } : null);
 
 export const terminal: Obsluha = (p, k) => {
@@ -213,6 +262,7 @@ export const terminal: Obsluha = (p, k) => {
   if (r === '/state' && metoda === 'GET') {
     const otevrene = UCTY.filter(u => u.status === 'open');
     return ok({
+      teamId: 1,
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
@@ -271,6 +321,32 @@ export const terminal: Obsluha = (p, k) => {
       for (const i of vsechnyPolozky()) i.modifierGroups = i.modifierGroups.filter((x: any) => x.id !== g.id);
       return ok({ ok: true });
     }
+  }
+  if (r === '/schvaleni' && metoda === 'POST') {
+    if (Date.now() < zamcenoDo) return chyba(`Moc chybných PINů. Zkus to znovu za ${Math.ceil((zamcenoDo - Date.now()) / 1000)} s.`, 429);
+    if (String(p.telo?.pin ?? '') !== DEMO_PIN) {
+      if (++spatnePiny >= 5) { spatnePiny = 0; zamcenoDo = Date.now() + 30000; return chyba('Moc chybných PINů. Zkus to znovu za 30 s.', 429); }
+      return chyba('PIN nesedí. Zkus to znovu.', 403);
+    }
+    spatnePiny = 0;
+    const token = `demo-schvaleni-${Math.random().toString(36).slice(2, 10)}`;
+    TOKENY.add(token);
+    return ok({ token, kdo: { id: 9, jmeno: 'Petra (vedoucí)' }, plati_do: new Date(Date.now() + 60000).toISOString() });
+  }
+  if (r === '/storyous-rozdil' && metoda === 'GET') {
+    const chybi = STORYOUS.filter(x => !x.pridano);
+    return ok({ connected: STORYOUS_PRIPOJENO, chybi: chybi.length, ukazka: chybi.slice(0, 10).map(x => ({ name: x.name, category: x.category, price: x.price })), rozdilneCeny: 1 });
+  }
+  if (r === '/storyous-doplnit' && metoda === 'POST') {
+    const chybi = STORYOUS.filter(x => !x.pridano);
+    const sekce = new Set<string>();
+    for (const x of chybi) {
+      let s = KATALOG.sections.find(y => y.title === x.category);
+      if (!s) { s = { id: 10 + KATALOG.sections.length, title: x.category, position: KATALOG.sections.length, items: [] as any[] }; KATALOG.sections.push(s); sekce.add(x.category); }
+      s.items.push(polozka(dalsiMenu++, x.name, x.price, { onMenu: false }));
+      x.pridano = true;
+    }
+    return ok({ pridano: chybi.length, sekci: sekce.size });
   }
   if (r === '/day' && metoda === 'GET') return ok(den());
   if (r === '/cash-moves') {
@@ -341,7 +417,7 @@ export const terminal: Obsluha = (p, k) => {
       const status = odp?.status ?? 200;
       const telo = (odp?.telo ?? {}) as any;
       out.ok = status < 400;
-      if (!out.ok) { out.error = telo.error ?? 'Operaci se nepodařilo zapsat.'; out.status = status; return out; }
+      if (!out.ok) { out.error = telo.error ?? 'Operaci se nepodařilo zapsat.'; out.status = status; if (telo.code) out.code = telo.code; if (telo.akce) out.akce = telo.akce; return out; }
       if (telo.bill) out.billId = telo.bill.id;
       if (telo.from) { out.billId = telo.from.id; out.toBillId = telo.to?.id; }
       if (o.type === 'bill.pay') { out.number = telo.bill?.number ?? null; out.receiptUrl = telo.receiptUrl; out.change = telo.change; out.duplicate = !!telo.alreadyPaid; }
@@ -381,6 +457,7 @@ export const terminal: Obsluha = (p, k) => {
     if (!akce && metoda === 'PATCH') {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const t = p.telo ?? {};
+      if (zadaSchvaleni(t, 'sleva', t.discountPct, t.discountAmount != null ? Number(t.discountAmount) >= souhrn(u).mezisoucet : false)) return schvaleniChyba('sleva');
       if (t.void === true) { u.items.forEach(i => { i.status = 'void'; i.voidReason = String(t.reason ?? ''); }); u.status = 'void'; }
       if (t.name !== undefined) u.name = t.name ? String(t.name).slice(0, 60) : null;
       if (t.tableId !== undefined) u.tableId = t.tableId == null ? null : Number(t.tableId);
@@ -402,18 +479,17 @@ export const terminal: Obsluha = (p, k) => {
       if (!it) return chyba('Položka nenalezena.', 404);
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       if (metoda === 'DELETE' || p.telo?.void === true) {
-        // Jako server: čerstvou položku (do 2 minut) jde odebrat bez důvodu jako opravu.
-        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || (jeCerstva(it.addedAt, it.source) ? 'Oprava obsluhy' : '');
-        if (!reason) return chyba('Napiš důvod storna.');
+        // Jako server (S1): odebrání nezaplacené položky je oprava, důvod je volitelný.
+        const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || 'Oprava obsluhy';
         it.status = 'void'; it.voidReason = reason;
       } else if (metoda === 'PATCH') {
+        if (zadaSchvaleni(p.telo ?? {}, 'sleva', p.telo?.discountPct)) return schvaleniChyba('sleva');
         if (p.telo?.qty !== undefined) {
           const q = Number(p.telo.qty);
           if (!Number.isInteger(q) || q < 1 || q > 99) return chyba('Množství musí být celé číslo od 1 do 99.');
-          // Snížení je storno: chce důvod (čerstvou položku jde opravit bez něj); rozdíl zůstane jako stornovaný řádek.
+          // Snížení množství na nezaplaceném účtu je oprava: důvod je volitelný; rozdíl zůstane jako stornovaný řádek.
           if (q < it.qty) {
-            const duvod = String(p.telo?.reason ?? '').trim() || (jeCerstva(it.addedAt, it.source) ? 'Oprava obsluhy' : '');
-            if (!duvod) return chyba('Napiš důvod storna.');
+            const duvod = String(p.telo?.reason ?? '').trim() || 'Oprava obsluhy';
             u.items.push({ ...it, id: dalsiItem++, uid: `40000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, qty: it.qty - q, status: 'void', voidReason: duvod });
           }
           it.qty = q;

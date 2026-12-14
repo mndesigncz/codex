@@ -16,6 +16,7 @@ import StolyObrazovka from './StolyObrazovka';
 import UcetObrazovka from './UcetObrazovka';
 import UctenkaObrazovka from './UctenkaObrazovka';
 import StavSite from './StavSite';
+import SchvaleniOkno from './SchvaleniOkno';
 
 export type PohledTerminalu =
   | { druh: 'stoly' }
@@ -104,6 +105,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
         </div>
       </Modal>
 
+      <SchvaleniOkno pozadavek={snap.schvaleni} store={store} />
       <Toast message={hlaska?.text ?? null} tone={hlaska?.tone ?? 'ok'} id={hlaska?.id} onClose={() => { if (hlaska) store.zavriHlasku(hlaska.id); }} />
     </div>
   );

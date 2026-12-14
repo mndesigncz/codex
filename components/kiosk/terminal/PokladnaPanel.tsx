@@ -8,7 +8,7 @@ import { Icon } from '../../Icons';
 import { usePrice } from '../../CurrencyProvider';
 import { useT, useJazyk } from '@/lib/i18n/client';
 import { fmtCas } from '@/lib/i18n/format';
-import { okJson, apiMessage } from '@/lib/api';
+import { okJson, apiMessage, ApiError } from '@/lib/api';
 import { cenaZFormulare } from '@/lib/cena';
 import { novyUuid } from '@/lib/terminalKlient';
 import { naHalere, naKoruny } from '@/lib/terminalUcet';
@@ -59,8 +59,17 @@ export default function PokladnaPanel({ snap, by, jdiNaUzaverku }: { snap: Termi
   const vrat = async () => {
     if (!vratit || !duvod.trim()) return;
     setCekam(true);
+    const posli = (schvaleni?: string) => fetch(`/api/terminal/bills/${vratit.uid}/refund`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(schvaleni ? { 'X-Schvaleni': schvaleni } : {}) }, body: JSON.stringify({ reason: duvod.trim(), actingAs: by ?? undefined }),
+    }).then(okJson);
     try {
-      await fetch(`/api/terminal/bills/${vratit.uid}/refund`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: duvod.trim(), actingAs: by ?? undefined }) }).then(okJson);
+      try { await posli(); } catch (e) {
+        // Vrácení zaplaceného účtu chce oprávnění ke stornu; bez něj ho odklepne vedoucí svým PINem.
+        if (!(e instanceof ApiError) || e.data?.code !== 'needs_approval') throw e;
+        const token = await terminalStore.pozadujSchvaleni('vraceni', t('Vrácení zaplaceného účtu'));
+        if (!token) { terminalStore.hlaska(t('Bez schválení vedoucího se nic nezměnilo.'), 'bad'); setCekam(false); return; }
+        await posli(token);
+      }
       terminalStore.hlaska(t('Účet je vrácený. Vrácení se odečte z dnešní hotovosti a tržeb samo.'), 'ok');
       setVratit(null); setDuvod('');
       await Promise.all([terminalStore.nactiDen(), nactiZaplacene()]);

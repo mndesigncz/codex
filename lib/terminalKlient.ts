@@ -135,7 +135,15 @@ export interface TPolozkaMenu {
   variants: TVarianta[]; modifierGroups: TSkupina[];
 }
 export interface TSekce { id: number; title: string; position: number; items: TPolozkaMenu[] }
-export interface TKatalog { boardId: number | null; boardName: string | null; currency: string; sections: TSekce[] }
+export interface TKatalog {
+  boardId: number | null; boardName: string | null; currency: string; sections: TSekce[];
+  /** Smí jednající založit volnou položku rovnou do menu (perm menu.upravit). */
+  canAddToMenu?: boolean;
+}
+
+/** Volná položka: řádek bez dlaždice (název a cena zadá obsluha). Server ji prodá pod `x:volna`. */
+export interface VolnaPolozka { name: string; price: number; sectionId?: number | null }
+export const PRODUCT_VOLNA = 'x:volna';
 
 export const PRAZDNY_SOUHRN: SouhrnUctu = { mezisoucet: 0, sleva: 0, total: 0, radku: 0, dph: null, bezDph: null };
 
@@ -317,13 +325,13 @@ export function rozdelNaDavky(ops: readonly Op[], max = 100): { by: number | nul
   return out;
 }
 
-export interface VysledekOperace { index: number; type?: string; uid?: string | null; ok: boolean; duplicate?: boolean; error?: string; status?: number; code?: string; billId?: number; number?: number; receiptUrl?: string; change?: number }
+export interface VysledekOperace { index: number; type?: string; uid?: string | null; ok: boolean; duplicate?: boolean; error?: string; status?: number; code?: string; akce?: string; billId?: number; number?: number; receiptUrl?: string; change?: number }
 
 export interface ZpracovanaDavka {
   /** Hotové (server je provedl, nebo už provedl dřív). */
   hotove: string[];
   /** Definitivně odmítnuté (4xx): z fronty mizí, obsluha se to dozví. */
-  odmitnute: { op: Op; error: string; status: number; code?: string }[];
+  odmitnute: { op: Op; error: string; status: number; code?: string; akce?: string }[];
   /** Zůstávají ve frontě (výpadek serveru, 5xx, chybějící výsledek). */
   znovu: string[];
 }
@@ -338,7 +346,7 @@ export function zpracujDavku(poslane: readonly Op[], results: readonly VysledekO
     if (r.ok) { out.hotove.push(op.opId); return; }
     const status = Number(r.status) || 0;
     if (status >= 500 || status === 0) { out.znovu.push(op.opId); return; }
-    out.odmitnute.push({ op, error: String(r.error || 'Operaci se nepodařilo zapsat.'), status, code: r.code });
+    out.odmitnute.push({ op, error: String(r.error || 'Operaci se nepodařilo zapsat.'), status, code: r.code, akce: r.akce });
   });
   return out;
 }
@@ -418,6 +426,19 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
     }
     case 'item.add': {
       const b = ucet(op.billUid);
+      if (b && b.status === 'open' && op.custom && typeof op.custom === 'object') {
+        const c = op.custom as VolnaPolozka;
+        if (b.items.some(i => i.uid === op.uid)) return out;
+        const qty = Math.max(0.001, Number(op.qty) || 1);
+        const cena = Math.round(Number(c.price) * 100) / 100;
+        const radek: TPolozka = {
+          id: null, uid: String(op.uid), menuItemId: null, variantId: null, productId: PRODUCT_VOLNA, name: String(c.name).trim().slice(0, 80), unitPrice: cena, qty, modifiers: [],
+          note: null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: op.ts, sentAt: null,
+          lineTotal: radekCelkem({ unitPrice: cena, qty, modifiers: [], discountPct: null, status: 'active' }),
+        };
+        dej({ ...b, items: [...b.items, radek] });
+        return out;
+      }
       const p = najdiPolozku(k.katalog, op.menuItemId);
       if (!b || !p || b.status !== 'open') return out;
       if (b.items.some(i => i.uid === op.uid)) return out;
