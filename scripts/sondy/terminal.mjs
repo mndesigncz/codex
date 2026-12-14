@@ -7,6 +7,7 @@
 //   T5 Offline: výpadek spojení → pruh „Bez internetu", počet čekajících; platba hotově jde do fronty a
 //      obrazovka řekne „čeká na odeslání"; po připojení se fronta odešle a číslo účtenky dorazí.
 //   T6 QR Platba: velký QR s částkou a VS, „Zaplaceno QR".
+//   K1–K6 (kolo 2): smazání řádku bez důvodu, sleva 10 %, schválení vedoucím PINem, volná položka, násobení ×, rozdělení 1 kusu.
 //   T7 Na výšku (820 × 1180) totéž bez vodorovného posuvníku.
 //
 // Snímky (deviceScaleFactor 1) 1180 × 820 a 820 × 1180 do SONDY_SNIMKY (výchozí složka scratchpadu session).
@@ -189,6 +190,110 @@ const kategorie = (p, nazev) => p.locator('nav[aria-label="Kategorie"] button', 
   await p.screenshot({ path: SNIMKY + 'terminal-pokladna-1180x820.png' });
 
   tvrdi('T-konzole: bez chyb', chyby.length === 0, chyby.join(' | '));
+  await ctx.close();
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------
+// Kolo 2: mazání bez důvodu, sleva, schválení vedoucím, volná položka, násobení, rozdělení 1 kusu
+// ---------------------------------------------------------------------------------------------------------------
+{
+  const { ctx, p, chyby } = await otevri({ width: 1180, height: 820 });
+  const panel = p.locator('aside[aria-label="Účet"]');
+  const okno = p.locator('.terminal-okno');
+  const klidne = () => p.waitForTimeout(450);
+
+  // K1 Smazání řádku bez důvodu: Stůl 2 = Zelený čaj 165 + Domácí dort 2× 85 (335 Kč)
+  await p.getByRole('button', { name: /^Stůl 2/ }).click();
+  await p.getByRole('button', { name: 'Zaplatit' }).waitFor();
+  tvrdi('K1 poslední kus má koš místo mínusu', await panel.getByRole('button', { name: /^Odebrat položku: Zelený čaj/ }).isVisible());
+  await panel.getByRole('button', { name: /^Domácí dort/ }).first().click();
+  await okno.getByRole('button', { name: 'Odebrat', exact: true }).waitFor();
+  await klidne(); await mereni(p, 'detail řádku');
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-radek-detail-1180x820.png' });
+  await okno.getByRole('button', { name: 'Odebrat', exact: true }).click();
+  tvrdi('K1 „Odebrat“ smaže řádek rovnou, bez důvodu (zbývá 165 Kč)', await panel.getByText(cena(165)).first().isVisible() && !(await p.getByText('Důvod storna').isVisible().catch(() => false)) && await panel.locator('li').count() === 1);
+
+  // K2 Sleva 10 % na účet z viditelného tlačítka v liště
+  await p.getByRole('button', { name: 'Sleva', exact: true }).click();
+  await okno.getByRole('button', { name: '10 %', exact: true }).waitFor();
+  tvrdi('K2 sleva: rychlé volby a „Zaměstnanecká 30 %“', await okno.getByRole('button', { name: 'Zaměstnanecká 30 %' }).isVisible() && await okno.getByRole('button', { name: '50 %', exact: true }).isVisible());
+  await klidne(); await mereni(p, 'sleva');
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-sleva-1180x820.png' });
+  await okno.getByRole('button', { name: '10 %', exact: true }).click();
+  await panel.getByText('Mezisoučet').waitFor();
+  tvrdi('K2 sleva 10 %: mezisoučet 165, sleva −16,50, celkem 148,50 Kč', /165\s?Kč/.test(await panel.innerText()) && /16,50\s?Kč/.test(await panel.innerText()) && /148,50\s?Kč/.test(await panel.innerText()), await panel.innerText());
+  await p.getByRole('button', { name: /^Sleva −/ }).click();
+  await okno.getByRole('button', { name: 'Zrušit slevu' }).click();
+  tvrdi('K2 zrušení slevy vrátí 165 Kč', !(await panel.getByText('Mezisoučet').isVisible().catch(() => false)));
+
+  // K3 Schválení vedoucím: sleva 100 % na položku chce PIN (v ukázce 123456)
+  await p.getByRole('button', { name: 'Ke stolům' }).click();
+  await p.getByRole('button', { name: /^Pavel/ }).click();
+  await p.getByRole('button', { name: 'Zaplatit' }).waitFor();
+  await panel.getByRole('button', { name: /^Espresso/ }).first().click();
+  await okno.getByRole('button', { name: /^Sleva/ }).click();
+  await okno.locator('#sleva-hodnota').fill('100');
+  await okno.getByRole('button', { name: 'Dát slevu' }).click();
+  await p.getByRole('heading', { name: 'Schválit vedoucím' }).waitFor({ timeout: 8000 });
+  tvrdi('K3 okno schválení řekne, co se schvaluje a kdo to smí', /Sleva 100 % na položku Espresso/.test(await okno.innerText()) && /vedoucí nebo majitel/.test(await okno.innerText()), await okno.innerText());
+  const klavesnice = async (pin) => { for (const c of pin) await okno.getByRole('button', { name: c, exact: true }).click(); };
+  await klavesnice('000000');
+  await okno.getByRole('alert').waitFor({ timeout: 5000 });
+  tvrdi('K3 špatný PIN: srozumitelná chyba, okno zůstává', /PIN nesedí/.test(await okno.innerText()));
+  await klidne(); await mereni(p, 'schválení');
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-schvaleni-1180x820.png' });
+  await klavesnice('123456');
+  await p.getByRole('heading', { name: 'Schválit vedoucím' }).waitFor({ state: 'hidden', timeout: 8000 });
+  await panel.getByText(/Sleva 100 %/).waitFor({ timeout: 8000 });
+  tvrdi('K3 po schválení se akce provedla (sleva 100 % na řádku)', await panel.getByText(/Sleva 100 %/).isVisible());
+  await p.getByText(/Schválil\(a\): Petra/).waitFor({ timeout: 5000 });
+
+  // K4 Volná položka: dlaždice na konci kategorie i z prázdného hledání
+  await p.getByRole('button', { name: 'Ke stolům' }).click();
+  await p.getByRole('button', { name: 'Rychlý účet' }).click();
+  await p.getByRole('button', { name: 'Zaplatit' }).waitFor();
+  await p.getByRole('button', { name: 'Volná položka' }).click();
+  await okno.locator('#volna-nazev').fill('Cola 0,33');
+  await okno.locator('#volna-cena').fill('49');
+  tvrdi('K4 volná položka: přepínač „Uložit do menu“ (smí do menu)', await okno.getByText('Uložit do menu').isVisible());
+  await klidne(); await mereni(p, 'volná položka');
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-volna-1180x820.png' });
+  await okno.getByRole('button', { name: 'Přidat na účet' }).click();
+  await panel.getByText('Cola 0,33').waitFor();
+  tvrdi('K4 volná položka je na účtu za 49 Kč', await panel.getByText(cena(49)).first().isVisible());
+  await p.getByPlaceholder('Hledat v nabídce').fill('zzzx');
+  const nenasel = p.getByRole('button', { name: /Přidat „zzzx“ jako volnou položku/ });
+  tvrdi('K4 hledání bez výsledku nabídne volnou položku', await nenasel.isVisible());
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-hledani-1180x820.png' });
+  await p.getByPlaceholder('Hledat v nabídce').fill('');
+
+  // K5 Násobení: × 3, pak klepnutí na dlaždici = 3 kusy
+  await p.getByRole('button', { name: 'Násobení množství' }).click();
+  for (const c of ['3']) await p.getByRole('group', { name: 'Násobení množství' }).getByRole('button', { name: c, exact: true }).click();
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-nasobek-1180x820.png' });
+  await p.getByRole('group', { name: 'Násobení množství' }).getByRole('button', { name: 'Hotovo' }).click();
+  await kategorie(p, 'Káva').click();
+  await p.getByRole('button', { name: 'Espresso', exact: true }).click();
+  tvrdi('K5 „× 3“ + Espresso = 3 kusy (165 Kč) a násobek se vypne', await panel.getByText(cena(165)).first().isVisible() && !(await p.getByText(/Další klepnutí přidá/).isVisible().catch(() => false)));
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-ucet-barvy-1180x820.png' });
+
+  // K6 Rozdělení 1 kusu
+  await p.getByRole('button', { name: 'Ke stolům' }).click();
+  await p.getByRole('button', { name: /^Stůl 4|^Podium/ }).click();
+  await p.getByRole('button', { name: 'Zaplatit' }).waitFor();
+  await p.getByRole('button', { name: 'Rozdělit' }).click();
+  await okno.getByRole('button', { name: /^Přidat kus: Chai latte/ }).click();
+  tvrdi('K6 rozdělení: součty nového a zůstávajícího účtu', await okno.getByText('Nový účet', { exact: true }).isVisible() && /125\s?Kč/.test(await okno.innerText()), await okno.innerText());
+  await klidne(); await mereni(p, 'rozdělení');
+  await klidne(); await p.screenshot({ path: SNIMKY + 'k2-rozdel-1180x820.png' });
+  await okno.getByRole('button', { name: /^Rozdělit ·/ }).click();
+  await panel.getByText('Chai latte').waitFor();
+  tvrdi('K6 nový účet nese 1 kus Chai latte (125 Kč)', await panel.locator('li').count() === 1 && await panel.getByText(cena(125)).first().isVisible());
+  await p.getByRole('button', { name: 'Ke stolům' }).click();
+  await p.getByRole('button', { name: /^Stůl 4|^Podium/ }).first().waitFor();
+
+  tvrdi('K-konzole: bez chyb', chyby.length === 0, chyby.join(' | '));
   await ctx.close();
 }
 

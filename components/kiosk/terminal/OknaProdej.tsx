@@ -78,10 +78,11 @@ export function NasobekPanel({ hodnota, onZmena, onZavrit }: { hodnota: number; 
       <p className="text-center text-3xl font-bold tabular-nums" aria-live="polite">× {hodnota > 0 ? hodnota : '…'}</p>
       <div className="grid grid-cols-3 gap-2">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(c => <button key={c} type="button" className={kl} onClick={() => klep(c)}>{c}</button>)}
-        <button type="button" className={kl} onClick={() => onZmena(Math.floor(hodnota / 10))} aria-label={t('Smazat poslední číslici')}><span aria-hidden>⌫</span></button>
+        <span aria-hidden />
         <button type="button" className={kl} onClick={() => klep('0')}>0</button>
-        <button type="button" className={`${kl} !bg-[#16181A] !text-white`} disabled={hodnota < 2} onClick={onZavrit}>{t('Hotovo')}</button>
+        <button type="button" className={kl} onClick={() => onZmena(Math.floor(hodnota / 10))} aria-label={t('Smazat poslední číslici')}><span aria-hidden>⌫</span></button>
       </div>
+      <button type="button" className={`${kl} w-full !bg-[#16181A] !text-white text-base disabled:opacity-40`} disabled={hodnota < 2} onClick={onZavrit}>{t('Hotovo')}</button>
       <p className="t-meta text-center text-pretty">{t('Pak klepni na položku: přidá se tolik kusů.')}</p>
     </div>
   );
