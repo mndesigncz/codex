@@ -13,6 +13,7 @@ import { poznamkaRazitek } from './bonusAkce';
 import { sql, award, stampVisit, ensureProfile } from './client';
 import { clenoveSOpravnenim } from './opravneniDb';
 import { normName } from './menuPos';
+import { zdrojTrzeb } from './zdrojTrzeb';
 import { getConnection, createTableOrder, confirmTableOrder, tableOrderState, StoryousError } from './storyous';
 import { notifyUser, notifyUsers } from './push';
 import { pragueToday, pragueDayOf, parseDbTime } from './pragueTime';
@@ -132,6 +133,14 @@ export async function sendToPos(teamId: number, id: number): Promise<{ posOk: bo
           pos_state = COALESCE(${state}, pos_state), updated_at = NOW()
       WHERE id = ${id}`;
   };
+
+  // Zdroj tržeb Terminál: objednávka padne na otevřený účet stolu (položky 'guest'), ne do Storyous.
+  if ((await zdrojTrzeb(teamId)) === 'terminal') {
+    const { pridejObjednavkuNaUcet } = await import('./terminalHost');
+    const r = await pridejObjednavkuNaUcet(teamId, o as any);
+    await save(r.note, r.ok && r.billId ? `mgr-bill-${r.billId}` : null, r.ok ? 'TERMINAL' : null);
+    return { posOk: r.ok, posNote: r.note };
+  }
 
   const conn = await getConnection(teamId);
   if (!conn) {
@@ -280,6 +289,8 @@ export async function setOrderStatus(teamId: number, id: number, next: string): 
 /** Dotáhne stav z pokladny pro potvrzenou objednávku (pokladna může zamítnout). */
 export async function refreshPosState(teamId: number, order: any): Promise<string | null> {
   if (!order?.storyous_order_id || order.status !== 'confirmed') return order?.pos_state ?? null;
+  // Objednávka na účtu Terminálu nemá stav v cizí pokladně.
+  if (String(order.storyous_order_id).startsWith('mgr-')) return order.pos_state ?? null;
   try {
     const conn = await getConnection(teamId);
     if (!conn) return order.pos_state ?? null;

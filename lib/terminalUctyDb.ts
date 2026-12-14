@@ -250,7 +250,7 @@ async function stulPatriPodniku(teamId: number, tableId: number): Promise<boolea
 }
 
 /** Otevře účet (idempotentně podle uid). Opakované volání se stejným uid vrátí ten samý účet. */
-export async function otevriUcet(teamId: number, userId: number, v: { uid?: unknown; tableId?: unknown; name?: unknown; splitFrom?: number | null }): Promise<{ ok: true; bill: UcetTvar; existed: boolean } | Chyba> {
+export async function otevriUcet(teamId: number, userId: number | null, v: { uid?: unknown; tableId?: unknown; name?: unknown; splitFrom?: number | null }): Promise<{ ok: true; bill: UcetTvar; existed: boolean } | Chyba> {
   const uid = jeUuid(v.uid) ? v.uid : null;
   if (!uid) return { ok: false, status: 400, error: 'Chybí identifikátor účtu (uid).' };
   const tableId = v.tableId == null || v.tableId === '' ? null : Number(v.tableId);
@@ -258,7 +258,7 @@ export async function otevriUcet(teamId: number, userId: number, v: { uid?: unkn
   const jmeno = text(v.name, 60) || null;
   const [nove] = await sql`
     INSERT INTO terminal_bills (team_id, uid, table_id, name, status, opened_by, split_from)
-    VALUES (${teamId}, ${uid}::uuid, ${tableId}, ${jmeno}, 'open', ${userId}, ${v.splitFrom ?? null})
+    VALUES (${teamId}, ${uid}::uuid, ${tableId}, ${jmeno}, 'open', ${userId || null}, ${v.splitFrom ?? null})
     ON CONFLICT (uid) DO NOTHING RETURNING id` as any[];
   const bill = await nactiUcet(teamId, nove ? { id: Number(nove.id) } : { uid });
   if (!bill) return { ok: false, status: 409, error: 'Identifikátor účtu už patří jinému účtu.' };
@@ -293,7 +293,7 @@ export async function pridejPolozku(teamId: number, userId: number | null, ref: 
   const menuItemId = Number(v.menuItemId);
   if (!Number.isInteger(menuItemId) || menuItemId <= 0) return { ok: false, status: 400, error: 'Chybí položka z menu.' };
   const variantId = v.variantId == null || v.variantId === '' ? null : Number(v.variantId);
-  const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { ignorovatVyprodano: v.source === 'guest' });
+  const r = await vyresPolozku(teamId, menuItemId, variantId, Array.isArray(v.modifierIds) ? v.modifierIds.map(Number) : [], { host: v.source === 'guest' });
   if (!r.ok) return r;
   const p = r.polozka;
   const zdroj = v.source === 'guest' ? 'guest' : 'terminal';

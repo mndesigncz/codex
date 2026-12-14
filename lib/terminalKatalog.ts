@@ -141,12 +141,13 @@ export type VyresPolozkuVysledek =
 
 /**
  * Z id položky, varianty a příplatků sestaví řádek účtu podle databáze: název, cenu, sazbu DPH.
- * Zkontroluje, že položka patří do menu podniku a je na Terminálu, že není vyprodaná,
+ * Zkontroluje, že položka patří do menu podniku a je na Terminálu, že není vyprodaná
+ * (objednávka hosta `host`: skryté i vyprodané projdou, protože host objednával z menu, a bez volby velikosti se vezme první varianta),
  * že varianta (je-li povinná) sedí a že příplatky patří k položce a počet vyhovuje skupinám.
  */
 export async function vyresPolozku(
   teamId: number, menuItemId: number, variantId: number | null | undefined, modifierIds: number[] | null | undefined,
-  opts: { ignorovatVyprodano?: boolean } = {},
+  opts: { host?: boolean } = {},
 ): Promise<VyresPolozkuVysledek> {
   const [r] = await sql`
     SELECT i.id, i.name, i.price, i.sold_out, i.on_terminal, i.vat_rate
@@ -155,16 +156,18 @@ export async function vyresPolozku(
     JOIN menu_boards b ON b.id = s.board_id
     WHERE i.id = ${menuItemId} AND b.team_id = ${teamId}` as any[];
   if (!r) return { ok: false, error: 'Položka v menu není.', status: 404 };
-  if (r.on_terminal === false) return { ok: false, error: 'Položka se na Terminálu neprodává.', status: 409 };
-  if (r.sold_out === true && !opts.ignorovatVyprodano) return { ok: false, error: 'Položka je vyprodaná.', status: 409 };
+  if (r.on_terminal === false && !opts.host) return { ok: false, error: 'Položka se na Terminálu neprodává.', status: 409 };
+  if (r.sold_out === true && !opts.host) return { ok: false, error: 'Položka je vyprodaná.', status: 409 };
   const varianty = await sql`
     SELECT id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${menuItemId} ORDER BY position, id` as any[];
   let varianta: any = null;
   if (varianty.length) {
-    if (variantId == null) return { ok: false, error: 'Vyber velikost.', status: 400 };
-    varianta = varianty.find(v => Number(v.id) === Number(variantId));
+    // Objednávka hosta velikost nevybírá: vezme se první (základní) varianta.
+    if (variantId == null && opts.host) varianta = varianty[0];
+    else if (variantId == null) return { ok: false, error: 'Vyber velikost.', status: 400 };
+    else varianta = varianty.find(v => Number(v.id) === Number(variantId));
     if (!varianta) return { ok: false, error: 'Taková velikost u položky není.', status: 400 };
-  } else if (variantId != null) {
+  } else if (variantId != null && !opts.host) {
     return { ok: false, error: 'Položka nemá velikosti.', status: 400 };
   }
   const ids = Array.from(new Set((modifierIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0)));
