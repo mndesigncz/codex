@@ -184,6 +184,8 @@ export const terminal: Obsluha = (p, k) => {
       polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: i.note, celkem: i.lineTotal })),
       mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
   }
+  // Nahrávání certifikátu EET staví jiná větev: v ukázce endpoint neexistuje (UI ukáže „brzy“).
+  if (cesta === '/api/eet/certifikat') return chyba('Nenalezeno.', 404);
   if (!cesta.startsWith('/api/terminal')) return undefined;
   const r = cesta.slice('/api/terminal'.length);
 
@@ -248,7 +250,6 @@ export const terminal: Obsluha = (p, k) => {
       return ok({ ok: true });
     }
   }
-  if (cesta === '/api/eet/certifikat') return chyba('Nenalezeno.', 404);
   if (r === '/day' && metoda === 'GET') return ok(den());
   if (r === '/cash-moves') {
     if (metoda === 'GET') { const d = den(); return ok({ day: d.day, moves: d.moves, cashIn: d.cashIn, cashOut: d.cashOut }); }
