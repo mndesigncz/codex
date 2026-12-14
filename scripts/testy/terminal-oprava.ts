@@ -7,6 +7,8 @@ import {
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
+import { systemovaRole } from '../../lib/opravneni.ts';
+import { efektivniSystemova, TERMINAL_ZAVEDEN } from '../../lib/roleUpravy.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const mnozina = (...k: string[]) => new Set(k);
@@ -125,4 +127,14 @@ export default function ({ eq, ok }: Testy) {
   eq('L14: jiná cena je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 85 }]), true);
   eq('L14: nová varianta je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 80 }, { price: 99 }]), true);
   eq('L14: odebraná varianta je změna', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }]), true);
+
+  // --- S1/S2/S3: Barista smí slevu; stará úprava role dostane terminal.* z presetu, pozdější platí doslova
+  ok('S2: Barista má terminal.sleva', systemovaRole('barista')!.opravneni.includes('terminal.sleva'));
+  const bar = systemovaRole('barista')!;
+  const stara = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 1, upravenoAt: '2026-12-01T10:00:00Z' });
+  ok('S3: stará úprava dostane terminal.prodavat i sleva', stara.opravneni.includes('terminal.prodavat') && stara.opravneni.includes('terminal.sleva') && stara.opravneni.includes('sklad.zobrazit'));
+  const nova = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 2, upravenoAt: new Date(Date.parse(TERMINAL_ZAVEDEN) + 1000) });
+  ok('S3: pozdější úprava platí doslova (bez terminal.*)', !nova.opravneni.some(k => k.startsWith('terminal.')));
+  const nula = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 1, upravenoAt: null });
+  ok('S3: úprava bez času je stará', nula.opravneni.includes('terminal.prodavat'));
 }
