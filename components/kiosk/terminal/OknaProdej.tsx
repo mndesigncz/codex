@@ -42,7 +42,7 @@ export function VolnaPolozkaOkno({ open, navrh, sekce, vychoziSekce, smiDoMenu, 
     <Modal open={open} onClose={onClose} className="terminal-okno" size="sm" title={t('Volná položka')} subtitle={t('Prodej, který není v nabídce. Přidá se na účet hned.')}
       footer={<><Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button><Button variant="primary" onClick={uloz}>{t('Přidat na účet')}</Button></>}>
       <div className="space-y-4">
-        <Field label={t('Název')} id="volna-nazev" error={chyba.nazev}>
+        <Field label={t('Název položky')} id="volna-nazev" error={chyba.nazev}>
           <Input id="volna-nazev" autoFocus value={nazev} maxLength={80} placeholder={t('Třeba Cola 0,33')} onChange={e => { setNazev(e.target.value); setChyba(c => ({ ...c, nazev: undefined })); }} onKeyDown={e => { if (e.key === 'Enter') uloz(); }} />
         </Field>
         <Field label={t('Cena')} id="volna-cena" error={chyba.cena}>

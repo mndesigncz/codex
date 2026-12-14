@@ -94,6 +94,17 @@ const HLASKA_BEZ_DAT = 'Bez internetu a bez uložených dat. Připoj tablet k s�
 const HLASKA_BEZ_MENU = 'Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.';
 const HLASKA_BEZ_QR = 'Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.';
 const HLASKA_NEULOZENO = 'Uložení se nepovedlo.';
+const HLASKA_SCHV_ZAVRENO = 'Okno schválení už není otevřené.';
+const HLASKA_SCHV_SELHALO = 'Schválení se nepovedlo.';
+const HLASKA_SCHV_BEZ_SITE = 'Bez internetu nejde ověřit PIN. Připoj tablet k síti.';
+const HLASKA_SCHV_KDO = 'Schválil(a): {jmeno}';
+const HLASKA_SCHV_ZAMITNUTO = 'Bez schválení vedoucího se nic nezměnilo.';
+const HLASKA_SCHV_SLEVA_RADEK = 'Sleva {hodnota} na položku {nazev}';
+const HLASKA_SCHV_SLEVA_UCET = 'Sleva {hodnota} na účet';
+const HLASKA_SCHV_PRESUN = 'Přesun nebo rozdělení účtu';
+const HLASKA_SCHV_VRACENI = 'Vrácení zaplaceného účtu';
+const HLASKA_SCHV_ODEBRANI = 'Odebrání položky {nazev}';
+const HLASKA_SCHV_STORNO = 'Storno na účtu';
 
 const jeSit = (e: unknown) => !(e instanceof ApiError);
 
@@ -461,18 +472,18 @@ class TerminalStore {
   /** Ověří PIN vedoucího; při úspěchu okno zavře a předá token tomu, kdo o schválení žádal. */
   async potvrdPin(pin: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const s = this.snap.schvaleni;
-    if (!s) return { ok: false, error: tg('Okno schválení už není otevřené.') };
+    if (!s) return { ok: false, error: tg(HLASKA_SCHV_ZAVRENO) };
     try {
       const r = await fetch('/api/terminal/schvaleni', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, akce: s.akce }) }).then(okJson);
-      if (typeof r?.token !== 'string' || !r.token) return { ok: false, error: tg('Schválení se nepovedlo.') };
+      if (typeof r?.token !== 'string' || !r.token) return { ok: false, error: tg(HLASKA_SCHV_SELHALO) };
       const res = this.schvRes; this.schvRes = null;
       this.set({ schvaleni: null });
-      if (r.kdo?.jmeno) this.hlaska(tg('Schválil(a): {jmeno}', { jmeno: String(r.kdo.jmeno) }), 'ok');
+      if (r.kdo?.jmeno) this.hlaska(tg(HLASKA_SCHV_KDO, { jmeno: String(r.kdo.jmeno) }), 'ok');
       res?.(r.token);
       return { ok: true };
     } catch (e) {
       if (e instanceof ApiError) return { ok: false, error: tg(e.message) };
-      return { ok: false, error: tg('Bez internetu nejde ověřit PIN. Připoj tablet k síti.') };
+      return { ok: false, error: tg(HLASKA_SCHV_BEZ_SITE) };
     }
   }
 
@@ -486,7 +497,7 @@ class TerminalStore {
   private async schvalAOpakuj(seznam: { op: Op; akce: AkceSchvaleni }[]) {
     for (const { op, akce } of seznam) {
       const token = await this.pozadujSchvaleni(akce, popisAkce(akce, op, this.snap.ucty));
-      if (!token) { this.hlaska(tg('Bez schválení vedoucího se nic nezměnilo.'), 'bad'); void this.obnov(); continue; }
+      if (!token) { this.hlaska(tg(HLASKA_SCHV_ZAMITNUTO), 'bad'); void this.obnov(); continue; }
       this.dispatch(op.type, { ...op, schvaleni: token }, op.by);
     }
   }
@@ -648,11 +659,11 @@ function popisAkce(akce: AkceSchvaleni, op: Op, ucty: UctyPodleUid): string {
   const radek = typeof op.itemUid === 'string' ? ucty[op.billUid]?.items.find(i => i.uid === op.itemUid)?.name : undefined;
   if (akce === 'sleva') {
     const hodnota = op.discountPct != null ? `${op.discountPct} %` : op.discountAmount != null ? String(op.discountAmount) : '';
-    return radek ? tg('Sleva {hodnota} na položku {nazev}', { hodnota, nazev: radek }) : tg('Sleva {hodnota} na účet', { hodnota });
+    return radek ? tg(HLASKA_SCHV_SLEVA_RADEK, { hodnota, nazev: radek }) : tg(HLASKA_SCHV_SLEVA_UCET, { hodnota });
   }
-  if (akce === 'presun') return tg('Přesun nebo rozdělení účtu');
-  if (akce === 'vraceni') return tg('Vrácení zaplaceného účtu');
-  return radek ? tg('Odebrání položky {nazev}', { nazev: radek }) : tg('Storno na účtu');
+  if (akce === 'presun') return tg(HLASKA_SCHV_PRESUN);
+  if (akce === 'vraceni') return tg(HLASKA_SCHV_VRACENI);
+  return radek ? tg(HLASKA_SCHV_ODEBRANI, { nazev: radek }) : tg(HLASKA_SCHV_STORNO);
 }
 
 function pridejZaplacene(z: Record<string, Zaplaceno>, n: Zaplaceno): Record<string, Zaplaceno> {

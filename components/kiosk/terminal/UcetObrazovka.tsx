@@ -192,7 +192,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               <button type="button" aria-expanded={nasobekOtevreny} aria-label={nasobek > 1 ? t('Násobení: {n} kusů, zrušit', { n: nasobek }) : t('Násobení množství')}
                 onClick={() => { if (nasobek > 1 && !nasobekOtevreny) { setNasobek(0); } else setNasobekOtevreny(o => !o); }}
                 className={`shrink-0 h-12 min-w-12 px-4 rounded-full text-2xl font-bold tabular-nums transition active:scale-95 ${nasobek > 1 ? 'bg-[#C8F542] text-[#16181A]' : 'bg-black/[0.06] hover:bg-black/[0.1]'}`}>
-                <span aria-hidden>×</span>{nasobek > 1 ? ` ${nasobek}` : <span className="text-base font-semibold ml-1.5">{t('Počet')}</span>}
+                <span aria-hidden>×</span>{nasobek > 1 ? ` ${nasobek}` : <span className="text-base font-semibold ml-1.5">{t('Kusů')}</span>}
               </button>
               {nasobekOtevreny && <div className="absolute right-0 top-full mt-2 z-20"><NasobekPanel hodnota={nasobek} onZmena={setNasobek} onZavrit={() => setNasobekOtevreny(false)} /></div>}
             </div>

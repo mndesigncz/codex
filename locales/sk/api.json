@@ -300,5 +300,16 @@
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Bez internetu a bez uložených dát. Pripoj tablet k sieti.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu sa menu nedá upraviť. Skús to, keď sa tablet pripojí.",
   "Uložení se nepovedlo.": "Uloženie sa nepodarilo.",
-  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Fronta patrí inému podniku. Neodoslané operácie zostali na tablete."
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Fronta patrí inému podniku. Neodoslané operácie zostali na tablete.",
+  "Okno schválení už není otevřené.": "Okno schválenia už nie je otvorené.",
+  "Schválení se nepovedlo.": "Schválenie sa nepodarilo.",
+  "Bez internetu nejde ověřit PIN. Připoj tablet k síti.": "Bez internetu nejde overiť PIN. Pripoj tablet k sieti.",
+  "Schválil(a): {jmeno}": "Schválil(a): {jmeno}",
+  "Bez schválení vedoucího se nic nezměnilo.": "Bez schválenia vedúceho sa nič nezmenilo.",
+  "Sleva {hodnota} na položku {nazev}": "Zľava {hodnota} na položku {nazev}",
+  "Sleva {hodnota} na účet": "Zľava {hodnota} na účet",
+  "Přesun nebo rozdělení účtu": "Presun alebo rozdelenie účtu",
+  "Vrácení zaplaceného účtu": "Vrátenie zaplateného účtu",
+  "Odebrání položky {nazev}": "Odobratie položky {nazev}",
+  "Storno na účtu": "Storno na účte"
 }
