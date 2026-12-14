@@ -276,5 +276,13 @@
   "Položka je vybraná dvakrát.": "Položka je vybraná dvakrát.",
   "Vybraná položka na účtu není.": "Vybraná položka na účte nie je.",
   "Stornovanou položku nejde přesunout.": "Stornovanú položku sa nedá presunúť.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
+  "Na vrácení účtu nemáš oprávnění.": "Na vrátenie účtu nemáš oprávnenie.",
+  "Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.": "Pokladnicu už nejde premenovať: účtenky majú čísla a po zmene by rad začal od jednotky.",
+  "Položka se mezitím změnila. Načti účet znovu.": "Položka sa medzitým zmenila. Načítaj účet znova.",
+  "Snížení množství je storno, na to nemáš oprávnění.": "Zníženie množstva je storno a na to nemáš oprávnenie.",
+  "Identifikátor operace už patří jinému přesunu.": "Identifikátor operácie už patrí inému presunu.",
+  "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Účet sa medzitým zmenil. Načítaj ho znova a skús presun zopakovať.",
+  "Neplatná verze účtu.": "Neplatná verzia účtu.",
+  "Účet nemá zápis v pokladně, vrátit ho nejde.": "Účet nemá zápis v pokladnici, vrátiť ho nejde."
 }

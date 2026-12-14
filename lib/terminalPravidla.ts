@@ -205,11 +205,11 @@ export function vyberVariantu(host: boolean, variantId: number | null | undefine
 }
 
 /** Počty vybraných příplatků proti skupinám; host povinný výběr (min) nesplňuje, takže se u něj nevyžaduje. */
-export function zkontrolujPriplatky(skupiny: { id: number; min: number; max: number }[], poSkupine: ReadonlyMap<number, number>, host: boolean): string | null {
+export function zkontrolujPriplatky(skupiny: { id: number; min: number; max: number }[], poSkupine: ReadonlyMap<number, number>, host: boolean): { error: string } | null {
   for (const g of skupiny) {
     const n = poSkupine.get(g.id) ?? 0;
-    if (!host && n < (Number(g.min) || 0)) return 'Chybí povinný výběr (příplatek).';
-    if (n > Math.max(Number(g.max) || 1, 1)) return 'Vybráno víc příplatků, než je dovoleno.';
+    if (!host && n < (Number(g.min) || 0)) return { error: 'Chybí povinný výběr (příplatek).' };
+    if (n > Math.max(Number(g.max) || 1, 1)) return { error: 'Vybráno víc příplatků, než je dovoleno.' };
   }
   return null;
 }
@@ -230,4 +230,21 @@ export function pricistVraceniTerminalu(
   const c = Math.abs(b.buckets.cash), k = Math.abs(b.buckets.card), o = Math.abs(b.buckets.other);
   if (c >= k && c >= o) out.tipsCash += b.tips; else if (k >= o) out.tipsCard += b.tips; else out.tipsOther += b.tips;
   if (out.withoutTax != null) out.withoutTax = b.withoutTax != null ? out.withoutTax + b.withoutTax : null;
+}
+
+// ---- menu: změna cen variant ----------------------------------------------------------------------
+
+/**
+ * Mění odeslané varianty ceny nebo jejich sadu? Pošle-li editor `variants` beze změny (stejná sada, stejné ceny), není to změna cen
+ * a stačí `menu.upravit`; nová varianta (bez id), cizí id, chybějící varianta nebo jiná cena už chtějí `menu.ceny`.
+ */
+export function variantyMeniCeny(ulozene: { id: number; price: number }[], odeslane: { id?: unknown; price?: unknown }[]): boolean {
+  if (ulozene.length !== odeslane.length) return true;
+  const podleId = new Map(ulozene.map(v => [Number(v.id), Math.round(Number(v.price) * 100)]));
+  for (const v of odeslane) {
+    const id = Number(v.id);
+    if (!Number.isInteger(id) || !podleId.has(id)) return true;
+    if (Math.round(Number(v.price) * 100) !== podleId.get(id)) return true;
+  }
+  return false;
 }

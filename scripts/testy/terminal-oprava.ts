@@ -3,7 +3,7 @@
 import type { Testy } from './_testy.ts';
 import {
   uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
-  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
+  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
@@ -108,8 +108,8 @@ export default function ({ eq, ok }: Testy) {
   eq('M6: položka bez velikostí', vyberVariantu(true, null, []), { ok: true, variantaId: null });
   const mleko = [{ id: 1, min: 1, max: 1 }];
   eq('M6: host povinné mléko nevybral → projde', zkontrolujPriplatky(mleko, new Map(), true), null);
-  eq('M6: obsluha povinné mléko nevybrala → chyba', zkontrolujPriplatky(mleko, new Map(), false), 'Chybí povinný výběr (příplatek).');
-  eq('M6: víc příplatků než max se odmítne i hostovi', zkontrolujPriplatky(mleko, new Map([[1, 2]]), true), 'Vybráno víc příplatků, než je dovoleno.');
+  eq('M6: obsluha povinné mléko nevybrala → chyba', zkontrolujPriplatky(mleko, new Map(), false), { error: 'Chybí povinný výběr (příplatek).' });
+  eq('M6: víc příplatků než max se odmítne i hostovi', zkontrolujPriplatky(mleko, new Map([[1, 2]]), true), { error: 'Vybráno víc příplatků, než je dovoleno.' });
 
   // --- M7: kontrolní součet českého čísla účtu
   eq('M7: platné číslo s předčíslím', ibanZCeskehoUctu('19-2000145399/0800'), 'CZ6508000000192000145399');
@@ -118,4 +118,11 @@ export default function ({ eq, ok }: Testy) {
   eq('M7: ibanZVstupu to přebírá', ibanZVstupu('19-2000145389/0800'), null);
   ok('M7: součet mod 11 (číslo)', jeCeskeCisloUctuOk('', '2000145399') && !jeCeskeCisloUctuOk('', '2000145398'));
   ok('M7: prázdné předčíslí je v pořádku', jeCeskeCisloUctuOk('', '2000145399'));
+
+  // --- L14: editor menu posílá varianty vždy; beze změny nechce menu.ceny
+  const ulozene = [{ id: 1, price: 60 }, { id: 2, price: 80 }];
+  eq('L14: stejná sada a ceny není změna cen', variantyMeniCeny(ulozene, [{ id: 2, price: 80 }, { id: 1, price: 60 }]), false);
+  eq('L14: jiná cena je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 85 }]), true);
+  eq('L14: nová varianta je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 80 }, { price: 99 }]), true);
+  eq('L14: odebraná varianta je změna', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }]), true);
 }

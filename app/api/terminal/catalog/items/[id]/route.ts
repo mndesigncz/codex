@@ -8,7 +8,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import { cenaKZapisu } from '@/lib/cenaSloupce';
 import { cleanPrice } from '@/lib/menu';
 import { teloJson } from '@/lib/terminalRoute';
-import { ulozRozsireniPolozky, maVarianty } from '@/lib/terminalMenuDb';
+import { ulozRozsireniPolozky, variantyMeniCeny } from '@/lib/terminalMenuDb';
 import { zrcadliPoZmeneMenu, nactiKatalog } from '@/lib/terminalKatalog';
 
 export const dynamic = 'force-dynamic';
@@ -59,7 +59,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0 || !(await polozkaPodniku(c.teamId, id))) return NextResponse.json({ error: 'Položka v menu není.' }, { status: 404 });
   const b = await teloJson(req);
-  if (maVarianty(b) && !c.role.opravneni.has('menu.ceny')) return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
+  if (!c.role.opravneni.has('menu.ceny') && await variantyMeniCeny(c.teamId, { ...b, id })) return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
   await ulozRozsireniPolozky(c.teamId, id, b);
   await zrcadliPoZmeneMenu(c.teamId);
   const k = await nactiKatalog(c.teamId, { vse: true });

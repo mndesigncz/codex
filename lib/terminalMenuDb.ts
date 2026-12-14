@@ -1,6 +1,7 @@
 // Terminál — úpravy menu navíc: příznaky položky, varianty (velikosti), skupiny příplatků.
 // Volá je uložení menu (app/api/menu) a API Terminálu; vždy podle podniku (team_id).
 
+import { variantyMeniCeny as variantyMeniCenePravidlo } from './terminalPravidla';
 import { neon } from '@neondatabase/serverless';
 import { cleanText, cleanPrice, MAX_NAME } from './menu';
 import { cenaZDb } from './cena';
@@ -31,6 +32,19 @@ export interface RozsireniPolozky {
 /** Zda požadavek sahá do cen variant (pak je potřeba menu.ceny). */
 export function maVarianty(it: unknown): boolean {
   return Array.isArray((it as RozsireniPolozky | null)?.variants);
+}
+
+/**
+ * Mění odeslané varianty položky ceny nebo sadu variant oproti uloženým? Editor menu posílá `variants` vždy; beze změny
+ * to není důvod chtít `menu.ceny` (kdo smí jen upravovat obsah, by jinak menu s velikostmi nikdy neuložil).
+ */
+export async function variantyMeniCeny(teamId: number, it: unknown): Promise<boolean> {
+  if (!maVarianty(it)) return false;
+  const odeslane = (it as RozsireniPolozky).variants as any[];
+  const itemId = Number((it as any)?.id);
+  if (!Number.isInteger(itemId) || itemId <= 0) return odeslane.length > 0;
+  const ulozene = await sql`SELECT id, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${itemId}` as any[];
+  return variantyMeniCenePravidlo(ulozene.map(v => ({ id: Number(v.id), price: Number(v.price) })), odeslane);
 }
 
 /**

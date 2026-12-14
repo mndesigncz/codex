@@ -189,7 +189,7 @@ export async function vyresPolozku(
   }
   // Host povinné příplatky nevybírá (hostovské menu je nenabízí), jinak by každý nápoj s povinným mlékem padl.
   const chybaPriplatku = zkontrolujPriplatky(skupiny.map(g => ({ id: Number(g.id), min: Number(g.min_sel), max: Number(g.max_sel) })), poSkupine, !!opts.host);
-  if (chybaPriplatku) return { ok: false, error: chybaPriplatku, status: 400 };
+  if (chybaPriplatku) return { ok: false, error: chybaPriplatku.error, status: 400 };
   const nazev = varianta ? `${String(r.name)} – ${String(varianta.name)}` : String(r.name);
   return {
     ok: true,

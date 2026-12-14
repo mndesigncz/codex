@@ -276,5 +276,13 @@
   "Položka je vybraná dvakrát.": "Die Position ist doppelt ausgewählt.",
   "Vybraná položka na účtu není.": "Die ausgewählte Position ist nicht auf der Rechnung.",
   "Stornovanou položku nejde přesunout.": "Eine stornierte Position kann nicht verschoben werden.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um.",
+  "Na vrácení účtu nemáš oprávnění.": "Du darfst keine Rechnung zurückgeben.",
+  "Pokladnu už nejde přejmenovat: účtenky mají čísla a po změně by řada začala od jedničky.": "Die Kasse lässt sich nicht mehr umbenennen: Die Belege haben bereits Nummern und die Reihe würde bei 1 neu beginnen.",
+  "Položka se mezitím změnila. Načti účet znovu.": "Die Position hat sich inzwischen geändert. Lade die Rechnung neu.",
+  "Snížení množství je storno, na to nemáš oprávnění.": "Das Verringern der Menge ist ein Storno und dafür hast du keine Berechtigung.",
+  "Identifikátor operace už patří jinému přesunu.": "Diese Vorgangs-ID gehört bereits zu einer anderen Verschiebung.",
+  "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Die Rechnung hat sich inzwischen geändert. Lade sie neu und versuche die Verschiebung erneut.",
+  "Neplatná verze účtu.": "Ungültige Version der Rechnung.",
+  "Účet nemá zápis v pokladně, vrátit ho nejde.": "Die Rechnung hat keinen Kasseneintrag und kann nicht zurückgegeben werden."
 }

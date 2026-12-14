@@ -24,7 +24,7 @@ import { cistiAlergeny, cistiStitky } from '@/lib/alergeny';
 import { normalizeMenuTheme, zeSdilenehoVzhledu, VYCHOZI_THEME } from '@/lib/menuTheme';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { cenaKZapisu } from '@/lib/cenaSloupce';
-import { ulozRozsireniPolozky, maVarianty } from '@/lib/terminalMenuDb';
+import { ulozRozsireniPolozky, maVarianty, variantyMeniCeny } from '@/lib/terminalMenuDb';
 import { zrcadliPoZmeneMenu } from '@/lib/terminalKatalog';
 
 export const dynamic = 'force-dynamic';
@@ -263,9 +263,11 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
   }
   // Varianty (velikosti) nesou vlastní ceny: bez oprávnění k cenám je měnit nejde.
-  if (!c.role.opravneni.has('menu.ceny') && Array.isArray(body?.sections)
-    && body.sections.some((s: any) => Array.isArray(s?.items) && s.items.some((it: any) => maVarianty(it)))) {
-    return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
+  // (Editor posílá `variants` u každé položky; beze změny sady a cen to oprávnění k cenám nechce.)
+  if (!c.role.opravneni.has('menu.ceny') && Array.isArray(body?.sections)) {
+    for (const s of body.sections) for (const it of (Array.isArray(s?.items) ? s.items : [])) {
+      if (maVarianty(it) && await variantyMeniCeny(me.teamId, it)) return NextResponse.json({ error: 'Na změnu cen v menu nemáš oprávnění.' }, { status: 403 });
+    }
   }
   if (slug !== board.slug) {
     const [clash] = await sql`

@@ -85,7 +85,7 @@ const tvar = (u: DUcet) => {
   const hot = spocitejUhradu({ total: s.total, method: 'cash' });
   const zaplaceno = u.status === 'paid';
   return {
-    id: u.id, uid: u.uid, tableId: u.tableId, tableName: stul(u), name: u.name, status: u.status, number: u.number, openedAt: u.openedAt, openedBy: 1, openedByName: 'Barbora',
+    id: u.id, uid: u.uid, version: 0, tableId: u.tableId, tableName: stul(u), name: u.name, status: u.status, number: u.number, openedAt: u.openedAt, openedBy: 1, openedByName: 'Barbora',
     paidAt: u.paidAt, note: u.note, customerId: u.customerId, splitFrom: u.splitFrom, discountPct: u.discountPct, discountAmount: u.discountAmount,
     method: u.method, cashAmount: u.cashAmount, qrAmount: u.qrAmount, tendered: u.tendered, tip: u.tip, rounding: u.rounding,
     change: zaplaceno && u.tendered != null ? vratit(u.tendered, (u.cashAmount ?? 0) + (u.method === 'qr' ? 0 : u.tip)).zmena : null,
@@ -159,7 +159,7 @@ export const terminal: Obsluha = (p, k) => {
     if (!u) return chyba('Účtenka nenalezena.', 404);
     const b = tvar(u);
     return ok({ receipt: { podnik: { nazev: 'Kavárna U Lípy (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
-      polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: i.note, celkem: i.lineTotal })),
+      polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
       mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
   }
   if (!cesta.startsWith('/api/terminal')) return undefined;
@@ -208,12 +208,13 @@ export const terminal: Obsluha = (p, k) => {
   }
   if (r === '/batch' && metoda === 'POST') {
     const ops: any[] = Array.isArray(p.telo?.ops) ? p.telo.ops : [];
-    return ok({ results: ops.map((o, index) => ({ index, type: String(o?.type ?? ''), uid: o?.uid ?? o?.billUid ?? null, ok: true })), applied: ops.length, failed: 0 });
+    return ok({ results: ops.map((o, index) => ({ index, type: String(o?.type ?? ''), uid: o?.uid ?? o?.billUid ?? null, ok: true })), applied: ops.length, failed: 0, remaining: 0 });
   }
   if (r === '/bills') {
     if (metoda === 'GET') {
       if (p.q.get('status') === 'paid') {
-        const bills = UCTY.filter(u => u.status === 'paid').map(u => ({ ...tvar(u), items: undefined, itemCount: u.items.length }));
+        // Jako ostrý server: zaplacené i vrácené účty dne (vrácený má status 'void' a čas platby).
+        const bills = UCTY.filter(u => (u.status === 'paid' || u.status === 'void') && u.paidAt).map(u => ({ ...tvar(u), items: undefined, itemCount: u.items.length }));
         return ok({ day: den().day, bills });
       }
       return ok({ bills: UCTY.filter(u => u.status === 'open').map(stavUctu) });
@@ -290,7 +291,7 @@ export const terminal: Obsluha = (p, k) => {
         else { orig.qty = Math.round((orig.qty - mv.qty) * 1000) / 1000; cil.items.push({ ...orig, id: dalsiItem++, uid: `30000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, qty: mv.qty }); }
       }
       if (akce === 'move' && !u.items.some(i => i.status === 'active')) u.status = 'void';
-      return ok({ from: tvar(u), to: tvar(cil) });
+      return ok({ from: tvar(u), to: tvar(cil), duplicate: false });
     }
     if (akce === 'pay' && metoda === 'POST') {
       if (u.status !== 'open' && u.status !== 'paid') return chyba('Účet už není otevřený.', 409);
