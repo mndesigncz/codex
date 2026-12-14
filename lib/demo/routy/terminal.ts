@@ -141,6 +141,9 @@ const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partn
   receiptFooter: 'Děkujeme za návštěvu' as string | null, eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
   effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null };
 
+/** Plátce DPH podle nastavení Terminálu v ukázce (editor menu podle toho nabízí sazbu). */
+export const demoPlatceDph = () => SETTINGS.vatPayer;
+
 function pridej(u: DUcet, t: any) {
   const it = vsechnyPolozky().find(p => p.id === Number(t?.menuItemId));
   if (!it) return chyba('Položka v menu není.', 404);

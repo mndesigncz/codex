@@ -87,7 +87,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
   useEffect(() => {
     if (!smi) return;
     let zije = true;
-    fetch('/api/eet/certifikat').then(r => (r.ok ? r.json().catch(() => ({})) : Promise.reject(r.status)))
+    fetch('/api/eet/certifikat').then(okJson)
       .then(d => { if (zije) setCert({ nahran: !!(d?.nahran ?? d?.ulozen ?? d?.certificate) }); })
       .catch(() => { if (zije) setCert('brzy'); });
     return () => { zije = false; };

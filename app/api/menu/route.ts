@@ -129,7 +129,10 @@ export async function GET(request: Request) {
       })),
     });
   }
-  return NextResponse.json({ boards });
+  // Plátce DPH (Terminál): editor jen podle toho nabízí sazbu u položek. Před migrací neplátce.
+  let vatPayer = false;
+  try { const [t] = await sql`SELECT vat_payer FROM teams WHERE id = ${me.teamId}` as any[]; vatPayer = t?.vat_payer === true; } catch { /* sloupec ještě není */ }
+  return NextResponse.json({ boards, vatPayer });
 }
 
 // ---------------------------------------------------------------------------

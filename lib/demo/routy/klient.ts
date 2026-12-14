@@ -4,6 +4,7 @@
 // (lib/clenoveFiltr.ts), takže čipy segmentů, hledání i řazení v ukázce opravdu fungují.
 
 import { ok, chyba, type Obsluha } from '../typy';
+import { demoPlatceDph } from './terminal';
 import { posunDen } from '../cas';
 import { formatMoney } from '@/lib/money';
 import { normalizujFiltr, normalizujRazeni, seradCleny, splnujeFiltr, strankuj, maNarozeninyVMesici } from '@/lib/clenoveFiltr';
@@ -221,7 +222,7 @@ export const klient: Obsluha = (p, k) => {
       { id: 2, name: 'Šťastná hodina', multiplier: 2, stampBonus: 0, days: [1, 2, 3, 4, 5], hourFrom: 14, hourTill: 16, validSince: null, validTill: null, active: false },
     ], bezi: [] });
   }
-  if (cesta === '/api/menu' && p.metoda === 'GET') return ok({ boards: menuEditor() });
+  if (cesta === '/api/menu' && p.metoda === 'GET') return ok({ boards: menuEditor(), vatPayer: demoPlatceDph() });
   if (cesta === '/api/menu' && p.metoda === 'PUT') {
     const board = ulozMenuEditor(p.telo);
     if (!board) return chyba('Menu nenalezeno', 404);
