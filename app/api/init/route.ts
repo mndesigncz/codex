@@ -3523,6 +3523,42 @@ export async function GET(request: Request) {
     await ddl(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS doc_photos JSONB`);
 
 
+    // ---- EET 2.0 (zákon 180/2026 Sb.): certifikát pokladny a fronta tržeb k odeslání (lib/eet2) ----
+    // p12 a heslo jsou zašifrované přes lib/secretBox; prostredi se pozná z certifikátu při nahrání.
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS eet_certificates (
+        team_id INTEGER PRIMARY KEY,
+        p12 BYTEA NOT NULL,
+        password TEXT NOT NULL,
+        eic TEXT,
+        valid_to TIMESTAMPTZ NOT NULL,
+        prostredi TEXT NOT NULL DEFAULT 'playground',
+        uploaded_by INTEGER,
+        uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS eet_records (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bill_ref TEXT NOT NULL,
+        eic TEXT,
+        provozovna TEXT,
+        pokladna TEXT,
+        porad_cis TEXT NOT NULL,
+        dat_trzby TIMESTAMPTZ NOT NULL,
+        celk_trzba NUMERIC(12,2) NOT NULL,
+        state TEXT NOT NULL DEFAULT 'pending',
+        pok TEXT,
+        tries INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        first_sent_at TIMESTAMPTZ,
+        next_try_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (team_id, bill_ref)
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS eet_records_due ON eet_records (state, next_try_at)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS eet_records_team_state ON eet_records (team_id, state)`);
+
     // Kroky migrace, které selhaly (a byly zachyceny), ať se to pozná zvenku
     // místo tichého „ok". Prázdné pole = celé schéma prošlo.
     if (migFails.length) console.error('init: kroků selhalo', migFails.length, migFails);
