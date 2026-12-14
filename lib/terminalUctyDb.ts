@@ -130,7 +130,8 @@ function souhrnZ(bill: any, polozky: PolozkaUctu[], n: NastaveniTerminalu): Souh
   return souhrnUctu({
     radky: polozky.map(radekZPolozky),
     sleva: { pct: bill.discount_pct != null ? Number(bill.discount_pct) : null, castka: bill.discount_amount != null ? Number(bill.discount_amount) : null },
-    platceDph: n.vatPayer, vychoziDph: VYCHOZI_DPH,
+    // Zaplacený účet drží stav DPH z okamžiku platby (přepnutí plátcovství zpětně nemění účtenky).
+    platceDph: bill.status !== 'open' && bill.vat_payer != null ? bill.vat_payer === true : n.vatPayer, vychoziDph: VYCHOZI_DPH,
   });
 }
 
@@ -151,7 +152,7 @@ export function tvarUctu(bill: any, itemRows: any[], n: NastaveniTerminalu): Uce
     method: bill.method ?? null, cashAmount: bill.cash_amount != null ? Number(bill.cash_amount) : null,
     qrAmount: bill.qr_amount != null ? Number(bill.qr_amount) : null, tendered,
     tip: cislo(bill.tip), rounding: cislo(bill.rounding),
-    change: zaplaceno && tendered != null ? vratit(tendered, hotovoCelkem).zmena : null,
+    change: zaplaceno && tendered != null ? (hotovoCelkem > 0 ? vratit(tendered, hotovoCelkem).zmena : 0) : null,
     receiptToken: zaplaceno ? (bill.receipt_token ?? null) : null,
     items: polozky, summary: souhrn, cashDue: hot.hotove, cashRounding: hot.zaokrouhleni,
     total: zaplaceno && bill.total != null ? Number(bill.total) : null,
@@ -678,6 +679,10 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
 
 export interface PlatbaVstup {
   method?: unknown; cash?: unknown; qr?: unknown; tendered?: unknown; tip?: unknown; customerId?: unknown;
+  /** Verze účtu, kterou obsluha viděla (`bill.version`). Bez ní se vezme verze přečtená na začátku platby. Nesedí = 409. */
+  version?: unknown;
+  /** Čas platby z tabletu (ISO), pro offline platby: nejvýš 24 h zpět a 5 min dopředu, jinak platí čas serveru. */
+  paidAt?: unknown;
 }
 
 export interface VysledekPlatby {
@@ -686,10 +691,12 @@ export interface VysledekPlatby {
   loyalty: { ok: boolean; message?: string; error?: string } | null;
 }
 
+/** Nejvyšší částka v jednom poli platby (sloupce jsou NUMERIC(12,2); větší hodnota by shodila celou transakci). */
+const PLATBA_MAX = 10_000_000;
 const peniz = (v: unknown): number | null => {
   if (v === undefined || v === null || v === '') return null;
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN;
+  return Number.isFinite(n) && n >= 0 && n <= PLATBA_MAX ? Math.round(n * 100) / 100 : NaN;
 };
 
 /**
@@ -705,6 +712,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
     return { ok: true, bill, alreadyPaid: true, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
   }
   if (b.status !== 'open') return { ok: false, status: 409, error: 'Účet už není otevřený.' };
+  // Verzi účtu čteme PŘED položkami: kdyby se položky změnily mezi čtením a platbou, verze nebude sedět a platba spadne na 409.
   const polozkyRows = (await polozkyUctu(teamId, Number(b.id)));
   const polozky = polozkyRows.map(mapPolozka);
   const aktivni = polozky.filter(p => p.status === 'active');
@@ -732,9 +740,14 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
 
   const token = randomBytes(24).toString('base64url');
   const registr = pokladnaTymu(n);
-  const kdy = new Date();
+  // Čas platby: z tabletu, když je rozumný (offline platba patří do dne, kdy proběhla, ne do dne synchronizace).
+  const cas = casPlatby(v.paidAt, new Date(), b.opened_at ? new Date(iso(b.opened_at) ?? '') : null);
+  const kdy = cas.kdy;
   const kdyIso = kdy.toISOString();
   const den = businessDayOf(kdy) || kdyIso.slice(0, 10);
+  const ocekavanaVerze = v.version === undefined || v.version === null || v.version === '' ? Number(b.version) || 0 : Number(v.version);
+  if (!Number.isInteger(ocekavanaVerze)) return { ok: false, status: 400, error: 'Neplatná verze účtu.' };
+  const platceDph = n.vatPayer;
   const billId = Number(b.id);
   const posId = `mgr-${billId}`;
 
@@ -761,16 +774,15 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const celkemSleva = naKoruny(polozkaSlevaCelkem + slevaUctuH);
   const metodaPos = method;
   const jenQr = method === 'qr';
-  const aktivnichPoloZek = aktivni.length;
 
   const vysledky = await sql.transaction([
-    // 1) účet → zaplacen (jen když je ještě otevřený a nezměnily se položky)
+    // 1) účet → zaplacen: jen když je ještě otevřený a jeho verze je ta, ze které se počítala částka (každá změna účtu verzi zvedá)
     sql`
       UPDATE terminal_bills SET status = 'paid', paid_at = ${kdyIso}::timestamp, paid_by = ${userId}, method = ${method},
         cash_amount = ${uh.hotove}, qr_amount = ${uh.qr}, tendered = ${tendered}, tip = ${uh.spropitne}, rounding = ${uh.zaokrouhleni},
-        total = ${uh.uctovano}, receipt_token = ${token}, register = ${registr}, customer_id = ${customerId}
-      WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open'
-        AND (SELECT COUNT(*) FROM terminal_bill_items i WHERE i.bill_id = ${billId} AND i.team_id = ${teamId} AND i.status = 'active') = ${aktivnichPoloZek}
+        total = ${uh.uctovano}, receipt_token = ${token}, register = ${registr}, customer_id = ${customerId}, vat_payer = ${platceDph}::boolean,
+        version = version + 1
+      WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' AND version = ${ocekavanaVerze}::int
       RETURNING id`,
     // 2) číslo účtenky: souvislá řada; čítač se zvedne jen pro účet, který právě tahle transakce zaplatila
     sql`
@@ -809,7 +821,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const bill = (await nactiUcet(teamId, { id: billId }, n))!;
   if (!vyhral) {
     if (bill.status === 'paid') return { ok: true, bill, alreadyPaid: true, change: bill.change ?? 0, receiptUrl: `/u/${bill.receiptToken}`, loyalty: null };
-    return { ok: false, status: 409, error: 'Účet se mezitím změnil. Načti ho znovu a zkus platbu zopakovat.' };
+    return { ok: false, status: 409, error: 'Účet se mezitím změnil. Načti ho znovu a zkus platbu zopakovat.', code: 'bill_changed' };
   }
 
   // Po zaplacení: věrnost (nikdy neshodí platbu) a odpis skladu (na pozadí).
@@ -829,7 +841,8 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
     catch { await runPosSync(teamId, null, true); }
   } catch { /* odpis dožene tik nebo cron */ }
 
-  const zmena = tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0;
+  // Při platbě bez hotovosti (QR) se nic nevrací, ať `tendered` nevyjde jako „vrátit celou částku“.
+  const zmena = tendered != null && uh.hotoveCelkem > 0 ? vratit(tendered, uh.hotoveCelkem).zmena : 0;
   return { ok: true, bill, alreadyPaid: false, change: zmena, receiptUrl: `/u/${token}`, loyalty };
 }
 
@@ -913,7 +926,7 @@ export interface VerejnaUctenka {
   paticka: string | null; vracena: boolean;
 }
 
-/** Účtenka podle tokenu (24+ náhodných znaků). Jen to, co patří na papír: žádná jména obsluhy ani hosta. */
+/** Účtenka podle tokenu (24+ náhodných znaků). Jen to, co patří na papír: žádná jména obsluhy ani hosta, ani poznámky k položkám (jména, alergie). */
 export async function verejnaUctenka(token: string): Promise<VerejnaUctenka | null> {
   if (!/^[A-Za-z0-9_-]{24,64}$/.test(token)) return null;
   const [b] = await sql`SELECT * FROM terminal_bills WHERE receipt_token = ${token} AND status IN ('paid', 'void') AND paid_at IS NOT NULL` as any[];
@@ -925,8 +938,8 @@ export async function verejnaUctenka(token: string): Promise<VerejnaUctenka | nu
   return {
     podnik: { nazev: n.nazev, ico: n.ico, dic: n.dic, adresa: n.adresa },
     cislo: bill.number, zaplaceno: bill.paidAt, mena: n.mena, metoda: bill.method,
-    polozky: aktivni.map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: i.note, celkem: i.lineTotal })),
+    polozky: aktivni.map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
     mezisoucet: bill.summary.mezisoucet, sleva: bill.summary.sleva, zaokrouhleni: bill.rounding, spropitne: bill.tip,
-    celkem: bill.total ?? bill.summary.total, dph: n.vatPayer ? bill.summary.dph : null, paticka: n.receiptFooter, vracena: b.status === 'void',
+    celkem: bill.total ?? bill.summary.total, dph: bill.summary.dph, paticka: n.receiptFooter, vracena: b.status === 'void',
   };
 }

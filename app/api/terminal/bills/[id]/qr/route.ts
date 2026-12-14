@@ -26,10 +26,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const sp = new URL(req.url).searchParams;
   const qrQuery = sp.get('qr');
   const tip = Number(sp.get('tip') ?? 0) || 0;
+  if (!(tip >= 0 && tip <= 10_000_000) || (qrQuery && !(Number(qrQuery) >= 0 && Number(qrQuery) <= 10_000_000))) return NextResponse.json({ error: 'Částka není platná.' }, { status: 400 });
   const uh = spocitejUhradu({ total: bill.summary.total, method: qrQuery ? 'mixed' : 'qr', qr: qrQuery ? Number(qrQuery) : null, tip, rezim: n.cashRounding });
   if (!uh.ok || !(uh.qrCelkem > 0)) return NextResponse.json({ error: uh.error ?? 'Účet nemá co platit.' }, { status: uh.ok ? 400 : 400 });
   const zprava = `UCET ${bill.id}`;
-  const spayd = sestavSpayd({ iban, castka: uh.qrCelkem, vs: bill.id, zprava, prijemce: n.payAccountName || n.nazev, mena: n.mena });
+  let spayd: string;
+  try { spayd = sestavSpayd({ iban, castka: uh.qrCelkem, vs: bill.id, zprava, prijemce: n.payAccountName || n.nazev, mena: n.mena }); }
+  catch (e) { return NextResponse.json({ error: e instanceof Error && e.message ? e.message : 'QR Platbu se nepodařilo sestavit.' }, { status: 400 }); }
   const svg = await QRCode.toString(spayd, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
   if (sp.get('format') === 'json') return NextResponse.json({ spayd, amount: uh.qrCelkem, vs: String(bill.id), message: zprava, svg });
   return new NextResponse(svg, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' } });
