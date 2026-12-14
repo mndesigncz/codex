@@ -276,5 +276,9 @@
   "Položka je vybraná dvakrát.": "The item is selected twice.",
   "Vybraná položka na účtu není.": "The selected item is not on the bill.",
   "Stornovanou položku nejde přesunout.": "A voided item can't be moved.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "The Terminal is not enabled. Switch the revenue source in the Terminal settings.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Without internet and a saved payee account the QR cannot be created. Cash payment still works.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "No internet and no saved data. Connect the tablet to a network.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "The menu cannot be edited without internet. Try again once the tablet is online.",
+  "Uložení se nepovedlo.": "Saving failed."
 }

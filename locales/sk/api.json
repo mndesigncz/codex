@@ -276,5 +276,9 @@
   "Položka je vybraná dvakrát.": "Položka je vybraná dvakrát.",
   "Vybraná položka na účtu není.": "Vybraná položka na účte nie je.",
   "Stornovanou položku nejde přesunout.": "Stornovanú položku sa nedá presunúť.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminál nie je zapnutý. Zdroj tržieb prepni v nastaveniach Terminálu.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Bez internetu a bez uloženého účtu príjemcu sa QR nedá vytvoriť. Platba hotovosťou ide ďalej.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Bez internetu a bez uložených dát. Pripoj tablet k sieti.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu sa menu nedá upraviť. Skús to, keď sa tablet pripojí.",
+  "Uložení se nepovedlo.": "Uloženie sa nepodarilo."
 }

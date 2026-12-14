@@ -80,6 +80,12 @@ export type VysledekPlatby =
   | { druh: 'ceka'; zaplaceno: Zaplaceno }
   | { druh: 'chyba'; text: string };
 
+// Hlášky, které tablet skládá sám (ne server). Přes tg() a ve slovníku `api` — kontrola překladů je čte z HLASKA_*.
+const HLASKA_BEZ_DAT = 'Bez internetu a bez uložených dat. Připoj tablet k síti.';
+const HLASKA_BEZ_MENU = 'Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.';
+const HLASKA_BEZ_QR = 'Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.';
+const HLASKA_NEULOZENO = 'Uložení se nepovedlo.';
+
 const jeSit = (e: unknown) => !(e instanceof ApiError);
 
 function cist(): any | null {
@@ -222,7 +228,7 @@ class TerminalStore {
       this.set({ stav, katalog, ucty, nacteno: true, nacitam: false, chyba: null, offline: false });
       void this.nactiQrZaklad();
     } catch (e) {
-      if (jeSit(e)) { this.set({ offline: true, nacitam: false, chyba: this.snap.nacteno ? null : tg('Bez internetu a bez uložených dat. Připoj tablet k síti.') }); return; }
+      if (jeSit(e)) { this.set({ offline: true, nacitam: false, chyba: this.snap.nacteno ? null : tg(HLASKA_BEZ_DAT) }); return; }
       const text = e instanceof ApiError ? tg(e.message) : tg('Načtení se nepovedlo.');
       this.set({ nacitam: false, offline: false, chyba: this.snap.nacteno ? null : text });
       if (this.snap.nacteno) this.hlaska(text, 'bad');
@@ -367,8 +373,8 @@ class TerminalStore {
       this.set({ katalog, offline: false });
       return true;
     } catch (e) {
-      if (jeSit(e)) { this.set({ offline: true }); this.hlaska(tg('Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.'), 'bad'); }
-      else this.hlaska(e instanceof ApiError ? tg(e.message) : tg('Uložení se nepovedlo.'), 'bad');
+      if (jeSit(e)) { this.set({ offline: true }); this.hlaska(tg(HLASKA_BEZ_MENU), 'bad'); }
+      else this.hlaska(e instanceof ApiError ? tg(e.message) : tg(HLASKA_NEULOZENO), 'bad');
       return false;
     }
   }
@@ -381,7 +387,7 @@ class TerminalStore {
   async qr(b: TUcet, castka: number | null, tip: number): Promise<{ spayd: string; vs: string; offline: boolean } | { chyba: string; kod?: string }> {
     const cast = castka ?? b.summary.total;
     const lokalne = (): { spayd: string; vs: string; offline: boolean } | { chyba: string } => {
-      if (!this.qrZaklad) return { chyba: tg('Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.') };
+      if (!this.qrZaklad) return { chyba: tg(HLASKA_BEZ_QR) };
       try { return { spayd: spaydProUcet(this.qrZaklad, Math.round((cast + tip) * 100) / 100, b), vs: variabilniSymbol(b), offline: true }; } catch (e) { return { chyba: tg((e as Error).message) }; }
     };
     // Účet ještě není na serveru, nebo má neodeslané změny: částka na serveru by nesedla, QR si složí tablet.

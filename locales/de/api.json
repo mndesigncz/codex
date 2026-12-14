@@ -276,5 +276,9 @@
   "Položka je vybraná dvakrát.": "Die Position ist doppelt ausgewählt.",
   "Vybraná položka na účtu není.": "Die ausgewählte Position ist nicht auf der Rechnung.",
   "Stornovanou položku nejde přesunout.": "Eine stornierte Position kann nicht verschoben werden.",
-  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um."
+  "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Das Terminal ist nicht aktiviert. Stellen Sie die Umsatzquelle in den Terminal-Einstellungen um.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Ohne Internet und ohne gespeichertes Empfängerkonto lässt sich der QR nicht erzeugen. Barzahlung geht weiter.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Kein Internet und keine gespeicherten Daten. Verbinde das Tablet mit dem Netz.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Ohne Internet lässt sich das Menü nicht bearbeiten. Versuche es, sobald das Tablet verbunden ist.",
+  "Uložení se nepovedlo.": "Speichern fehlgeschlagen."
 }
