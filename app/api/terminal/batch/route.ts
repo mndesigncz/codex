@@ -28,7 +28,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
-import { teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
+import { smiUpravitMenu, teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
 import { rozpocetDavky } from '@/lib/terminalPravidla';
 
 export const dynamic = 'force-dynamic';
@@ -57,9 +57,11 @@ export async function POST(req: Request) {
   // Storno, slevu a přesun rozhoduje role jednající osoby (za tabletem odpíchnutý člověk), ne účet tabletu.
   // Jednající se určuje PER OPERACE (`actingAs` operace, jinak dávky); stejná osoba se zjišťuje jen jednou.
   const kdoCache = new Map<string, ReturnType<typeof kdoJedna>>();
-  const kdoPro = (acting: unknown) => {
+  const kdoPro = (acting: unknown, schvaleni?: unknown) => {
+    // Operace se schválením vedoucím (jednorázový token) se nesdílí s ostatními.
+    if (typeof schvaleni === 'string' && schvaleni) return kdoJedna(c, req, acting, schvaleni);
     const k = String(acting ?? '');
-    if (!kdoCache.has(k)) kdoCache.set(k, kdoJedna(c, req, acting));
+    if (!kdoCache.has(k)) kdoCache.set(k, kdoJedna(c, req, acting, undefined, false));
     return kdoCache.get(k)!;
   };
   const rozpocet = rozpocetDavky(Date.now());
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
   for (let i = 0; i < ops.length; i++) {
     if (!rozpocet.smiPokracovat()) { timedOut = true; break; }
     const o = ops[i] ?? {};
-    const { user, prava: p } = await kdoPro(o.actingAs ?? b.actingAs);
+    const { user, prava: p } = await kdoPro(o.actingAs ?? b.actingAs, o.schvaleni);
     const pokladna = p.pokladna;
     const out: any = { index: i, type: String(o.type ?? ''), uid: jeUuid(o.uid) ? o.uid : (jeUuid(o.billUid) ? o.billUid : null), ok: false };
     let hotovo = false;
@@ -79,7 +81,7 @@ export async function POST(req: Request) {
         case 'bill.open': { r = await otevriUcet(c.teamId, user, o); if (r.ok) { out.duplicate = r.existed; out.billId = r.bill.id; } break; }
         case 'item.add': {
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
-          r = await pridejPolozku(c.teamId, user, ucet, { ...o, source: 'terminal' });
+          r = await pridejPolozku(c.teamId, user, ucet, { ...o, source: 'terminal', smiDoMenu: o.saveToMenu === true ? await smiUpravitMenu(c, user) : false });
           if (r.ok) { out.duplicate = r.duplicate; out.billId = r.bill.id; }
           break;
         }
@@ -98,7 +100,7 @@ export async function POST(req: Request) {
         }
         case 'bill.move':
         case 'bill.split': {
-          if (!p.presun) { r = { ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.' }; break; }
+          if (!p.presun) { r = { ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.', code: 'needs_approval', akce: 'presun' }; break; }
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
           r = await presunNaUcet(c.teamId, user, ucet, o, o.type === 'bill.split' ? 'split' : 'move');
           if (r.ok) { out.billId = r.from.id; out.toBillId = r.to.id; out.duplicate = r.duplicate; }
@@ -119,7 +121,7 @@ export async function POST(req: Request) {
         default: r = { ok: false, status: 400, error: 'Neznámá operace.' };
       }
       out.ok = !!r.ok;
-      if (!r.ok) { out.error = r.error; out.status = r.status; if (r.code) out.code = r.code; }
+      if (!r.ok) { out.error = r.error; out.status = r.status; if (r.code) out.code = r.code; if (r.akce) out.akce = r.akce; }
     })().then(() => { hotovo = true; }, (e) => {
       hotovo = true;
       console.error('terminal/batch', o?.type, e);

@@ -29,7 +29,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const ref = refZAdresy((await params).id);
   if (!ref) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
   const b = await teloJson(req);
-  const kdo = await kdoJedna(c, req, b.actingAs);
+  const kdo = await kdoJedna(c, req, b.actingAs, b.schvaleni);
   const r = await upravUcet(c.teamId, kdo.user, ref, b, kdo.prava);
   if (!r.ok) return odpoved(r);
   return NextResponse.json({ bill: r.bill });

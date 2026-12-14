@@ -279,7 +279,6 @@
   "Terminál není zapnutý. Zdroj tržeb přepni v nastavení Terminálu.": "Terminal nie jest włączony. Przełącz źródło przychodów w ustawieniach Terminala.",
   "Na vrácení účtu nemáš oprávnění.": "Nie masz uprawnień do zwrotu rachunku.",
   "Položka se mezitím změnila. Načti účet znovu.": "Pozycja zmieniła się w międzyczasie. Wczytaj rachunek ponownie.",
-  "Snížení množství je storno, na to nemáš oprávnění.": "Zmniejszenie ilości to storno, a nie masz do tego uprawnień.",
   "Identifikátor operace už patří jinému přesunu.": "Ten identyfikator operacji należy już do innego przeniesienia.",
   "Účet se mezitím změnil. Načti ho znovu a zkus přesun zopakovat.": "Rachunek zmienił się w międzyczasie. Wczytaj go ponownie i spróbuj przenieść jeszcze raz.",
   "Neplatná verze účtu.": "Nieprawidłowa wersja rachunku.",
@@ -300,5 +299,14 @@
   "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Brak internetu i zapisanych danych. Połącz tablet z siecią.",
   "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu nie można edytować menu. Spróbuj, gdy tablet się połączy.",
   "Uložení se nepovedlo.": "Zapis się nie udał.",
-  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Kolejka należy do innego lokalu. Niewysłane operacje zostały na tablecie."
+  "Fronta patří jinému podniku. Neodeslané operace zůstaly na tabletu.": "Kolejka należy do innego lokalu. Niewysłane operacje zostały na tablecie.",
+  "Neznámá akce ke schválení.": "Nieznana akcja do zatwierdzenia.",
+  "PIN musí mít 4 až 6 číslic.": "PIN musi mieć od 4 do 6 cyfr.",
+  "Nesprávný PIN, nebo osoba nemá oprávnění.": "Błędny PIN albo osoba nie ma uprawnień.",
+  "Schválení teď nejde vydat.": "Zatwierdzenia nie można teraz wystawić.",
+  "Název volné položky musí mít 1 až 80 znaků.": "Nazwa pozycji dowolnej musi mieć od 1 do 80 znaków.",
+  "Cena volné položky musí být od 0 do 100 000.": "Cena pozycji dowolnej musi mieścić się w przedziale od 0 do 100 000.",
+  "Pro novou položku není v menu žádná kategorie.": "Dla nowej pozycji nie ma w menu żadnej kategorii.",
+  "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminal nie ma żadnego menu. Utwórz menu w sekcji klienta.",
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Kasa Storyous nie jest połączona. Połącz ją w Ustawieniach."
 }

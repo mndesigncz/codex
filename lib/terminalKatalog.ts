@@ -7,7 +7,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
-import { vyberVariantu, zkontrolujPriplatky } from './terminalPravidla';
+import { vyberVariantu, zkontrolujPriplatky, idProduktu } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -34,6 +34,7 @@ export interface KatalogPolozka {
 export interface KatalogOddil { id: number; title: string; position: number; items: KatalogPolozka[] }
 export interface Katalog { boardId: number | null; boardName: string | null; currency: string; sections: KatalogOddil[] }
 
+export { idProduktu };
 export const produktPolozky = (itemId: number) => `m:${itemId}`;
 export const produktVarianty = (itemId: number, variantId: number) => `m:${itemId}:v${variantId}`;
 
@@ -63,14 +64,14 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
     WHERE b.id = ${board.id} AND b.team_id = ${teamId}
     ORDER BY s.position, s.id` as any[];
   const items = await sql`
-    SELECT i.id, i.section_id, i.name, i.price, i.description, i.sold_out, i.position, i.on_terminal, i.on_menu, i.color, i.vat_rate
+    SELECT i.id, i.section_id, i.name, i.price, i.description, i.sold_out, i.position, i.on_terminal, i.on_menu, i.color, i.vat_rate, i.pos_product_id
     FROM menu_items i
     JOIN menu_sections s ON s.id = i.section_id
     JOIN menu_boards b ON b.id = s.board_id
     WHERE b.id = ${board.id} AND b.team_id = ${teamId} AND (${!!opts.vse} OR i.on_terminal = TRUE)
     ORDER BY i.position, i.id` as any[];
   const varianty = await sql`
-    SELECT v.id, v.item_id, v.name, v.price FROM menu_item_variants v
+    SELECT v.id, v.item_id, v.name, v.price, v.pos_product_id FROM menu_item_variants v
     WHERE v.team_id = ${teamId} ORDER BY v.position, v.id` as any[];
   const skupiny = await sql`
     SELECT l.item_id, g.id, g.name, g.min_sel, g.max_sel FROM menu_item_modifier_groups l
@@ -89,7 +90,7 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
   for (const v of varianty) {
     const it = Number(v.item_id);
     (varPoPolozce.get(it) ?? varPoPolozce.set(it, []).get(it)!).push({
-      id: Number(v.id), name: String(v.name), price: cenaZDb(v.price) ?? 0, productId: produktVarianty(it, Number(v.id)),
+      id: Number(v.id), name: String(v.name), price: cenaZDb(v.price) ?? 0, productId: idProduktu(v.pos_product_id, produktVarianty(it, Number(v.id))),
     });
   }
   const skPoPolozce = new Map<number, KatalogSkupina[]>();
@@ -113,7 +114,7 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
       onTerminal: r.on_terminal !== false, onMenu: r.on_menu !== false,
       color: r.color ? String(r.color) : null,
       vatRate: r.vat_rate != null ? Number(r.vat_rate) : null,
-      productId: produktPolozky(id),
+      productId: idProduktu(r.pos_product_id, produktPolozky(id)),
       variants: vs,
       modifierGroups: skPoPolozce.get(id) ?? [],
     };
@@ -154,7 +155,7 @@ export async function vyresPolozku(
   opts: { host?: boolean } = {},
 ): Promise<VyresPolozkuVysledek> {
   const [r] = await sql`
-    SELECT i.id, i.name, i.price, i.sold_out, i.on_terminal, i.vat_rate
+    SELECT i.id, i.name, i.price, i.sold_out, i.on_terminal, i.vat_rate, i.pos_product_id
     FROM menu_items i
     JOIN menu_sections s ON s.id = i.section_id
     JOIN menu_boards b ON b.id = s.board_id
@@ -163,7 +164,7 @@ export async function vyresPolozku(
   if (r.on_terminal === false && !opts.host) return { ok: false, error: 'Položka se na Terminálu neprodává.', status: 409 };
   if (r.sold_out === true && !opts.host) return { ok: false, error: 'Položka je vyprodaná.', status: 409 };
   const varianty = await sql`
-    SELECT id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${menuItemId} ORDER BY position, id` as any[];
+    SELECT id, name, price, pos_product_id FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${menuItemId} ORDER BY position, id` as any[];
   // Objednávka hosta velikost nevybírá (hostovské menu ukazuje jen základní cenu): bez volby se účtuje právě ta cena,
   // kterou host viděl (menu_items.price), bez varianty. Když host velikost pošle, platí jako u obsluhy.
   const volba = vyberVariantu(!!opts.host, variantId, varianty.map(v => Number(v.id)));
@@ -195,7 +196,7 @@ export async function vyresPolozku(
     ok: true,
     polozka: {
       menuItemId, variantId: varianta ? Number(varianta.id) : null,
-      productId: varianta ? produktVarianty(menuItemId, Number(varianta.id)) : produktPolozky(menuItemId),
+      productId: varianta ? idProduktu(varianta.pos_product_id, produktVarianty(menuItemId, Number(varianta.id))) : idProduktu(r.pos_product_id, produktPolozky(menuItemId)),
       name: nazev, unitPrice: cenaZDb(varianta ? varianta.price : r.price) ?? 0,
       vatRate: r.vat_rate != null ? Number(r.vat_rate) : null,
       modifiers: vybrane,
@@ -216,8 +217,8 @@ export async function zrcadliKatalog(teamId: number): Promise<{ produktu: number
   for (const s of k.sections) {
     for (const p of s.items) {
       if (p.variants.length) {
-        for (const v of p.variants) { ids.push(v.productId); nazvy.push(`${p.name} – ${v.name}`); kategorie.push(s.title); ceny.push(v.price); dph.push(p.vatRate); }
-      } else { ids.push(p.productId); nazvy.push(p.name); kategorie.push(s.title); ceny.push(p.price); dph.push(p.vatRate); }
+        for (const v of p.variants) { if (!v.productId.startsWith('m:')) continue; ids.push(v.productId); nazvy.push(`${p.name} – ${v.name}`); kategorie.push(s.title); ceny.push(v.price); dph.push(p.vatRate); }
+      } else if (p.productId.startsWith('m:')) { ids.push(p.productId); nazvy.push(p.name); kategorie.push(s.title); ceny.push(p.price); dph.push(p.vatRate); }
     }
   }
   if (ids.length) {

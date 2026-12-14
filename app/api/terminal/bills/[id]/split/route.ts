@@ -1,5 +1,5 @@
 // Terminál: rozdělení účtu (vybrané položky do nového účtu u téhož stolu) — terminal.presun.
-//   POST { items: [{ id | uid, qty? }], newBillUid?, name? }   `newBillUid` je zároveň uid operace: opakování nic nepřesune podruhé.
+//   POST { items: [{ id | uid, qty? }] | lines: [{ itemUid, qty }] | itemUids: [uid], newBillUid?, name?, schvaleni? }   `newBillUid` je zároveň uid operace: opakování nic nepřesune podruhé.
 // Položka s menším množstvím, než je na účtu, se rozdělí na dva řádky. Zdrojový účet zůstává otevřený.
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -19,8 +19,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ref = refZAdresy((await params).id);
   if (!ref) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
   const b = await teloJson(req);
-  const kdo = await kdoJedna(c, req, b.actingAs);
-  if (!kdo.prava.presun) return NextResponse.json({ error: 'Na přesun a rozdělení účtu nemáš oprávnění.' }, { status: 403 });
+  const kdo = await kdoJedna(c, req, b.actingAs, b.schvaleni);
+  if (!kdo.prava.presun) return odpoved({ ok: false, status: 403, error: 'Na přesun a rozdělení účtu nemáš oprávnění.', code: 'needs_approval', akce: 'presun' });
   const r = await presunNaUcet(c.teamId, kdo.user, ref, b, 'split');
   if (!r.ok) return odpoved(r);
   return NextResponse.json({ from: r.from, to: r.to, duplicate: r.duplicate });

@@ -39,6 +39,19 @@ export interface UpravaRole {
   nazev: string | null;
   popis: string | null;
   verze: number;
+  /** Kdy podnik úpravu uložil (role_upravy.upraveno_at); chybí = neznámo (bere se jako stará). */
+  upravenoAt?: string | Date | null;
+}
+
+/** Okamžik zavedení Terminálu: úpravy rolí starší než tento okamžik neznaly klíče terminal.* a dostanou je z výchozího presetu. */
+export const TERMINAL_ZAVEDEN = '2026-12-14T16:49:00Z';
+
+/** Je úprava z doby před Terminálem? NULL v databázi = stará; nenačtený čas (undefined) = platí doslova. */
+export function upravaPredTerminalem(upravenoAt: string | Date | null | undefined): boolean {
+  if (upravenoAt === undefined) return false; // čas nebyl načten (ruční objekt): platí doslova
+  if (upravenoAt === null) return true; // řádek z doby před sloupcem upraveno_at
+  const t = new Date(upravenoAt).getTime();
+  return !Number.isFinite(t) || t < Date.parse(TERMINAL_ZAVEDEN);
 }
 
 /** Přednastavená role, jak platí v konkrétním podniku. */
@@ -78,7 +91,11 @@ export function efektivniSystemova(r: SystemovaRole, uprava?: UpravaRole | null)
     ...zaklad,
     nazev: uprava.nazev?.trim() || r.nazev,
     popis: uprava.popis?.trim() || r.popis,
-    opravneni: sZavislostmi(vycisti(uprava.opravneni)),
+    // Úprava z doby před Terminálem nemohla klíče terminal.* znát: efektivní sada = úprava ∪ terminal.* výchozího presetu.
+    // Pozdější úprava platí doslova.
+    opravneni: sZavislostmi(vycisti(upravaPredTerminalem(uprava.upravenoAt)
+      ? [...uprava.opravneni, ...r.opravneni.filter(k => k.startsWith('terminal.'))]
+      : uprava.opravneni)),
     upraveno: true,
     verze: uprava.verze || 1,
   };

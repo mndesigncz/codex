@@ -154,7 +154,7 @@ async function nactiRoli(userId: number, teamId: number): Promise<RoleClena | nu
 
 const naUpravu = (r: any): UpravaRole => ({
   klic: String(r.klic), opravneni: poleOpravneni(r.opravneni).filter((x): x is string => typeof x === 'string'),
-  nazev: r.nazev ?? null, popis: r.popis ?? null, verze: Number(r.verze) || 1,
+  nazev: r.nazev ?? null, popis: r.popis ?? null, verze: Number(r.verze) || 1, upravenoAt: r.upraveno_at ?? null,
 });
 
 /**
@@ -163,7 +163,7 @@ const naUpravu = (r: any): UpravaRole => ({
  */
 export async function upravaRole(teamId: number, klic: string): Promise<UpravaRole | null> {
   try {
-    const [r] = await sql`SELECT klic, opravneni, nazev, popis, verze FROM role_upravy WHERE team_id = ${teamId} AND klic = ${klic}`;
+    const [r] = await sql`SELECT klic, opravneni, nazev, popis, verze, upraveno_at FROM role_upravy WHERE team_id = ${teamId} AND klic = ${klic}`;
     return r ? naUpravu(r) : null;
   } catch (e) {
     if (jePredMigraci(e)) return null;
@@ -175,7 +175,7 @@ export async function upravaRole(teamId: number, klic: string): Promise<UpravaRo
 export async function systemoveRolePodniku(teamId: number): Promise<EfektivniRole[]> {
   let upravy = new Map<string, UpravaRole>();
   try {
-    const rows = await sql`SELECT klic, opravneni, nazev, popis, verze FROM role_upravy WHERE team_id = ${teamId}` as any[];
+    const rows = await sql`SELECT klic, opravneni, nazev, popis, verze, upraveno_at FROM role_upravy WHERE team_id = ${teamId}` as any[];
     upravy = new Map(rows.map(r => [String(r.klic), naUpravu(r)]));
   } catch (e) {
     if (!jePredMigraci(e)) throw e;

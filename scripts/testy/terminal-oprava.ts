@@ -2,11 +2,14 @@
 // záporná účtenka při vrácení, rozpočet dávky, přepnutí zdroje tržeb. Čisté funkce z lib/terminalPravidla.ts.
 import type { Testy } from './_testy.ts';
 import {
-  uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
+  uidZTextu, idProduktu, overVolnou, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
   pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
 } from '../../lib/terminalPravidla.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
+import { systemovaRole } from '../../lib/opravneni.ts';
+import { podepisSchvaleni, overSchvaleni, chybaSchvaleni, KLIC_SCHVALENI } from '../../lib/terminalSchvaleni.ts';
+import { efektivniSystemova, TERMINAL_ZAVEDEN } from '../../lib/roleUpravy.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const mnozina = (...k: string[]) => new Set(k);
@@ -125,4 +128,41 @@ export default function ({ eq, ok }: Testy) {
   eq('L14: jiná cena je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 85 }]), true);
   eq('L14: nová varianta je změna cen', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }, { id: 2, price: 80 }, { price: 99 }]), true);
   eq('L14: odebraná varianta je změna', variantyMeniCeny(ulozene, [{ id: 1, price: 60 }]), true);
+
+  // --- S1/S2/S3: Barista smí slevu; stará úprava role dostane terminal.* z presetu, pozdější platí doslova
+  ok('S2: Barista má terminal.sleva', systemovaRole('barista')!.opravneni.includes('terminal.sleva'));
+  const bar = systemovaRole('barista')!;
+  const stara = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 1, upravenoAt: '2026-12-01T10:00:00Z' });
+  ok('S3: stará úprava dostane terminal.prodavat i sleva', stara.opravneni.includes('terminal.prodavat') && stara.opravneni.includes('terminal.sleva') && stara.opravneni.includes('sklad.zobrazit'));
+  const nova = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 2, upravenoAt: new Date(Date.parse(TERMINAL_ZAVEDEN) + 1000) });
+  ok('S3: pozdější úprava platí doslova (bez terminal.*)', !nova.opravneni.some(k => k.startsWith('terminal.')));
+  const nula = efektivniSystemova(bar, { klic: 'barista', opravneni: ['sklad.zobrazit'], nazev: null, popis: null, verze: 1, upravenoAt: null });
+  ok('S3: úprava bez času je stará', nula.opravneni.includes('terminal.prodavat'));
+
+  // --- S4: token schválení vedoucím
+  const TAJ = 'tajemstvi-pro-test-1234567890', T0 = 1_800_000_000_000;
+  const tk = podepisSchvaleni(7, 42, 'sleva', TAJ, T0);
+  const ov = overSchvaleni(tk.token, TAJ, T0 + 30_000);
+  ok('S4: platný token nese podnik, osobu a akci', ov.ok && ov.obsah.teamId === 7 && ov.obsah.kdo === 42 && ov.obsah.akce === 'sleva');
+  eq('S4: po 60 s vyprší', overSchvaleni(tk.token, TAJ, T0 + 61_000), { ok: false, duvod: 'vyprsel' });
+  eq('S4: jiné tajemství = neplatný', overSchvaleni(tk.token, 'jine-tajemstvi-1234567890', T0), { ok: false, duvod: 'neplatny' });
+  const cizi = tk.token.replace('.sleva.', '.storno.');
+  eq('S4: podvržená akce = neplatný', overSchvaleni(cizi, TAJ, T0), { ok: false, duvod: 'neplatny' });
+  eq('S4: smetí = neplatný', overSchvaleni('abc', TAJ, T0), { ok: false, duvod: 'neplatny' });
+  ok('S4: dva tokeny mají různý nonce', podepisSchvaleni(7, 42, 'sleva', TAJ, T0).nonce !== tk.nonce);
+  eq('S4: vrácení vyžaduje terminal.storno', KLIC_SCHVALENI.vraceni, 'terminal.storno');
+  eq('S4: odpověď needs_approval', [chybaSchvaleni('presun', 'x').status, chybaSchvaleni('presun', 'x').code, chybaSchvaleni('presun', 'x').akce], [403, 'needs_approval', 'presun']);
+
+  // --- S5: product_id prodeje = Storyous id, jinak m:…
+  eq('S5: položka se Storyous id', idProduktu('abc-123', 'm:5'), 'abc-123');
+  eq('S5: bez Storyous id fallback m:', [idProduktu(null, 'm:5'), idProduktu('  ', 'm:5:v2'), idProduktu(undefined, 'm:5')], ['m:5', 'm:5:v2', 'm:5']);
+
+  // --- S6: volná položka
+  eq('S6: platná volná položka', overVolnou({ name: '  Cola ', price: '45,5' }), { ok: true, name: 'Cola', price: 45.5 });
+  eq('S6: cena 0 je v pořádku', overVolnou({ name: 'Dárek', price: 0 }).ok, true);
+  eq('S6: záporná cena ne', overVolnou({ name: 'X', price: -1 }).ok, false);
+  eq('S6: cena nad 100 000 ne', overVolnou({ name: 'X', price: 100001 }).ok, false);
+  eq('S6: prázdný název ne', overVolnou({ name: '  ', price: 5 }).ok, false);
+  eq('S6: název nad 80 znaků ne', overVolnou({ name: 'a'.repeat(81), price: 5 }).ok, false);
+  eq('S6: chybějící cena ne', overVolnou({ name: 'X' }).ok, false);
 }
