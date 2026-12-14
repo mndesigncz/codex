@@ -68,7 +68,7 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
   };
   const rychle = rychleCastky(hotove);
   const klavesy = (
-    <div className="grid grid-cols-4 gap-2 w-full max-w-[460px]" role="group" aria-label={t('Klávesnice')}>
+    <div className="grid grid-cols-4 gap-2 w-full" role="group" aria-label={t('Klávesnice')}>
       {['7', '8', '9', '<', '4', '5', '6', 'C', '1', '2', '3', ',', '0'].map(k => (
         <button key={k} type="button" onClick={() => klic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
           className={`h-14 rounded-xl text-2xl font-bold bg-black/[0.06] hover:bg-black/[0.1] active:scale-90 transition ${k === '0' ? 'col-span-2' : ''}`}>
@@ -192,7 +192,7 @@ export default function PlatbaOkno({ open, bill, snap, store, by, onClose, onZap
                 ))}
               </div>
               <button type="button" onClick={() => setCilKlavesnice('prijato')} aria-label={cilKlavesnice === 'tip' ? t('Dýško') : cilKlavesnice === 'qr' ? t('Částka přes QR') : t('Přijato')}
-                className={`w-full max-w-[460px] rounded-2xl border-2 px-4 min-h-14 flex items-baseline justify-between gap-3 ${cilKlavesnice === 'prijato' ? 'border-[#16181A]' : 'border-transparent bg-black/[0.04]'}`}>
+                className={`w-full rounded-2xl border-2 px-4 min-h-14 flex items-baseline justify-between gap-3 ${cilKlavesnice === 'prijato' ? 'border-[#16181A]' : 'border-transparent bg-black/[0.04]'}`}>
                 <span className="t-label">{cilKlavesnice === 'tip' ? t('Dýško') : cilKlavesnice === 'qr' ? t('Částka přes QR') : t('Přijato')}</span>
                 <span className="text-3xl font-bold tabular-nums">
                   {cilKlavesnice === 'tip' ? (tipPole || '0') : cilKlavesnice === 'qr' ? (qrCast || '—') : prijato == null ? price(hotove) : (prijato || '—')}

@@ -2,7 +2,7 @@
 // (playground, EIČ ukázkového podniku). Nahrání certifikátu v ukázce jen přepne stav na „nahráno“.
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { eetRozhodnuti } from '@/lib/terminalPravidla';
+import { eetRozhodnuti } from '@/lib/eetRozhodnuti';
 
 const DNU = 24 * 3_600_000;
 let nahran = false;

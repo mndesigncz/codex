@@ -157,7 +157,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               ) : skupiny.map(g => (
                 <section key={g.sekce.id} aria-label={g.sekce.title}>
                   {dotaz && <p className="t-label mb-2">{g.sekce.title}</p>}
-                  <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start">
+                  <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(124px,1fr))] content-start">
                     {g.polozky.map(p => (
                       <li key={p.id}>
                         <Dlazdice p={p} pocet={naUcte.get(p.id) ?? 0} onKlep={() => klepnuti(p)} onDlouhy={can.prices || can.soldOut ? () => setUprava(p) : undefined} />
@@ -171,7 +171,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         </div>
 
         {/* Účet */}
-        <aside aria-label={t('Účet')} className="card w-full sm:w-[380px] min-[1000px]:w-[430px] shrink-0 max-sm:min-h-[360px] sm:min-h-0 flex flex-col p-0 overflow-hidden">
+        <aside aria-label={t('Účet')} className="card w-full sm:w-[380px] min-[1000px]:w-[400px] shrink-0 max-sm:min-h-[360px] sm:min-h-0 flex flex-col p-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto">
             {!obsazeno ? (
               <div className="h-full min-h-48 grid place-items-center p-6 text-center text-black/55">
@@ -181,7 +181,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               <ul>
                 {radky.map(r => (
                   <li key={r.uid} className="px-3 py-1 border-b border-[var(--surface-line)] last:border-b-0 flex items-center gap-1.5 min-h-[52px]">
-                    <button type="button" onClick={() => setRadek(r)} className="flex-1 min-w-0 min-h-11 text-left flex flex-col justify-center">
+                    <button type="button" onClick={() => setRadek(r)} aria-label={`${r.name} · ${price(r.lineTotal)}`} className="flex-1 min-w-0 min-h-11 text-left flex flex-col justify-center">
                       <span className="block font-semibold leading-tight line-clamp-2 text-pretty">{r.name}</span>
                       {(r.modifiers.length > 0 || r.note || (r.discountPct ?? 0) > 0 || r.source === 'guest') && (
                         <span className="block t-meta leading-tight truncate">
@@ -261,11 +261,11 @@ function Dlazdice({ p, pocet, onKlep, onDlouhy }: { p: TPolozkaMenu; pocet: numb
       onPointerUp={zrus} onPointerCancel={zrus} onPointerLeave={zrus}
       onContextMenu={e => e.preventDefault()}
       onClick={() => { if (spustil.current) { spustil.current = false; return; } onKlep(); }}
-      className={`relative w-full h-[88px] rounded-[var(--r-md)] border border-[var(--surface-line)] bg-[var(--surface)] px-3 py-2 text-left flex flex-col justify-between gap-1 select-none touch-manipulation transition active:scale-[0.96] hover:border-black/25 ${p.soldOut ? 'opacity-55' : ''}`}>
+      className={`relative w-full min-h-[104px] rounded-[var(--r-md)] border border-[var(--surface-line)] bg-[var(--surface)] px-3 py-2 text-left flex flex-col justify-between gap-1 select-none touch-manipulation transition active:scale-[0.96] hover:border-black/25 ${p.soldOut ? 'opacity-55' : ''}`}>
       {barva && <span aria-hidden className="absolute left-0 top-3 bottom-3 w-1.5 rounded-r-full" style={{ background: barva }} />}
-      <span className="text-[17px] font-semibold leading-tight line-clamp-2 text-pretty">{p.name}</span>
+      <span className="text-[18px] font-semibold leading-tight line-clamp-2 text-pretty">{p.name}</span>
       <span className="flex items-end justify-between gap-2">
-        <span className="tabular-nums text-black/65">{p.priceFrom ? t('od {cena}', { cena: price(p.price) }) : price(p.price)}</span>
+        <span className="tabular-nums text-base font-medium text-black/80">{p.priceFrom ? t('od {cena}', { cena: price(p.price) }) : price(p.price)}</span>
         {p.soldOut && <Chip tone="bad" size="sm">{t('Vyprodáno')}</Chip>}
       </span>
       {pocet > 0 && (
