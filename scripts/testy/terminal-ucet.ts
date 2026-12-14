@@ -1,7 +1,7 @@
 // Terminál — počty na účtu: příplatky, slevy, zaokrouhlení hotovosti, DPH, přesun.
 import type { Testy } from './_testy.ts';
 import {
-  radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, zaokrouhliHalere, rozdelPomerne, klicRadku, naHalere, normalizujZaokrouhleni,
+  radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, zaokrouhliHalere, rozdelPomerne, klicRadku, naHalere, normalizujZaokrouhleni, jeCerstva, OPRAVA_MS,
 } from '../../lib/terminalUcet.ts';
 
 export default function ({ eq, ok }: Testy) {
@@ -82,4 +82,12 @@ export default function ({ eq, ok }: Testy) {
   eq('klíč řádku: pořadí příplatků nehraje roli', klicRadku({ menuItemId: 1, variantId: 2, modifiers: [{ id: 5 }, { id: 3 }], unitPrice: 50 }), klicRadku({ menuItemId: 1, variantId: 2, modifiers: [{ id: 3 }, { id: 5 }], unitPrice: 50 }));
   ok('klíč řádku: jiná varianta = jiný řádek', klicRadku({ menuItemId: 1, variantId: 2, unitPrice: 50 }) !== klicRadku({ menuItemId: 1, variantId: 3, unitPrice: 50 }));
   eq('haléře: 19,99', naHalere(19.99), 1999);
+
+  const ted = Date.parse('2026-12-14T12:00:00Z');
+  eq('oprava: položka před minutou je čerstvá', jeCerstva(new Date(ted - 60_000).toISOString(), 'terminal', ted), true);
+  eq('oprava: hranice je dvě minuty', jeCerstva(new Date(ted - OPRAVA_MS).toISOString(), 'terminal', ted), true);
+  eq('oprava: po dvou minutách je to už storno', jeCerstva(new Date(ted - OPRAVA_MS - 1000).toISOString(), 'terminal', ted), false);
+  eq('oprava: položka hosta z aplikace se neopravuje', jeCerstva(new Date(ted - 1000).toISOString(), 'guest', ted), false);
+  eq('oprava: nečitelný čas není čerstvý', jeCerstva('nesmysl', 'terminal', ted), false);
+  eq('oprava: čas z budoucnosti (rozladěné hodiny) přes rezervu není čerstvý', jeCerstva(new Date(ted + 60_000).toISOString(), 'terminal', ted), false);
 }

@@ -296,5 +296,9 @@
   "Certifikát už je prošlý.": "The certificate has already expired.",
   "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "The certificate cannot be stored securely (the server has no encryption key).",
   "Běh selhal.": "The run failed.",
-  "Odeslání tržeb se nepodařilo.": "Sending the sales failed."
+  "Odeslání tržeb se nepodařilo.": "Sending the sales failed.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Without internet and a saved payee account the QR cannot be created. Cash payment still works.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "No internet and no saved data. Connect the tablet to a network.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "The menu cannot be edited without internet. Try again once the tablet is online.",
+  "Uložení se nepovedlo.": "Saving failed."
 }

@@ -296,5 +296,9 @@
   "Certifikát už je prošlý.": "Das Zertifikat ist bereits abgelaufen.",
   "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "Das Zertifikat kann nicht sicher gespeichert werden (dem Server fehlt der Verschlüsselungsschlüssel).",
   "Běh selhal.": "Der Lauf ist fehlgeschlagen.",
-  "Odeslání tržeb se nepodařilo.": "Das Senden der Umsätze ist fehlgeschlagen."
+  "Odeslání tržeb se nepodařilo.": "Das Senden der Umsätze ist fehlgeschlagen.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Ohne Internet und ohne gespeichertes Empfängerkonto lässt sich der QR nicht erzeugen. Barzahlung geht weiter.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Kein Internet und keine gespeicherten Daten. Verbinde das Tablet mit dem Netz.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Ohne Internet lässt sich das Menü nicht bearbeiten. Versuche es, sobald das Tablet verbunden ist.",
+  "Uložení se nepovedlo.": "Speichern fehlgeschlagen."
 }

@@ -9,6 +9,8 @@ import { Modal, Button, Badge, PageHeader } from '../ui';
 import KioskInventory, { type PredaniSkladuTabletu } from './KioskInventory';
 import KioskNastaveni from './KioskNastaveni';
 import KioskTasks from './KioskTasks';
+import TerminalTab from './terminal/TerminalTab';
+import { useTerminalStav } from './terminal/useTerminal';
 import Procedures from '../procedures/Procedures';
 import Guides from '../Guides';
 import { prevezmiOtevreniNavodu } from '@/lib/otevriNavod';
@@ -93,6 +95,7 @@ function KioskShell({ user }: { user: KioskUser }) {
   const { jazyk } = useJazyk();
   const nazevZalozky = (id: IdZalozky): string => {
     switch (id) {
+      case 'terminal': return t('Terminál');
       case 'shift': return t('Směna');
       case 'tasks': return t('Úkoly');
       case 'procedures': return t('Postupy');
@@ -107,7 +110,13 @@ function KioskShell({ user }: { user: KioskUser }) {
   // záblesk Skladu, který by po načtení zmizel); když načtení selže, ukážou
   // se všechny a rozhodne server — jako u widgetů.
   const smi = useSmi();
-  const viditelne = useMemo(() => viditelneZalozky(TABS, smi), [smi]);
+  // Terminál (vlastní pokladna) je první záložka, ale jen když podnik prodává přes něj (pos_mode = terminal);
+  // vedení s oprávněním k nastavení ji vidí i jinak a dozví se, jak Terminál zapnout. Dokud stav není načtený
+  // (a není v mezipaměti tabletu), záložka není — ať neproblikne a nezmizí.
+  const smiTerminal = smi('terminal.prodavat');
+  const terminalStav = useTerminalStav(smiTerminal);
+  const terminalVidet = !!terminalStav.stav && (terminalStav.stav.enabled || terminalStav.stav.can.settings);
+  const viditelne = useMemo(() => viditelneZalozky(TABS, smi).filter(z => z.id !== 'terminal' || terminalVidet), [smi, terminalVidet]);
   // Seznam pohledů pro widget Odkaz (výběr cíle): jen záložky, kam z plochy
   // vede cesta (a na které role má), pod id, kterému widgety rozumí.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,6 +126,16 @@ function KioskShell({ user }: { user: KioskUser }) {
   }), [t, viditelne]);
   const { active, onShift, selectPerson, requireActive } = useKioskShift();
   const [tab, setTab] = useState<IdZalozky>('shift');
+  // Terminál při otevřeném účtu zabere celou obrazovku (hlavička a záložky tabletu zmizí, ať je víc místa na dlaždice).
+  const [terminalCela, setTerminalCela] = useState(false);
+  const cela = tab === 'terminal' && terminalCela;
+  // Odkaz `?view=terminal` (ukázka, záložka v prohlížeči tabletu) otevře Terminál, jakmile je k dispozici.
+  const hlubokyOdkaz = useRef(true);
+  useEffect(() => {
+    if (!hlubokyOdkaz.current || !viditelne.some(z => z.id === 'terminal')) return;
+    hlubokyOdkaz.current = false;
+    try { if (new URLSearchParams(window.location.search).get('view') === 'terminal') setTab('terminal'); } catch { /* bez adresy */ }
+  }, [viditelne]);
   // Když role o záložku přijde (nebo se oprávnění dočtou), aktivní záložka se
   // vrátí na Směnu — v efektu, ne při renderu.
   useEffect(() => {
@@ -232,7 +251,7 @@ function KioskShell({ user }: { user: KioskUser }) {
 
   return (
     <NavigaceKontext.Provider value={navigaceWidgetu}>
-    <div className="kiosk-surface min-h-[100dvh] flex flex-col p-5 sm:p-8">
+    <div className={`kiosk-surface flex flex-col ${cela ? 'h-[100dvh] p-3' : 'min-h-[100dvh] p-5 sm:p-8'}`}>
       {/* Záložky bez plochy nemají viditelný nadpis — identitu nese jméno
           a hodiny v hlavičce tabletu. Pro odečítač obrazovky ale obrazovka
           jméno mít musí. Směna má vlastní h1 v hlavičce plochy, tam by
@@ -242,7 +261,7 @@ function KioskShell({ user }: { user: KioskUser }) {
       {/* Kiosk běží hlavně na tabletu, ale na úzkém displeji se jméno mačkalo
           mezi značku a velké hodiny na 28 px. Identita si vezme celý řádek
           a hodiny se zalomí pod ni. */}
-      <header className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
+      {!cela && <header className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0 basis-full sm:basis-0 sm:flex-1">
           <LogoMark size={44} />
           <div className="min-w-0 flex-1">
@@ -266,7 +285,7 @@ function KioskShell({ user }: { user: KioskUser }) {
           <Button variant="secondary" iconOnly icon="logout" aria-label={t('Odhlásit tablet')} title={t('Odhlásit tablet')}
             className="shrink-0" onClick={() => setConfirmSignOut(true)} />
         </div>
-      </header>
+      </header>}
 
       {/* Tabs — big touch targets for a shared tablet. v3: nevybraná záložka je šedá
           pilulka (btn-secondary — `.glass` na <button> přebíjí preflight a záložky pak
@@ -277,7 +296,7 @@ function KioskShell({ user }: { user: KioskUser }) {
           náznaku, že tam ještě něco je. U baru se nehledá posuvník. */}
       {/* Na telefonu (pod sm) jeden posuvný řádek: sedm šedých pilulek by se zalomilo do čtyř
           řad nad obsahem. Tablet zalamuje do mřížky dál. */}
-      <nav className="mt-5 flex gap-1.5 sm:flex-wrap overflow-x-auto sm:overflow-x-visible scrollbar-none -mx-1 px-1">
+      {!cela && <nav className="mt-5 flex gap-1.5 sm:flex-wrap overflow-x-auto sm:overflow-x-visible scrollbar-none -mx-1 px-1">
         {viditelne.map(t => (
           // aria-current: odečítač musí říct, na které obrazovce obsluha je —
           // třída seg-on je jen pro oko (v tmavém režimu ji odliší světlý okraj v globals.css).
@@ -305,7 +324,7 @@ function KioskShell({ user }: { user: KioskUser }) {
             )}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {/* Směna je vždy dostupná — tady se píchá příchod. Od kola 69 je to
           plocha s widgety (kiosk.smena): nástěnka, předávka, objednávky od
@@ -340,6 +359,13 @@ function KioskShell({ user }: { user: KioskUser }) {
               a obsah na stejné hraně L/R. Úkoly, Sklad a Objednávky byly bez nadpisu; Postupy,
               Uzávěrka a Návody měly vlastní kontejner (Postupy max-w-5xl na střed: hrana 102 px
               proti 32 px) — `.kiosk-zalozka` v globals.css ho na tabletu srovná s ostatními. */}
+          {tab === 'terminal' && (
+            <WhoFirst>
+              <main className={`flex-1 flex flex-col ${cela ? 'min-h-0' : 'mt-5'}`}>
+                <TerminalTab onCelaObrazovka={setTerminalCela} jdiNaUzaverku={() => setTab('closing')} />
+              </main>
+            </WhoFirst>
+          )}
           {tab === 'tasks' && (
             <main className="flex-1 mt-5 space-y-5">
               <PageHeader title={nazevZalozky('tasks')} subtitle={t('Co je dnes potřeba udělat. Ťukni na úkol, až je hotový.')} />
@@ -376,7 +402,7 @@ function KioskShell({ user }: { user: KioskUser }) {
         </KioskShiftGate>
       )}
 
-      <MessengerDock user={kioskUser} />
+      {!cela && <MessengerDock user={kioskUser} />}
 
       <KioskNastaveni open={nastaveniOtevreno} onClose={() => setNastaveniOtevreno(false)} />
 

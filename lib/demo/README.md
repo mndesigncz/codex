@@ -9,7 +9,7 @@ odpovídá z paměti (`lib/demo/stav.ts`).
 
 | Parametr | Hodnoty | Význam |
 |---|---|---|
-| `scena` | `prehled` `rozvrh` `uzaverka` `sklad` `ukoly` `tym` `kiosk` | Otevře pohled aplikace (překlad na `?view=` v `lib/demo/sceny.ts`). Výchozí `prehled`. |
+| `scena` | `prehled` `rozvrh` `uzaverka` `sklad` `ukoly` `tym` `kiosk` `terminal` | Otevře pohled aplikace (překlad na `?view=` v `lib/demo/sceny.ts`). Výchozí `prehled`. |
 | `role` | `vedeni` `zamestnanec` `kiosk` | Za koho je ukázka přihlášená. Výchozí podle scény (uzávěrka = zaměstnanec, kiosk = tablet, jinak vedení). |
 | `rezim` | `okno` | Bez postranního panelu (styl, ne změna aplikace). |
 

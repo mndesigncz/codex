@@ -296,5 +296,9 @@
   "Certifikát už je prošlý.": "Certifikát už vypršal.",
   "Certifikát nejde bezpečně uložit (na serveru chybí šifrovací klíč).": "Certifikát sa nedá bezpečne uložiť (na serveri chýba šifrovací kľúč).",
   "Běh selhal.": "Beh zlyhal.",
-  "Odeslání tržeb se nepodařilo.": "Odoslanie tržieb sa nepodarilo."
+  "Odeslání tržeb se nepodařilo.": "Odoslanie tržieb sa nepodarilo.",
+  "Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.": "Bez internetu a bez uloženého účtu príjemcu sa QR nedá vytvoriť. Platba hotovosťou ide ďalej.",
+  "Bez internetu a bez uložených dat. Připoj tablet k síti.": "Bez internetu a bez uložených dát. Pripoj tablet k sieti.",
+  "Bez internetu nejde upravit menu. Zkus to, až se tablet připojí.": "Bez internetu sa menu nedá upraviť. Skús to, keď sa tablet pripojí.",
+  "Uložení se nepovedlo.": "Uloženie sa nepodarilo."
 }
