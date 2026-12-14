@@ -427,11 +427,15 @@ function Menu({ menu, currency }: { menu: any; currency: string }) {
               <li key={it.id} className={`py-3 flex items-baseline gap-3 ${it.soldOut ? 'opacity-50' : ''}`}>
                 <div className="min-w-0 flex-1">
                   <p className="hp-silny !font-medium">{it.name}{it.soldOut && <span className="ml-2 hp-mikro text-[var(--hp-muted)] align-middle">{t('vyprodáno')}</span>}</p>
+                  {/* Velikosti z Terminálu: ceník v řádku, vpravo „od X“. */}
+                  {Array.isArray(it.varianty) && it.varianty.length > 0 && (
+                    <p className="hp-meta mt-0.5 text-pretty">{it.varianty.map((v: any) => `${v.name} ${money(v.price)}`).join(' · ')}</p>
+                  )}
                   {it.description && <p className="hp-meta mt-0.5 text-pretty">{it.description}</p>}
                   {/* Alergeny jen u položek, kde je podnik vyplnil: prázdné neznamená „bez alergenů“. */}
                   {Array.isArray(it.alergeny) && it.alergeny.length > 0 && <p className="hp-meta !text-[12px] mt-0.5"><span className="font-semibold">{t('Alergeny')}:</span> {it.alergeny.join(', ')}</p>}
                 </div>
-                <span className="hp-num font-semibold shrink-0 text-[var(--hp-fg)]">{money(it.price)}</span>
+                <span className="hp-num font-semibold shrink-0 text-[var(--hp-fg)]">{Array.isArray(it.varianty) && it.varianty.length > 0 ? t('od {cena}', { cena: money(it.price) }) : money(it.price)}</span>
               </li>
             ))}
           </ul>
@@ -528,7 +532,7 @@ function OrderTab({ slug, b, menu, tables, plan, signedIn, onDone }: { slug: str
     return () => clearInterval(t);
   }, [orders, loadOrders]);
 
-  const items: any[] = (menu?.sections ?? []).flatMap((s: any) => s.items.map((it: any) => ({ ...it, section: s.title }))).filter((it: any) => !it.soldOut && it.price > 0);
+  const items: any[] = (menu?.sections ?? []).flatMap((s: any) => s.items.map((it: any) => ({ ...it, section: s.title }))).filter((it: any) => !it.soldOut && it.price > 0 && !it.varianty?.length);
   const lines = items.filter(it => cart[it.id] > 0).map(it => ({ ...it, count: cart[it.id] }));
   const total = lines.reduce((a, l) => a + l.price * l.count, 0);
   const setCount = (id: number, n: number) => setCart(c => { const next = { ...c }; if (n <= 0) delete next[id]; else next[id] = Math.min(20, n); return next; });
@@ -596,7 +600,7 @@ function OrderTab({ slug, b, menu, tables, plan, signedIn, onDone }: { slug: str
         {items.length === 0 ? <EmptyState icon="leaf" title={t('Zatím není z čeho objednat')} hint={t('Podnik nabídku doplní v aplikaci.')} compact /> : (
           <div className="space-y-5">
             {(menu?.sections ?? []).map((s: any) => {
-              const list = s.items.filter((it: any) => !it.soldOut && it.price > 0);
+              const list = s.items.filter((it: any) => !it.soldOut && it.price > 0 && !it.varianty?.length);
               if (!list.length) return null;
               return (
                 <section key={s.id}>

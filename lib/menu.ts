@@ -36,6 +36,8 @@ export interface MenuItem {
   tags: string[];
   /** Překlad jména a popisu; nikdy nemění cenu ani stav vyprodáno. */
   i18n: Preklady<'name' | 'description'>;
+  /** Varianty (velikosti) z Terminálu; doplňuje se jen pro hostovské menu, `buildBoard` je nevyrábí. */
+  variants?: { name: string; price: number }[];
 }
 
 export interface MenuSection {
@@ -427,6 +429,8 @@ export function publicShape(board: MenuBoard, lang?: unknown, opts: { locale?: s
         vyprodano: i.soldOut,
         ...(i.allergens.length ? { alergeny: i.allergens } : {}),
         ...(i.tags.length ? { stitky: i.tags } : {}),
+        // Položka s velikostmi: host vidí „od X“ a ceník velikostí; `price` zůstává cenou nejlevnější velikosti.
+        ...(i.variants?.length ? { varianty: i.variants.map(v => ({ name: v.name, price: v.price })) } : {}),
       })),
     })),
     updatedAt: board.updatedAt ?? null,

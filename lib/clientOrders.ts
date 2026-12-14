@@ -92,6 +92,19 @@ export async function buildLines(teamId: number, menuSlug: string | null, lines:
     SELECT i.id, i.name, i.price, i.sold_out, i.pos_product_id FROM menu_items i
     JOIN menu_sections s ON s.id = i.section_id WHERE s.board_id = ${board.id} AND i.id = ANY(${ids})` as any[];
   const byId = new Map(rows.map(r => [Number(r.id), r]));
+  // Položka s velikostmi (Terminál) se přes web objednat nedá: host by zaplatil cenu bez výběru velikosti.
+  // Skrytá z menu (on_menu = false) taky ne. Bez migrace Terminálu se nic z toho nehlídá.
+  try {
+    const zakazane = await sql`
+      SELECT i.id FROM menu_items i JOIN menu_sections s ON s.id = i.section_id
+      WHERE s.board_id = ${board.id} AND i.id = ANY(${ids})
+        AND (i.on_menu = FALSE OR EXISTS (SELECT 1 FROM menu_item_variants v WHERE v.item_id = i.id))` as any[];
+    const zakazId = new Set(zakazane.map(r => Number(r.id)));
+    for (const l of lines) {
+      const r = byId.get(Math.trunc(Number(l.id)));
+      if (r && zakazId.has(Number(r.id))) return { lines: [], total: 0, error: `${r.name} se objednává u obsluhy.` };
+    }
+  } catch { /* sloupce a tabulky Terminálu ještě nejsou */ }
   const out: OrderLine[] = [];
   for (const l of lines) {
     const r = byId.get(Math.trunc(Number(l.id)));

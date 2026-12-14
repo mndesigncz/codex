@@ -2,7 +2,7 @@
 // Volá je uložení menu (app/api/menu) a API Terminálu; vždy podle podniku (team_id).
 
 import { neon } from '@neondatabase/serverless';
-import { cleanText, cleanPrice, MAX_NAME } from './menu';
+import { cleanText, cleanPrice, MAX_NAME, type MenuItem } from './menu';
 import { cenaZDb } from './cena';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -192,4 +192,21 @@ export async function nactiVarianty(itemIds: number[]): Promise<Map<number, { na
     }
   } catch { /* tabulka variant ještě není */ }
   return out;
+}
+
+/**
+ * Hostovské menu: položkám s velikostmi doplní `variants` a jako `price` dá cenu nejlevnější velikosti
+ * („od X“). Mění jen kopii desky pro hosta, do databáze se nic nezapisuje.
+ */
+export async function pripojVarianty(deska: { sections: { items: MenuItem[] }[] }): Promise<void> {
+  const mapa = await nactiVarianty(deska.sections.flatMap(s => s.items.map(i => i.id)));
+  if (!mapa.size) return;
+  for (const s of deska.sections) {
+    for (const i of s.items) {
+      const v = mapa.get(i.id);
+      if (!v?.length) continue;
+      i.variants = v;
+      i.price = Math.min(...v.map(x => x.price));
+    }
+  }
 }
