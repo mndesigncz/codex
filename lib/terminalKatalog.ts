@@ -37,23 +37,25 @@ export const produktPolozky = (itemId: number) => `m:${itemId}`;
 export const produktVarianty = (itemId: number, variantId: number) => `m:${itemId}:v${variantId}`;
 
 /** Které menu Terminál prodává: nastavené → menu klientské sekce → první menu podniku. */
-export async function menuProTerminal(teamId: number): Promise<{ id: number; name: string; currency: string } | null> {
+export async function menuProTerminal(teamId: number): Promise<{ id: number; name: string } | null> {
   const najdi = async (q: Promise<any[]>) => { try { return (await q)[0] ?? null; } catch { return null; } };
   let b = await najdi(sql`
-    SELECT b.id, b.name, b.currency FROM teams t JOIN menu_boards b ON b.id = t.terminal_board_id AND b.team_id = t.id
+    SELECT b.id, b.name FROM teams t JOIN menu_boards b ON b.id = t.terminal_board_id AND b.team_id = t.id
     WHERE t.id = ${teamId}` as Promise<any[]>);
   if (!b) b = await najdi(sql`
-    SELECT b.id, b.name, b.currency FROM client_profiles p JOIN menu_boards b ON b.slug = p.menu_slug AND b.team_id = p.team_id
+    SELECT b.id, b.name FROM client_profiles p JOIN menu_boards b ON b.slug = p.menu_slug AND b.team_id = p.team_id
     WHERE p.team_id = ${teamId}` as Promise<any[]>);
   if (!b) b = await najdi(sql`
-    SELECT id, name, currency FROM menu_boards WHERE team_id = ${teamId} ORDER BY id LIMIT 1` as Promise<any[]>);
-  return b ? { id: Number(b.id), name: String(b.name), currency: String(b.currency || 'Kč') } : null;
+    SELECT id, name FROM menu_boards WHERE team_id = ${teamId} ORDER BY id LIMIT 1` as Promise<any[]>);
+  return b ? { id: Number(b.id), name: String(b.name) } : null;
 }
 
 /** Katalog pro tablet. `vse` = i položky skryté z Terminálu (pro editor v nastavení). */
 export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {}): Promise<Katalog> {
   const board = await menuProTerminal(teamId);
-  if (!board) return { boardId: null, boardName: null, currency: 'Kč', sections: [] };
+  const [tym] = await sql`SELECT currency FROM teams WHERE id = ${teamId}` as any[];
+  const mena = String(tym?.currency || 'CZK');
+  if (!board) return { boardId: null, boardName: null, currency: mena, sections: [] };
   const sections = await sql`
     SELECT s.id, s.title, s.position FROM menu_sections s
     JOIN menu_boards b ON b.id = s.board_id
@@ -118,7 +120,7 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
     (poOddilech.get(sid) ?? poOddilech.set(sid, []).get(sid)!).push(polozka);
   }
   return {
-    boardId: board.id, boardName: board.name, currency: board.currency,
+    boardId: board.id, boardName: board.name, currency: mena,
     sections: sections.map(s => ({ id: Number(s.id), title: String(s.title), position: Number(s.position) || 0, items: poOddilech.get(Number(s.id)) ?? [] })),
   };
 }
