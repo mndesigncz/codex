@@ -123,10 +123,11 @@ function Hoste({ n }: { n: number }) {
 function MapaStolu({ stoly, now, onStul, minuty }: { stoly: StavStolu[]; now: number; onStul: (s: StavStolu) => void; minuty: (n: number) => string }) {
   const t = useT('kiosk');
   const umistene = stoly.filter(s => s.stul.mapX != null && s.stul.mapY != null);
+  // Plánek zabere celou zbylou výšku a drží poměr 3 : 2 (jako editor půdorysu); šířka z výšky přes kontejnerové jednotky.
   return (
-    <div className="mx-auto w-full" style={{ maxWidth: 'calc((100dvh - 330px) * 1.5)', minWidth: 'min(100%, 640px)' }}>
-      <div className="relative w-full rounded-3xl border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
-        style={{ aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
+    <div className="flex-1 min-h-[340px]" style={{ containerType: 'size' }}>
+      <div className="relative mx-auto rounded-3xl border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
+        style={{ width: 'min(100cqw, 150cqh)', aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
         role="group" aria-label={t('Plánek stolů')}>
         {umistene.map(s => {
           const b = tableBox(mapTable(s.stul));
@@ -135,7 +136,7 @@ function MapaStolu({ stoly, now, onStul, minuty }: { stoly: StavStolu[]; now: nu
             <button key={s.stul.id} type="button" onClick={() => onStul(s)}
               aria-label={`${s.stul.name}${s.ucty.length ? ` · ${minuty(minutOd(s.od, now))}` : ''}`}
               className={`absolute flex flex-col items-center justify-center text-center border-2 transition active:scale-[0.97] ${kruh ? 'rounded-full' : 'rounded-2xl'} ${trida(s, now)}`}
-              style={{ left: `${s.stul.mapX}%`, top: `${s.stul.mapY}%`, width: `${b.w}%`, height: `${b.h}%`, minWidth: 84, minHeight: 72, transform: `translate(-50%, -50%)` }}>
+              style={{ left: `${s.stul.mapX}%`, top: `${s.stul.mapY}%`, width: `${b.w}%`, height: `${b.h}%`, minWidth: kruh ? 88 : 96, minHeight: kruh ? 88 : 72, transform: `translate(-50%, -50%)` }}>
               <span className="font-semibold text-base leading-tight px-1 truncate max-w-full">{s.stul.name}</span>
               <StavTextu s={s} now={now} minuty={minuty} />
               <Hoste n={s.hosteObjednali} />

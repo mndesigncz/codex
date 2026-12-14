@@ -21,13 +21,14 @@ interface DUcet {
   tendered: number | null; tip: number; rounding: number; total: number | null; token: string | null; items: DPolozka[];
 }
 
+// Souřadnice jsou středy stolů v % plánku (jako v editoru půdorysu).
 const STOLY = [
-  { id: 1, name: 'Stůl 1', seats: 2, mapX: 8, mapY: 10, mapW: 14, mapH: 14, shape: 'round', rot: 0 },
-  { id: 2, name: 'Stůl 2', seats: 4, mapX: 30, mapY: 10, mapW: 18, mapH: 14, shape: 'rect', rot: 0 },
-  { id: 3, name: 'Stůl 3', seats: 4, mapX: 56, mapY: 10, mapW: 18, mapH: 14, shape: 'rect', rot: 0 },
-  { id: 4, name: 'Podium', seats: 6, mapX: 8, mapY: 45, mapW: 28, mapH: 18, shape: 'rect', rot: 0 },
-  { id: 5, name: 'Okno', seats: 2, mapX: 50, mapY: 48, mapW: 14, mapH: 14, shape: 'round', rot: 0 },
-  { id: 6, name: 'Zahrádka', seats: 4, mapX: 74, mapY: 48, mapW: 18, mapH: 14, shape: 'rect', rot: 0 },
+  { id: 1, name: 'Stůl 1', seats: 2, mapX: 11, mapY: 20, mapW: 12, mapH: 18, shape: 'circle', rot: 0 },
+  { id: 2, name: 'Stůl 2', seats: 4, mapX: 34, mapY: 20, mapW: 18, mapH: 16, shape: 'rect', rot: 0 },
+  { id: 3, name: 'Stůl 3', seats: 4, mapX: 60, mapY: 20, mapW: 18, mapH: 16, shape: 'rect', rot: 0 },
+  { id: 4, name: 'Podium', seats: 6, mapX: 22, mapY: 66, mapW: 30, mapH: 20, shape: 'rect', rot: 0 },
+  { id: 5, name: 'Okno', seats: 2, mapX: 62, mapY: 68, mapW: 12, mapH: 18, shape: 'circle', rot: 0 },
+  { id: 6, name: 'Zahrádka', seats: 4, mapX: 85, mapY: 40, mapW: 16, mapH: 30, shape: 'rect', rot: 0 },
 ];
 
 const MED = { id: 1, name: 'Med', price: 15 }, MLEKO = { id: 2, name: 'Mléko', price: 10 };

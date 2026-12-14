@@ -1,0 +1,13 @@
+import { browser, BASE } from './k68-spolecne.mjs';
+const SHOTS = '/tmp/claude-0/s/884221907056/scratchpad/shots/';
+const b = await browser();
+const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1, locale: 'cs-CZ' });
+const p = await ctx.newPage();
+p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 200)); });
+p.on('pageerror', e => console.log('PAGEERR', String(e).slice(0, 300)));
+await p.goto(BASE + '/demo?scena=terminal', { waitUntil: 'networkidle' });
+await p.waitForFunction(() => (window.__demoUdalosti ?? []).some(u => u.typ === 'demo-pripraveno'), null, { timeout: 20000 });
+await p.waitForTimeout(1500);
+await p.screenshot({ path: SHOTS + 'x1.png' });
+console.log((await p.locator('body').innerText()).slice(0, 800));
+await b.close();
