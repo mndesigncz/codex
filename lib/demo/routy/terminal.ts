@@ -61,7 +61,7 @@ const polozka = (id: number, name: string, price: number, extra: Record<string, 
   vatRate: null as number | null, productId: `m:${id}`, variants: [] as any[], modifierGroups: [] as any[], ...extra,
 });
 const KATALOG = {
-  boardId: 1, boardName: 'Menu', currency: 'CZK',
+  boardId: 1, boardName: 'Menu', currency: 'CZK', canAddToMenu: true,
   sections: [
     { id: 1, title: 'Čaje', position: 0, items: [
       polozka(101, 'Zelený čaj', 85, { priceFrom: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
@@ -75,6 +75,12 @@ const KATALOG = {
     { id: 3, title: 'Jídlo', position: 2, items: [
       polozka(301, 'Toast se sýrem', 95), polozka(302, 'Domácí dort', 85), polozka(303, 'Hummus s pečivem', 110),
     ] },
+    { id: 4, title: 'Nealko', position: 3, items: [
+      polozka(401, 'Cola 0,33', 49), polozka(402, 'Sprite 0,33', 49), polozka(403, 'Kofola 0,5', 45), polozka(404, 'Voda perlivá', 35),
+    ] },
+    { id: 5, title: 'Vánoční nabídka', position: 4, items: [
+      polozka(501, 'Svařák', 75), polozka(502, 'Vánoční punč', 85), polozka(503, 'Medovina', 90), polozka(504, 'Perníčky', 40),
+    ] },
   ],
 };
 const STORYOUS_CHYBI: { name: string; category: string | null; price: number }[] = [
@@ -82,7 +88,7 @@ const STORYOUS_CHYBI: { name: string; category: string | null; price: number }[]
 ];
 const vsechnyPolozky = () => KATALOG.sections.flatMap(s => s.items);
 
-let dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
+let dalsiMenu = 601, dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
 const minuty = (n: number) => new Date(Date.now() - n * 60000).toISOString();
 const mk = (id: number, itemId: number, name: string, price: number, qty: number, extra: Partial<DPolozka> = {}): DPolozka => ({
   id, uid: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, menuItemId: itemId, variantId: null, productId: `m:${itemId}`, name, unitPrice: price, qty,
@@ -223,6 +229,20 @@ export function demoPosSouhrn(datum: string) {
 
 /** Stav EET tržby v ukázce: jen když EET běží (zapnuté a dokončené) „odesláno“ se zkušebním POK (-ff), jinak null. */
 zaregistrujNastaveniEet(() => ({ zapnuto: SETTINGS.eetEnabled, provozovna: SETTINGS.eetProvozovna, pokladna: SETTINGS.eetPokladna }));
+/**
+ * Ukázka schválení vedoucím (S4): sleva 100 % („zdarma“) chce PIN vedoucího; v ukázce platí PIN 123456.
+ * Skutečný server rozhoduje podle oprávnění jednajícího, tady jen předvádí celý tok (403 needs_approval → PIN → token → zopakování).
+ */
+const DEMO_PIN = '123456';
+const TOKENY = new Set<string>();
+let spatnePiny = 0, zamcenoDo = 0;
+const zadaSchvaleni = (t: any, _akce: string, pct: unknown, zdarma = false) => {
+  if (!(Number(pct) >= 100 || zdarma)) return false;
+  const tok = String(t?.schvaleni ?? '');
+  if (tok && TOKENY.delete(tok)) return false;
+  return true;
+};
+const schvaleniChyba = (akce: string) => chyba('Tohle smí jen vedoucí. Požádej ho o schválení.', 403, { code: 'needs_approval', akce });
 const demoEet = () => (demoEetRozhodnuti().aktivni ? { state: 'sent' as const, pok: 'DEMO-ff', test: true } : null);
 
 export const terminal: Obsluha = (p, k) => {
@@ -241,6 +261,7 @@ export const terminal: Obsluha = (p, k) => {
   if (r === '/state' && metoda === 'GET') {
     const otevrene = UCTY.filter(u => u.status === 'open');
     return ok({
+      teamId: 1,
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
@@ -249,13 +270,6 @@ export const terminal: Obsluha = (p, k) => {
     });
   }
   if (r === '/catalog' && metoda === 'GET') return ok({ ...KATALOG, canAddToMenu: true });
-  // Schválení vedoucím (S4): v ukázce platí PIN 123456; token se u citlivých akcí nevyžaduje (ukázka má všechna práva).
-  if (r === '/schvaleni' && metoda === 'POST') {
-    if (!['sleva', 'storno', 'presun', 'vraceni'].includes(String(p.telo?.akce))) return chyba('Neznámá akce ke schválení.');
-    if (!/^\d{4,6}$/.test(String(p.telo?.pin ?? ''))) return chyba('PIN musí mít 4 až 6 číslic.');
-    if (String(p.telo.pin) !== '123456') return chyba('Nesprávný PIN, nebo osoba nemá oprávnění.', 403);
-    return ok({ token: `demo-schvaleni-${Date.now()}`, kdo: { id: 1, jmeno: 'Barbora' }, plati_do: new Date(Date.now() + 60_000).toISOString() });
-  }
   // Doplnění menu ze Storyous (S8): ukázka má připojenou kasu se třemi produkty, které v menu chybí.
   if (r === '/storyous-rozdil' && metoda === 'GET') {
     return ok({ connected: true, chybi: STORYOUS_CHYBI.length, ukazka: STORYOUS_CHYBI.slice(0, 10), rozdilneCeny: 0 });
@@ -316,6 +330,17 @@ export const terminal: Obsluha = (p, k) => {
       for (const i of vsechnyPolozky()) i.modifierGroups = i.modifierGroups.filter((x: any) => x.id !== g.id);
       return ok({ ok: true });
     }
+  }
+  if (r === '/schvaleni' && metoda === 'POST') {
+    if (Date.now() < zamcenoDo) return chyba(`Moc chybných PINů. Zkus to znovu za ${Math.ceil((zamcenoDo - Date.now()) / 1000)} s.`, 429);
+    if (String(p.telo?.pin ?? '') !== DEMO_PIN) {
+      if (++spatnePiny >= 5) { spatnePiny = 0; zamcenoDo = Date.now() + 30000; return chyba('Moc chybných PINů. Zkus to znovu za 30 s.', 429); }
+      return chyba('PIN nesedí. Zkus to znovu.', 403);
+    }
+    spatnePiny = 0;
+    const token = `demo-schvaleni-${Math.random().toString(36).slice(2, 10)}`;
+    TOKENY.add(token);
+    return ok({ token, kdo: { id: 9, jmeno: 'Petra (vedoucí)' }, plati_do: new Date(Date.now() + 60000).toISOString() });
   }
   if (r === '/day' && metoda === 'GET') return ok(den());
   if (r === '/cash-moves') {
@@ -386,7 +411,7 @@ export const terminal: Obsluha = (p, k) => {
       const status = odp?.status ?? 200;
       const telo = (odp?.telo ?? {}) as any;
       out.ok = status < 400;
-      if (!out.ok) { out.error = telo.error ?? 'Operaci se nepodařilo zapsat.'; out.status = status; return out; }
+      if (!out.ok) { out.error = telo.error ?? 'Operaci se nepodařilo zapsat.'; out.status = status; if (telo.code) out.code = telo.code; if (telo.akce) out.akce = telo.akce; return out; }
       if (telo.bill) out.billId = telo.bill.id;
       if (telo.from) { out.billId = telo.from.id; out.toBillId = telo.to?.id; }
       if (o.type === 'bill.pay') { out.number = telo.bill?.number ?? null; out.receiptUrl = telo.receiptUrl; out.change = telo.change; out.duplicate = !!telo.alreadyPaid; }
@@ -426,6 +451,7 @@ export const terminal: Obsluha = (p, k) => {
     if (!akce && metoda === 'PATCH') {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const t = p.telo ?? {};
+      if (zadaSchvaleni(t, 'sleva', t.discountPct, t.discountAmount != null ? Number(t.discountAmount) >= souhrn(u).mezisoucet : false)) return schvaleniChyba('sleva');
       if (t.void === true) { u.items.forEach(i => { i.status = 'void'; i.voidReason = String(t.reason ?? ''); }); u.status = 'void'; }
       if (t.name !== undefined) u.name = t.name ? String(t.name).slice(0, 60) : null;
       if (t.tableId !== undefined) u.tableId = t.tableId == null ? null : Number(t.tableId);
@@ -451,6 +477,7 @@ export const terminal: Obsluha = (p, k) => {
         const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || 'Odebráno obsluhou';
         it.status = 'void'; it.voidReason = reason;
       } else if (metoda === 'PATCH') {
+        if (zadaSchvaleni(p.telo ?? {}, 'sleva', p.telo?.discountPct)) return schvaleniChyba('sleva');
         if (p.telo?.qty !== undefined) {
           const q = Number(p.telo.qty);
           if (!Number.isInteger(q) || q < 1 || q > 99) return chyba('Množství musí být celé číslo od 1 do 99.');

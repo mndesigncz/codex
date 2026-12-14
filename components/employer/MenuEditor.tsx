@@ -21,6 +21,7 @@
 // v Managero client, dokud si ji ClientAdmin (balík B8) nepřepne na
 // `<MenuEditor />`; jinak by stránka měla dvě hlavičky.
 
+import StoryousDoplneni from '../settings/StoryousDoplneni';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import {
@@ -910,6 +911,11 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
             </div>
           )}
         </Card>
+
+        {/* Terminál: produkty ze Storyous, které v menu chybí (karta se sama skryje, když nic nechybí). */}
+        {terminalUmi && posPripojena && (
+          <StoryousDoplneni smiDoplnit={smiUpravit} onDoplneno={() => { if (!neulozeno) void load(true); }} />
+        )}
 
         {/* Vazba na pokladnu. Bez ní je položka pro kasu jen text: objednávka
             od stolu se do Storyous nepošle a na terminálu se nic nevytiskne.

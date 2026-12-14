@@ -3212,5 +3212,15 @@
   "Rozdíl QR Platba": "Differenz QR-Zahlung",
   "{hotove} hotově, {qr} QR Platbou": "{hotove} bar, {qr} per QR-Zahlung",
   "Z Terminálu": "Vom Terminal",
-  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "In der Umsatzmeldung {n, plural, one {wartet # Eintrag} other {warten # Einträge}} auf den Versand (z. B. eine Rückerstattung eines bereits gemeldeten Umsatzes). Sie werden gesendet, sobald Zertifikat und Einstellungen in Ordnung sind; Zertifikat und Daten nicht entfernen."
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "In der Umsatzmeldung {n, plural, one {wartet # Eintrag} other {warten # Einträge}} auf den Versand (z. B. eine Rückerstattung eines bereits gemeldeten Umsatzes). Sie werden gesendet, sobald Zertifikat und Einstellungen in Ordnung sind; Zertifikat und Daten nicht entfernen.",
+  "Doplnění se nepovedlo.": "Das Ergänzen des Menüs hat nicht geklappt.",
+  "Nabídka ze Storyous": "Angebot aus Storyous",
+  "{n, plural, one {Přidána # položka} few {Přidány # položky} other {Přidáno # položek}}": "{n, plural, one {# Artikel hinzugefügt} other {# Artikel hinzugefügt}}",
+  "{n, plural, one {# nová kategorie} few {# nové kategorie} other {# nových kategorií}}": "{n, plural, one {# neue Kategorie} other {# neue Kategorien}}",
+  "Jsou v menu Terminálu, ne v jídelním lístku pro hosty.": "Sie sind im Terminal-Menü, nicht in der Speisekarte für Gäste.",
+  "{n, plural, one {V pokladně Storyous je # produkt, který v menu chybí} few {V pokladně Storyous jsou # produkty, které v menu chybí} other {V pokladně Storyous je # produktů, které v menu chybí}}": "{n, plural, one {In der Storyous-Kasse fehlt # Produkt im Menü} other {In der Storyous-Kasse fehlen # Produkte im Menü}}",
+  "např.": "z. B.",
+  "{n, plural, one {Jedna cena se v menu liší od pokladny} few {# ceny se v menu liší od pokladny} other {# cen se v menu liší od pokladny}}": "{n, plural, one {Ein Preis im Menü weicht von der Kasse ab} other {# Preise im Menü weichen von der Kasse ab}}",
+  "Doplnit do menu": "Ins Menü ergänzen",
+  "Doplnit smí jen ten, kdo smí upravovat menu.": "Ergänzen darf nur, wer das Menü bearbeiten darf."
 }

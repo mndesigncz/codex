@@ -18,6 +18,7 @@ import { VolbaRadek, VolbyRadky } from '../ui/Volby';
 import { ErrorState } from '../ui/ErrorState';
 import { Icon } from '../Icons';
 import EetCertifikat from './EetCertifikat';
+import StoryousDoplneni from './StoryousDoplneni';
 import EetKroky, { EetCekajiciPriVypnuti } from './EetKroky';
 import { useOpravneni } from '../role/useOpravneni';
 import { useNavigace } from '../widgety/NavigaceKontext';
@@ -203,6 +204,7 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
 
       {zdroj === 'terminal' && (
         <>
+          <StoryousDoplneni smiDoplnit={ma('menu.upravit')} jdiDoMenu={nav.smiPohled('menu') ? () => nav.onNavigate('menu') : undefined} />
           <Card as="section" aria-labelledby="pok-qr-t">
             <h2 id="pok-qr-t" className="t-card">{t('QR Platba')}</h2>
             <p className="t-meta mt-1 text-pretty">{t('Host zaplatí QR kódem v bankovní aplikaci. Peníze jdou rovnou na tvůj účet; obsluha jen potvrdí „Zaplaceno“.')}</p>

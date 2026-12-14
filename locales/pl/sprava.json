@@ -3212,5 +3212,15 @@
   "Rozdíl QR Platba": "Różnica płatność QR",
   "{hotove} hotově, {qr} QR Platbou": "{hotove} gotówką, {qr} płatnością QR",
   "Z Terminálu": "Z Terminala",
-  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "W ewidencji sprzedaży czeka na wysłanie {n, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}} (np. zwrot już zaewidencjonowanej sprzedaży). Zostaną wysłane, gdy certyfikat i ustawienia będą w porządku; nie usuwaj certyfikatu ani danych."
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "W ewidencji sprzedaży czeka na wysłanie {n, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}} (np. zwrot już zaewidencjonowanej sprzedaży). Zostaną wysłane, gdy certyfikat i ustawienia będą w porządku; nie usuwaj certyfikatu ani danych.",
+  "Doplnění se nepovedlo.": "Uzupełnienie się nie udało.",
+  "Nabídka ze Storyous": "Oferta ze Storyous",
+  "{n, plural, one {Přidána # položka} few {Přidány # položky} other {Přidáno # položek}}": "{n, plural, one {Dodano # pozycję} few {Dodano # pozycje} many {Dodano # pozycji} other {Dodano # pozycji}}",
+  "{n, plural, one {# nová kategorie} few {# nové kategorie} other {# nových kategorií}}": "{n, plural, one {# nowa kategoria} few {# nowe kategorie} many {# nowych kategorii} other {# nowych kategorii}}",
+  "Jsou v menu Terminálu, ne v jídelním lístku pro hosty.": "Są w menu Terminala, a nie w karcie dla gości.",
+  "{n, plural, one {V pokladně Storyous je # produkt, který v menu chybí} few {V pokladně Storyous jsou # produkty, které v menu chybí} other {V pokladně Storyous je # produktů, které v menu chybí}}": "{n, plural, one {W kasie Storyous jest # produkt, którego brakuje w menu} few {W kasie Storyous są # produkty, których brakuje w menu} many {W kasie Storyous jest # produktów, których brakuje w menu} other {W kasie Storyous jest # produktów, których brakuje w menu}}",
+  "např.": "np.",
+  "{n, plural, one {Jedna cena se v menu liší od pokladny} few {# ceny se v menu liší od pokladny} other {# cen se v menu liší od pokladny}}": "{n, plural, one {Jedna cena w menu różni się od kasy} few {# ceny w menu różnią się od kasy} many {# cen w menu różni się od kasy} other {# cen w menu różni się od kasy}}",
+  "Doplnit do menu": "Uzupełnij menu",
+  "Doplnit smí jen ten, kdo smí upravovat menu.": "Uzupełnić może tylko osoba, która może edytować menu."
 }

@@ -2,13 +2,12 @@
 
 // Okna nad celým účtem: akce účtu (přejmenovat, sleva, storno), přesun a rozdělení, karta hosta (věrnost).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Chip, Input, Modal, Segmented, Field } from '../../ui';
+import { Button, Chip, Input, Modal, Field } from '../../ui';
 import { Icon } from '../../Icons';
 import { usePrice } from '../../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
 import { ApiError, okJson, apiMessage } from '@/lib/api';
 import { rozpoznejKod } from '@/lib/ctecka';
-import { cenaZFormulare } from '@/lib/cena';
 import { aktivniPolozky, nazevUctu, novyUuid, type TUcet, type TPrava, type StavStolu } from '@/lib/terminalKlient';
 import { naHalere, naKoruny, radekCelkem } from '@/lib/terminalUcet';
 import { Stepper } from './Stepper';
@@ -17,20 +16,17 @@ import { Stepper } from './Stepper';
 // Akce účtu
 // ---------------------------------------------------------------------------
 
-export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSleva, onStornoUctu, onKarta }: {
+export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onStornoUctu, onKarta }: {
   bill: TUcet | null; can: TPrava; smiKartu: boolean; onClose: () => void;
-  onPrejmenuj: (jmeno: string | null) => void; onSleva: (v: { pct: number | null; castka: number | null }) => void;
-  onStornoUctu: (duvod: string) => void; onKarta: () => void;
+  onPrejmenuj: (jmeno: string | null) => void;
+  onStornoUctu: (duvod: string | null) => void; onKarta: () => void;
 }) {
   const t = useT('kiosk');
   const price = usePrice();
-  const [krok, setKrok] = useState<'menu' | 'jmeno' | 'sleva' | 'storno'>('menu');
+  const [krok, setKrok] = useState<'menu' | 'jmeno' | 'storno'>('menu');
   const [jmeno, setJmeno] = useState('');
-  const [druhSlevy, setDruhSlevy] = useState<'pct' | 'castka'>('pct');
-  const [hodnota, setHodnota] = useState('');
   const [duvod, setDuvod] = useState('');
-  const [chyba, setChyba] = useState('');
-  useEffect(() => { setKrok('menu'); setJmeno(bill?.name ?? ''); setHodnota(''); setDuvod(''); setChyba(''); setDruhSlevy('pct'); }, [bill?.uid]);
+  useEffect(() => { setKrok('menu'); setJmeno(bill?.name ?? ''); setDuvod(''); }, [bill?.uid]);
   if (!bill) return <Modal open={false} onClose={onClose} title="" children={null} />;
   const zpet = <Button variant="secondary" onClick={() => setKrok('menu')}>{t('Zpět')}</Button>;
   const duvody = [t('Překlep obsluhy'), t('Host odešel'), t('Reklamace'), t('Zbytečně otevřený účet')];
@@ -44,38 +40,11 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
     </Modal>
   );
 
-  if (krok === 'sleva') {
-    const pouzit = (pct: number | null, castka: number | null) => { onSleva({ pct, castka }); onClose(); };
-    const zadat = () => {
-      const c = cenaZFormulare(hodnota);
-      if (!c.ok || c.hodnota == null) { setChyba(t('Zadej číslo.')); return; }
-      if (druhSlevy === 'pct' && c.hodnota > 100) { setChyba(t('Sleva je nejvýš 100 %.')); return; }
-      pouzit(druhSlevy === 'pct' ? c.hodnota : null, druhSlevy === 'castka' ? c.hodnota : null);
-    };
-    return (
-      <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Sleva na účet')} subtitle={bill.summary.sleva > 0 ? t('Teď: −{castka}', { castka: price(bill.summary.sleva) }) : undefined}
-        footer={<>{zpet}<Button variant="primary" onClick={zadat}>{t('Dát slevu')}</Button></>}>
-        <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {[5, 10, 15, 20, 50].map(p => (
-              <button key={p} type="button" onClick={() => pouzit(p, null)} className="min-h-12 min-w-14 rounded-full bg-black/[0.05] px-4 font-semibold tabular-nums hover:bg-black/[0.08] active:scale-95">{p} %</button>
-            ))}
-            {(bill.discountPct || bill.discountAmount) ? <Button variant="danger" onClick={() => pouzit(null, null)}>{t('Zrušit slevu')}</Button> : null}
-          </div>
-          <Segmented ariaLabel={t('Druh slevy')} value={druhSlevy} onChange={setDruhSlevy} options={[{ id: 'pct', label: '%' }, { id: 'castka', label: t('Částka') }]} />
-          <Field label={druhSlevy === 'pct' ? t('Sleva v procentech') : t('Sleva v měně podniku')} id="sleva-hodnota" error={chyba || undefined}>
-            <Input id="sleva-hodnota" inputMode="decimal" value={hodnota} onChange={e => { setHodnota(e.target.value); setChyba(''); }} onKeyDown={e => { if (e.key === 'Enter') zadat(); }} />
-          </Field>
-        </div>
-      </Modal>
-    );
-  }
-
   if (krok === 'storno') return (
-    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Stornovat celý účet?')} subtitle={t('Všechny položky se stornují a účet se zavře bez zaplacení.')}
-      footer={<>{zpet}<Button variant="danger-solid" disabled={!duvod.trim()} onClick={() => { onStornoUctu(duvod.trim()); onClose(); }}>{t('Stornovat účet')}</Button></>}>
+    <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Zrušit celý účet?')} subtitle={t('Všechny položky se odeberou a účet se zavře bez zaplacení.')}
+      footer={<>{zpet}<Button variant="danger-solid" onClick={() => { onStornoUctu(duvod.trim() || null); onClose(); }}>{t('Zrušit účet')}</Button></>}>
       <div className="space-y-3">
-        <p className="t-label">{t('Důvod storna')}</p>
+        <p className="t-label">{t('Důvod (nepovinný)')}</p>
         <div className="flex flex-wrap gap-2">
           {duvody.map(d => (
             <button key={d} type="button" aria-pressed={duvod === d} onClick={() => setDuvod(d)}
@@ -89,9 +58,8 @@ export function AkceUctuOkno({ bill, can, smiKartu, onClose, onPrejmenuj, onSlev
 
   const radky: { ikona: string; text: string; sub?: string; nebezpecne?: boolean; jde: () => void; zobraz: boolean }[] = [
     { ikona: 'pencil', text: t('Přejmenovat účet'), sub: bill.name ?? undefined, jde: () => setKrok('jmeno'), zobraz: true },
-    { ikona: 'tag', text: t('Sleva na účet'), sub: bill.summary.sleva > 0 ? `−${price(bill.summary.sleva)}` : undefined, jde: () => setKrok('sleva'), zobraz: can.discount },
     { ikona: 'qr', text: t('Karta hosta'), sub: bill.customerId ? t('Přiřazená') : t('Body a odměny z věrnosti'), jde: () => { onClose(); onKarta(); }, zobraz: smiKartu },
-    { ikona: 'trash', text: t('Stornovat celý účet'), nebezpecne: true, jde: () => setKrok('storno'), zobraz: can.storno },
+    { ikona: 'trash', text: t('Zrušit celý účet'), nebezpecne: true, jde: () => setKrok('storno'), zobraz: can.sell },
   ];
   return (
     <Modal open onClose={onClose} className="terminal-okno" size="sm" title={t('Akce účtu')} subtitle={nazevUctu(bill, t('Rychlý účet'))} footer={<Button variant="secondary" onClick={onClose}>{t('Zavřít')}</Button>}>
@@ -149,6 +117,8 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
   const vybrano = radky.filter(r => (qty[r.uid] ?? 0) > 0);
   const celyUcet = vybrano.length === radky.length && vybrano.every(r => (qty[r.uid] ?? 0) >= r.qty - 1e-9);
   const soucet = naKoruny(vybrano.reduce((s, r) => s + naHalere(radekCelkem({ ...r, qty: qty[r.uid] ?? 0 })), 0));
+  const celkemH = radky.reduce((s, r) => s + naHalere(radekCelkem(r)), 0);
+  const zbyde = naKoruny(celkemH - naHalere(soucet));
   const prepni = (r: typeof radky[number]) => setQty(q => ({ ...q, [r.uid]: (q[r.uid] ?? 0) > 0 ? 0 : r.qty }));
   const cilJeStul = (id: number) => cil?.druh === 'stul' && cil.tableId === id;
   const hotovo = vybrano.length > 0 && (rezim === 'rozdel' || cil != null) && !(rezim === 'presun' && cil?.druh === 'ucet' && cil.uid === bill.uid);
@@ -157,6 +127,10 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
     <Modal open onClose={onClose} className="terminal-okno" size="lg" title={rezim === 'rozdel' ? t('Rozdělit účet') : t('Přesunout')}
       subtitle={rezim === 'rozdel' ? t('Vyber položky, které půjdou na nový účet u stejného stolu.') : t('Vyber, co se přesune, a kam.')}
       footer={<>
+        <dl className="mr-auto grid grid-cols-[auto_auto] gap-x-3 text-[15px] tabular-nums self-center" aria-live="polite">
+          <dt className="text-black/60">{rezim === 'rozdel' ? t('Nový účet') : t('Přesune se')}</dt><dd className="font-semibold text-right">{price(soucet)}</dd>
+          <dt className="text-black/60">{t('Zůstane na účtu')}</dt><dd className="font-semibold text-right">{price(zbyde)}</dd>
+        </dl>
         <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button>
         <Button variant="primary" disabled={!hotovo} onClick={() => {
           onPotvrdit({ rezim, vyber: vybrano.map(r => ({ uid: r.uid, qty: qty[r.uid] })), celyUcet, cil: rezim === 'rozdel' ? { druh: 'novy' } : cil! });
@@ -178,8 +152,8 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
                     <span className={`h-6 w-6 shrink-0 rounded-md border-2 grid place-items-center ${n > 0 ? 'bg-[#16181A] border-[#16181A] text-white' : 'border-black/30'}`}>{n > 0 && <Icon name="check" size={16} />}</span>
                     <span className="min-w-0"><span className="block font-semibold truncate">{r.name}</span><span className="block t-meta tabular-nums">{r.qty}× · {price(r.lineTotal)}</span></span>
                   </button>
-                  {r.qty > 1 && n > 0 && <Stepper value={n} minusLabel={t('Ubrat kus')} plusLabel={t('Přidat kus')} minusVypnuto={n <= 1} plusVypnuto={n >= r.qty}
-                    onMinus={() => setQty(q => ({ ...q, [r.uid]: Math.max(1, n - 1) }))} onPlus={() => setQty(q => ({ ...q, [r.uid]: Math.min(r.qty, n + 1) }))} />}
+                  {r.qty > 1 && <Stepper value={n} minusLabel={t('Ubrat kus: {nazev}', { nazev: r.name })} plusLabel={t('Přidat kus: {nazev}', { nazev: r.name })} minusVypnuto={n <= 0} plusVypnuto={n >= r.qty}
+                    onMinus={() => setQty(q => ({ ...q, [r.uid]: Math.max(0, n - 1) }))} onPlus={() => setQty(q => ({ ...q, [r.uid]: Math.min(r.qty, n + 1) }))} />}
                 </li>
               );
             })}
@@ -233,7 +207,7 @@ export function operaceZPresunu(bill: TUcet, z: ZadaniPresunu): { druh: 'bill.up
   const items = z.vyber.map(v => ({ uid: v.uid, qty: v.qty }));
   if (z.rezim === 'rozdel') {
     const novyUid = novyUuid();
-    return { druh: 'bill.split', telo: { billUid: bill.uid, items, newBillUid: novyUid }, novyUid };
+    return { druh: 'bill.split', telo: { billUid: bill.uid, items, lines: z.vyber.map(v => ({ itemUid: v.uid, qty: v.qty })), newBillUid: novyUid }, novyUid };
   }
   // Celý účet na volný stůl = jen změna stolu; jinak se položky přesouvají.
   if (z.celyUcet && z.cil.druh === 'stul') {

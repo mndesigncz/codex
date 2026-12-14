@@ -148,48 +148,21 @@ export function RychlaUpravaOkno({ polozka, can, onClose, onUloz }: {
 // Akce řádku účtu
 // ---------------------------------------------------------------------------
 
-export function RadekOkno({ radek, can, mohuOpravit, snizit, onClose, onQty, onMinus, onSnizit, onPoznamka, onSleva, onStorno, onPresun }: {
-  radek: TPolozka | null; can: TPrava; mohuOpravit: boolean; /** Okno se otevřelo rovnou na důvodu snížení množství (snížení je storno). */ snizit: boolean; onClose: () => void;
-  onQty: (qty: number) => void; onMinus: () => void; onSnizit: (duvod: string) => void; onPoznamka: (note: string | null) => void; onSleva: (pct: number | null) => void;
-  onStorno: (duvod: string) => void; onPresun: () => void;
+/**
+ * Detail řádku: množství, poznámka, sleva, přesun a „Odebrat“. Odebrání nezaplacené položky je oprava,
+ * ne storno: nechce důvod ani oprávnění ke stornu (storno je jen vrácení zaplaceného účtu).
+ */
+export function RadekOkno({ radek, can, onClose, onQty, onOdeber, onPoznamka, onSleva, onPresun }: {
+  radek: TPolozka | null; can: TPrava; onClose: () => void;
+  onQty: (qty: number) => void; onOdeber: () => void; onPoznamka: (note: string | null) => void; onSleva: () => void; onPresun: () => void;
 }) {
   const t = useT('kiosk');
   const price = usePrice();
   const [note, setNote] = useState('');
-  const [krok, setKrok] = useState<'radek' | 'storno'>('radek');
-  const [duvod, setDuvod] = useState('');
-  const [jinaSleva, setJinaSleva] = useState('');
-  useEffect(() => { setNote(radek?.note ?? ''); setKrok(snizit ? 'storno' : 'radek'); setDuvod(''); setJinaSleva(''); }, [radek?.uid, snizit]);
-  const duvody = [t('Překlep obsluhy'), t('Host si to rozmyslel'), t('Reklamace'), t('Záměna objednávky')];
-  const muzeStorno = can.storno || mohuOpravit;
+  useEffect(() => { setNote(radek?.note ?? ''); }, [radek?.uid]);
   const sleva = radek?.discountPct ?? 0;
   const jednotka = useMemo(() => (radek ? radek.unitPrice + radek.modifiers.reduce((s, m) => s + m.price, 0) : 0), [radek]);
   if (!radek) return <Modal open={false} onClose={onClose} title="" children={null} />;
-
-  if (krok === 'storno') {
-    // Čerstvá položka bez oprávnění ke stornu: oprava překlepu, důvod se nepíše.
-    const oprava = !can.storno && mohuOpravit;
-    return (
-      <Modal open onClose={onClose} className="terminal-okno" size="sm" title={snizit ? t('Snížit množství') : oprava ? t('Odebrat položku?') : t('Storno položky')} subtitle={`${radek.name} · ${radek.qty}×`}
-        footer={<>
-          <Button variant="secondary" onClick={() => (snizit ? onClose() : setKrok('radek'))}>{snizit ? t('Zrušit') : t('Zpět')}</Button>
-          <Button variant="danger-solid" disabled={!oprava && !duvod.trim()} onClick={() => { if (snizit) onSnizit(duvod.trim()); else onStorno(oprava ? t('Oprava obsluhy') : duvod.trim()); onClose(); }}>{snizit ? t('Snížit o kus') : oprava ? t('Odebrat') : t('Stornovat položku')}</Button>
-        </>}>
-        {oprava ? <p className="text-black/60">{t('Položka je přidaná před chvílí, odebere se jako oprava.')}</p> : (
-          <div className="space-y-3">
-            <p className="t-label">{t('Důvod storna')}</p>
-            <div className="flex flex-wrap gap-2">
-              {duvody.map(d => (
-                <button key={d} type="button" aria-pressed={duvod === d} onClick={() => setDuvod(d)}
-                  className={`min-h-12 rounded-full px-4 font-semibold transition ${duvod === d ? 'seg-on' : 'bg-black/[0.05] hover:bg-black/[0.08]'}`}>{d}</button>
-              ))}
-            </div>
-            <Input value={duvod} maxLength={120} onChange={e => setDuvod(e.target.value)} placeholder={t('Nebo napiš vlastní důvod')} aria-label={t('Důvod storna')} />
-          </div>
-        )}
-      </Modal>
-    );
-  }
 
   return (
     <Modal open onClose={onClose} className="terminal-okno" size="sm" title={radek.name} subtitle={`${price(jednotka)} ${t('za kus')}${radek.source === 'guest' ? ` · ${t('Z aplikace hosta')}` : ''}`}
@@ -197,7 +170,8 @@ export function RadekOkno({ radek, can, mohuOpravit, snizit, onClose, onQty, onM
       <div className="space-y-5">
         <section className="flex items-center justify-between gap-3">
           <p className="t-label">{t('Množství')}</p>
-          <Stepper velky value={radek.qty} minusLabel={t('Ubrat kus')} plusLabel={t('Přidat kus')} minusVypnuto={!muzeStorno} onMinus={onMinus} onPlus={() => onQty(Math.min(99, radek.qty + 1))} plusVypnuto={radek.qty >= 99} />
+          <Stepper velky value={radek.qty} minusKos={radek.qty <= 1} minusLabel={radek.qty <= 1 ? t('Odebrat položku') : t('Ubrat kus')} plusLabel={t('Přidat kus')}
+            onMinus={() => { if (radek.qty <= 1) { onOdeber(); onClose(); } else onQty(radek.qty - 1); }} onPlus={() => onQty(Math.min(99, radek.qty + 1))} plusVypnuto={radek.qty >= 99} />
         </section>
         <section>
           <Field label={t('Poznámka')} id="radek-pozn">
@@ -208,25 +182,12 @@ export function RadekOkno({ radek, can, mohuOpravit, snizit, onClose, onQty, onM
             </div>
           </Field>
         </section>
-        {can.discount && (
-          <section>
-            <p className="t-label mb-2">{t('Sleva na položku')}</p>
-            <div className="flex flex-wrap gap-2">
-              {[0, 10, 20, 50, 100].map(p => (
-                <button key={p} type="button" aria-pressed={sleva === p} onClick={() => onSleva(p === 0 ? null : p)}
-                  className={`min-h-12 min-w-14 rounded-full px-4 font-semibold tabular-nums transition ${sleva === p ? 'seg-on' : 'bg-black/[0.05] hover:bg-black/[0.08]'}`}>{p === 0 ? t('Bez') : `${p} %`}</button>
-              ))}
-              <div className="flex gap-2">
-                <Input inputMode="decimal" value={jinaSleva} onChange={e => setJinaSleva(e.target.value)} placeholder="%" aria-label={t('Jiná sleva v procentech')} className="!w-20" />
-                <Button variant="secondary" disabled={!jinaSleva} onClick={() => { const c = cenaZFormulare(jinaSleva); if (c.ok && c.hodnota != null && c.hodnota <= 100) { onSleva(c.hodnota || null); setJinaSleva(''); } }}>{t('Dát')}</Button>
-              </div>
-            </div>
-          </section>
-        )}
         <section className="flex flex-wrap gap-2 pt-1">
-          {can.move && <Button variant="secondary" icon="swap" onClick={() => { onPresun(); }}>{t('Přesunout jinam')}</Button>}
-          {muzeStorno && <Button variant="danger" icon="trash" onClick={() => setKrok('storno')}>{can.storno ? t('Stornovat') : t('Odebrat')}</Button>}
+          <Button variant="secondary" icon="tag" onClick={onSleva}>{sleva > 0 ? t('Sleva {n} %', { n: sleva }) : t('Sleva')}</Button>
+          <Button variant="secondary" icon="swap" onClick={onPresun}>{t('Přesunout jinam')}</Button>
+          <Button variant="danger" icon="trash" onClick={() => { onOdeber(); onClose(); }}>{t('Odebrat')}</Button>
         </section>
+        {!can.sell && <p className="t-meta">{t('Na tomhle tabletu nemáš oprávnění prodávat.')}</p>}
       </div>
     </Modal>
   );

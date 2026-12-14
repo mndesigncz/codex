@@ -171,4 +171,20 @@ export default function ({ eq, ok }: Testy) {
   eq('EET: čekání do hodiny = žádná značka', eetZnacka(eet({ pending: 2, oldestHours: 0.5 })), null);
   eq('EET: čeká déle než hodinu = upozornění', eetZnacka(eet({ pending: 2, oldestHours: 1.5 })), { tone: 'wait', pending: 2 });
   eq('EET: poplach fronty = červená', eetZnacka(eet({ pending: 1, oldestHours: 41, alarm: 'poplach' })), { tone: 'bad', pending: 1 });
+
+  // Kolo 2: volná položka, odebrání bez důvodu, schválení vedoucím v odpovědi dávky.
+  {
+    const uid = '00000000-0000-4000-8000-0000000000f1';
+    let u: UctyPodleUid = aplikuj({}, op('bill.open', { uid }), K);
+    u = aplikuj(u, op('item.add', { uid: '00000000-0000-4000-8000-0000000000f2', billUid: uid, custom: { name: ' Cola   0,33 ', price: 49 }, qty: 2 }), K);
+    eq('volná položka: řádek bez dlaždice, product x:volna, 2 × 49 Kč', [aktivniPolozky(u[uid])[0]?.name, aktivniPolozky(u[uid])[0]?.productId, aktivniPolozky(u[uid])[0]?.menuItemId, u[uid].summary.total], ['Cola   0,33', 'x:volna', null, 98]);
+    const znovu = aplikuj(u, op('item.add', { uid: '00000000-0000-4000-8000-0000000000f2', billUid: uid, custom: { name: 'Cola', price: 49 } }), K);
+    eq('volná položka: stejné uid se nepřidá podruhé (opakování po výpadku)', aktivniPolozky(znovu[uid]).length, 1);
+    const bez = aplikuj(u, op('item.update', { billUid: uid, itemUid: '00000000-0000-4000-8000-0000000000f2', void: true }), K);
+    eq('odebrání nezaplacené položky: bez důvodu, účet je prázdný', [aktivniPolozky(bez[uid]).length, bez[uid].summary.total], [0, 0]);
+    const poslane = [op('item.update', { billUid: uid, itemUid: 'a', discountPct: 100 })];
+    const z = zpracujDavku(poslane, [{ index: 0, ok: false, status: 403, error: 'Tohle smí jen vedoucí.', code: 'needs_approval', akce: 'sleva' }]);
+    eq('schválení: odmítnutí needs_approval nese akci a kód, fronta ho nezahodí potichu', [z.odmitnute.length, z.odmitnute[0]?.code, z.odmitnute[0]?.akce, z.znovu.length], [1, 'needs_approval', 'sleva', 0]);
+    eq('schválení: token jde s operací jako pole `schvaleni`', telaOperace({ ...poslane[0], schvaleni: 'tok' }).schvaleni, 'tok');
+  }
 }

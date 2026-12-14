@@ -14,3 +14,14 @@ export const DLOUHO_SEDI_MIN = 120;
 
 /** Podržení dlaždice, které otevře rychlou úpravu (ms). */
 export const DLOUHY_STISK_MS = 450;
+
+/**
+ * Barva kategorie z řady `cat-1..6` (tokeny v globals.css, ne nová paleta): kategorie podle pořadí, položka si může
+ * vybrat vlastní barvu z menu (token stavové barvy se mapuje na nejbližší odstín řady). Neutrální položka vrací null.
+ */
+const TOKEN_NA_KATEGORII: Record<string, number | null> = { accent: 1, info: 2, wait: 4, ok: 5, bad: 6, muted: null, ink: null };
+
+export function cisloBarvy(poradi: number, token?: string | null): number | null {
+  if (token && token in TOKEN_NA_KATEGORII) return TOKEN_NA_KATEGORII[token];
+  return (((poradi % 6) + 6) % 6) + 1;
+}

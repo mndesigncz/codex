@@ -3212,5 +3212,15 @@
   "Rozdíl QR Platba": "QR payment difference",
   "{hotove} hotově, {qr} QR Platbou": "{hotove} cash, {qr} by QR payment",
   "Z Terminálu": "From the Terminal",
-  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "{n, plural, one {# record is} other {# records are}} waiting to be sent in sales reporting (e.g. a refund of an already reported sale). They will be sent once the certificate and settings are in order; do not remove the certificate or settings."
+  "V evidenci tržeb čeká na odeslání {n, plural, one {# záznam} few {# záznamy} other {# záznamů}} (např. vratka už evidované tržby). Odešlou se, až bude certifikát a nastavení v pořádku; neodstraňuj certifikát ani údaje.": "{n, plural, one {# record is} other {# records are}} waiting to be sent in sales reporting (e.g. a refund of an already reported sale). They will be sent once the certificate and settings are in order; do not remove the certificate or settings.",
+  "Doplnění se nepovedlo.": "Adding to the menu failed.",
+  "Nabídka ze Storyous": "Items from Storyous",
+  "{n, plural, one {Přidána # položka} few {Přidány # položky} other {Přidáno # položek}}": "{n, plural, one {# item added} other {# items added}}",
+  "{n, plural, one {# nová kategorie} few {# nové kategorie} other {# nových kategorií}}": "{n, plural, one {# new category} other {# new categories}}",
+  "Jsou v menu Terminálu, ne v jídelním lístku pro hosty.": "They are in the Terminal menu, not in the menu shown to guests.",
+  "{n, plural, one {V pokladně Storyous je # produkt, který v menu chybí} few {V pokladně Storyous jsou # produkty, které v menu chybí} other {V pokladně Storyous je # produktů, které v menu chybí}}": "{n, plural, one {The Storyous register has # product that is missing from the menu} other {The Storyous register has # products that are missing from the menu}}",
+  "např.": "e.g.",
+  "{n, plural, one {Jedna cena se v menu liší od pokladny} few {# ceny se v menu liší od pokladny} other {# cen se v menu liší od pokladny}}": "{n, plural, one {One price in the menu differs from the register} other {# prices in the menu differ from the register}}",
+  "Doplnit do menu": "Add to menu",
+  "Doplnit smí jen ten, kdo smí upravovat menu.": "Only someone who can edit the menu can add them."
 }
