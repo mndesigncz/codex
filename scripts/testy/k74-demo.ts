@@ -19,7 +19,7 @@ const kod = (cesta: string) => zdroj(cesta).split('\n').filter(r => !/^\s*(\/\/|
 
 export default function ({ eq, ok }: Testy) {
   // ---- scény a role z adresy ----
-  eq('scény: sedm hlavních příběhů', ID_SCEN, ['prehled', 'rozvrh', 'uzaverka', 'sklad', 'ukoly', 'tym', 'kiosk']);
+  eq('scény: hlavní příběhy', ID_SCEN, ['prehled', 'rozvrh', 'uzaverka', 'sklad', 'ukoly', 'tym', 'kiosk', 'terminal']);
   eq('adresa: bez parametrů je přehled vedení', nastaveniZAdresy(''), { scena: 'prehled', role: 'vedeni', okno: false });
   eq('adresa: uzávěrka začíná jako zaměstnanec (formulář patří obsluze)', nastaveniZAdresy('?scena=uzaverka'), { scena: 'uzaverka', role: 'zamestnanec', okno: false });
   eq('adresa: kiosk začíná jako tablet', nastaveniZAdresy('?scena=kiosk').role, 'kiosk');

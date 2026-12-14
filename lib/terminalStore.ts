@@ -20,7 +20,7 @@ import { okJson, ApiError } from './api.ts';
 import { tg } from './i18n/stav.ts';
 import {
   aplikuj, novaOperace, telaOperace, rozdelNaDavky, zpracujDavku, zaradDoFronty, aktivniPolozky,
-  najdiSlucitelnyRadek, najdiPolozku, novyUuid, zakladZeSpayd, spaydProUcet,
+  najdiSlucitelnyRadek, najdiPolozku, novyUuid, zakladZeSpayd, spaydProUcet, variabilniSymbol,
   VYCHOZI_PRAVA, type Op, type TUcet, type TStav, type TKatalog, type UctyPodleUid, type ZakladSpayd, type VysledekOperace,
   type KontextAplikace, type DruhOperace,
 } from './terminalKlient.ts';
@@ -113,6 +113,7 @@ class TerminalStore {
   private hlaskaId = 0;
   private qrZaklad: ZakladSpayd | null = null;
   private obnovuji: Promise<void> | null = null;
+  private pocitadlo = 0;
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   getSnapshot = () => this.snap;
@@ -141,7 +142,7 @@ class TerminalStore {
   // ----- životní cyklus -----
 
   /** Spustí načítání a obnovování; volá se z každé komponenty, která store čte, a vrací zastavení. */
-  start(tempo: 'rychle' | 'pomalu' = 'rychle'): () => void {
+  start(): () => void {
     this.odberatele++;
     if (!this.bezi) {
       this.bezi = true;
@@ -158,7 +159,7 @@ class TerminalStore {
         window.addEventListener('online', this.poPripojeni);
         document.addEventListener('visibilitychange', this.poZobrazeni);
       }
-      this.casovac = setInterval(() => { if (document.visibilityState !== 'hidden') void this.tik(); }, tempo === 'rychle' ? POLL_MS : POLL_VYPNUTO_MS);
+      this.casovac = setInterval(() => { if (document.visibilityState !== 'hidden') void this.tik(); }, POLL_MS);
       void this.tik(true);
     }
     return () => {
@@ -181,6 +182,8 @@ class TerminalStore {
 
   /** Jeden obrat: nejdřív odeslat frontu, pak (když je prázdná) srovnat se serverem. */
   private async tik(prvni = false) {
+    // Podnik bez Terminálu: stav se ptá jen občas (jednou za dvě minuty), ať tablet zbytečně nezatěžuje server.
+    if (!prvni && this.snap.stav && !this.snap.stav.enabled && ++this.pocitadlo % (POLL_VYPNUTO_MS / POLL_MS) !== 0) return;
     if (this.snap.fronta.length) await this.flush();
     if (!this.snap.fronta.length) await this.obnov(prvni);
   }
@@ -370,25 +373,28 @@ class TerminalStore {
     }
   }
 
-  /** Částka v QR kódu: z účtu na serveru (JSON se SPAYD), bez internetu složený z uložených údajů příjemce. */
-  async qr(b: TUcet, castka: number, tip: number): Promise<{ spayd: string; vs: string; offline: boolean } | { chyba: string; kod?: string }> {
-    const doSpayd = (z: ZakladSpayd) => spaydProUcet(z, Math.round((castka + tip) * 100) / 100, b);
-    const zLokalni = (): { spayd: string; vs: string; offline: boolean } | { chyba: string } => {
+  /**
+   * QR Platba účtu: `castka` je část placená QR (null = celý účet), `tip` spropitné, které jde do QR.
+   * Řetězec SPAYD dělá server; bez internetu (nebo u účtu, který na serveru ještě není celý) si ho složí tablet
+   * z údajů příjemce, které si pamatuje z posledního QR.
+   */
+  async qr(b: TUcet, castka: number | null, tip: number): Promise<{ spayd: string; vs: string; offline: boolean } | { chyba: string; kod?: string }> {
+    const cast = castka ?? b.summary.total;
+    const lokalne = (): { spayd: string; vs: string; offline: boolean } | { chyba: string } => {
       if (!this.qrZaklad) return { chyba: tg('Bez internetu a bez uloženého účtu příjemce se QR nedá vytvořit. Platba hotově jde dál.') };
-      try { return { spayd: doSpayd(this.qrZaklad), vs: b.id != null ? String(b.id) : '', offline: true }; } catch (e) { return { chyba: tg((e as Error).message) }; }
+      try { return { spayd: spaydProUcet(this.qrZaklad, Math.round((cast + tip) * 100) / 100, b), vs: variabilniSymbol(b), offline: true }; } catch (e) { return { chyba: tg((e as Error).message) }; }
     };
-    if (b.id == null || b.cekaNaOdeslani) {
-      // Účet ještě není na serveru, nebo má neodeslané změny: částka by nesedela. QR si složí tablet.
-      return zLokalni();
-    }
+    // Účet ještě není na serveru, nebo má neodeslané změny: částka na serveru by nesedla, QR si složí tablet.
+    if (b.id == null || b.cekaNaOdeslani || this.snap.offline) return lokalne();
     try {
-      const j = await fetch(`/api/terminal/bills/${b.uid}/qr?format=json&qr=${castka.toFixed(2)}&tip=${tip.toFixed(2)}`, { cache: 'no-store' }).then(okJson);
+      const adresa = `/api/terminal/bills/${b.uid}/qr?format=json${castka != null ? `&qr=${castka.toFixed(2)}` : ''}${tip > 0 ? `&tip=${tip.toFixed(2)}` : ''}`;
+      const j = await fetch(adresa, { cache: 'no-store' }).then(okJson);
       const z = zakladZeSpayd(String(j.spayd ?? ''));
       if (z && !this.qrZaklad) { this.qrZaklad = z; this.zapis(); }
       return { spayd: String(j.spayd), vs: String(j.vs ?? b.id), offline: false };
     } catch (e) {
       if (e instanceof ApiError) return { chyba: tg(e.message), kod: typeof e.data?.code === 'string' ? e.data.code : undefined };
-      return zLokalni();
+      return lokalne();
     }
   }
 

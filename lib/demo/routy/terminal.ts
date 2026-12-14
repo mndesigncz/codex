@@ -207,8 +207,41 @@ export const terminal: Obsluha = (p, k) => {
     if (metoda === 'PUT') { Object.assign(SETTINGS, p.telo ?? {}); return ok({ settings: SETTINGS }); }
   }
   if (r === '/batch' && metoda === 'POST') {
+    // Dávka z fronty tabletu: každá operace se provede stejnou obsluhou jako samostatný požadavek (stejné chyby, stejný stav).
     const ops: any[] = Array.isArray(p.telo?.ops) ? p.telo.ops : [];
-    return ok({ results: ops.map((o, index) => ({ index, type: String(o?.type ?? ''), uid: o?.uid ?? o?.billUid ?? null, ok: true })), applied: ops.length, failed: 0 });
+    if (!ops.length) return chyba('Žádné operace k zapsání.');
+    const jedna = (o: any): { metoda: string; cesta: string; telo: any } | null => {
+      const b = o.billUid ?? o.billId;
+      const polozka = o.itemUid ?? o.itemId;
+      switch (o.type) {
+        case 'bill.open': return { metoda: 'POST', cesta: '/api/terminal/bills', telo: o };
+        case 'item.add': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/items`, telo: o };
+        case 'item.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}/items/${polozka}`, telo: o };
+        case 'bill.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}`, telo: o };
+        case 'bill.move': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/move`, telo: o };
+        case 'bill.split': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/split`, telo: o };
+        case 'bill.pay': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/pay`, telo: o };
+        case 'cash.move': return { metoda: 'POST', cesta: '/api/terminal/cash-moves', telo: o };
+        default: return null;
+      }
+    };
+    const results = ops.map((o, index) => {
+      const z = jedna(o ?? {});
+      const out: any = { index, type: String(o?.type ?? ''), uid: o?.uid ?? o?.billUid ?? null, ok: false };
+      if (!z) { out.error = 'Neznámá operace.'; out.status = 400; return out; }
+      const odp = terminal({ ...p, metoda: z.metoda, cesta: z.cesta, q: new URLSearchParams(), url: new URL(z.cesta, p.url), telo: z.telo }, k);
+      const status = odp?.status ?? 200;
+      const telo = (odp?.telo ?? {}) as any;
+      out.ok = status < 400;
+      if (!out.ok) { out.error = telo.error ?? 'Operaci se nepodařilo zapsat.'; out.status = status; return out; }
+      if (telo.bill) out.billId = telo.bill.id;
+      if (telo.from) { out.billId = telo.from.id; out.toBillId = telo.to?.id; }
+      if (o.type === 'bill.pay') { out.number = telo.bill?.number ?? null; out.receiptUrl = telo.receiptUrl; out.change = telo.change; out.duplicate = !!telo.alreadyPaid; }
+      else if (telo.duplicate != null) out.duplicate = !!telo.duplicate;
+      else if (telo.existed != null) out.duplicate = !!telo.existed;
+      return out;
+    });
+    return ok({ results, applied: results.filter(x => x.ok).length, failed: results.filter(x => !x.ok).length });
   }
   if (r === '/bills') {
     if (metoda === 'GET') {
