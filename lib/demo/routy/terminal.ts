@@ -3,7 +3,7 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily } from '@/lib/terminalUcet';
+import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily, spropitneZPrijate } from '@/lib/terminalUcet';
 import { cenaOd, zkontrolujPriplatky } from '@/lib/terminalPravidla';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
@@ -226,9 +226,17 @@ function zaplat(u: DUcet, t: any) {
   const s = souhrn(u);
   if (!u.items.some(p => p.status === 'active')) return chyba('Účet je prázdný.');
   const method = String(t?.method);
-  const uh = spocitejUhradu({ total: s.total, method: method as any, qr: t?.qr != null ? Number(t.qr) : t?.cash != null ? Math.round((s.total - Number(t.cash)) * 100) / 100 : null, tip: Number(t?.tip) || 0 });
+  const qrCast = t?.qr != null ? Number(t.qr) : t?.cash != null ? Math.round((s.total - Number(t.cash)) * 100) / 100 : null;
+  let uh = spocitejUhradu({ total: s.total, method: method as any, qr: qrCast, tip: Number(t?.tip) || 0 });
   if (!uh.ok) return chyba(uh.error ?? 'Platba je neplatná.');
-  const tendered = t?.tendered != null ? Number(t.tendered) : null;
+  let tendered = t?.tendered != null ? Number(t.tendered) : null;
+  if (t?.received != null && t.received !== '') {
+    // Dýško přepsáním částky (F3): dýško = přijato − k úhradě.
+    const d = spropitneZPrijate(naKoruny(naHalere(uh.hotove) + naHalere(uh.qr)), Number(t.received));
+    if (!d.ok) return chyba(d.error);
+    uh = spocitejUhradu({ total: s.total, method: method as any, qr: qrCast, tip: d.tip });
+    tendered = uh.hotoveCelkem > 0 ? uh.hotoveCelkem : null;
+  }
   if (tendered != null && uh.hotoveCelkem > 0 && vratit(tendered, uh.hotoveCelkem).chybi > 0) return chyba('Přijatá částka nestačí.');
   Object.assign(u, { status: 'paid', paidAt: new Date().toISOString(), number: dalsiCislo++, method, cashAmount: uh.hotove, qrAmount: uh.qr, tendered, tip: uh.spropitne, rounding: uh.zaokrouhleni, total: uh.uctovano, token: `demo${u.id}abcdefghijklmnopqrstuvwxyz` });
   return { bill: tvar(u), alreadyPaid: false, change: tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
@@ -583,8 +591,14 @@ export const terminal: Obsluha = (p, k) => {
       const s = souhrn(u);
       const uh = spocitejUhradu({ total: s.total, method: p.q.get('qr') ? 'mixed' : 'qr', qr: p.q.get('qr') ? Number(p.q.get('qr')) : null, tip: Number(p.q.get('tip')) || 0 });
       if (!uh.ok || !(uh.qrCelkem > 0)) return chyba(uh.error ?? 'Účet nemá co platit.');
-      const spayd = sestavSpayd({ iban: DEMO_IBAN, castka: uh.qrCelkem, vs: u.id, zprava: `UCET ${u.id}`, prijemce: SETTINGS.payAccountName });
-      return ok({ spayd, amount: uh.qrCelkem, vs: String(u.id), message: `UCET ${u.id}`, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/><path d="M2 2h7v7H2zM20 2h7v7h-7zM2 20h7v7H2zM12 12h5v5h-5z" fill="#000"/></svg>' });
+      let castka = uh.qrCelkem;
+      if (p.q.get('amount')) {
+        const d = spropitneZPrijate(uh.qr, Number(p.q.get('amount')));
+        if (!d.ok) return chyba(d.error);
+        castka = p.q.get('qr') ? Number(p.q.get('amount')) : naKoruny(naHalere(uh.qr) + naHalere(d.tip));
+      }
+      const spayd = sestavSpayd({ iban: DEMO_IBAN, castka, vs: u.id, zprava: `UCET ${u.id}`, prijemce: SETTINGS.payAccountName });
+      return ok({ spayd, amount: castka, vs: String(u.id), message: `UCET ${u.id}`, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/><path d="M2 2h7v7H2zM20 2h7v7h-7zM2 20h7v7H2zM12 12h5v5h-5z" fill="#000"/></svg>' });
     }
   }
   return undefined;

@@ -11,7 +11,7 @@
 //   bill.update  { billUid|billId, name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
 //   bill.move    { billUid|billId, items:[{ uid|id, qty? }], toBillUid?|toBillId?|toTableId?|newBillUid?, name? }   terminal.presun
 //   bill.split   { billUid|billId, items:[…], newBillUid?, name? }   terminal.presun
-//   bill.pay     { billUid|billId, method, qr?, cash?, tendered?, tip?, customerId? }
+//   bill.pay     { billUid|billId, method, qr?, cash?, tendered?, tip?, received?, customerId? }
 //   cash.move    { uid, kind: 'in'|'out', amount, note? }   terminal.pokladna
 //
 //   Každá operace smí nést vlastní `actingAs` (kdo ji na tabletu provedl; jinak platí `actingAs` z těla dávky): offline

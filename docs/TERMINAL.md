@@ -262,6 +262,14 @@ Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, po�
 `GET /api/terminal/catalog`, položka: nově `fromPrice` (nejnižší možná cena včetně povinných výběrů: nejlevnější varianta + `min` nejlevnějších příplatků z každé povinné skupiny; čistá funkce `cenaOd`), `needsChoice` (varianta nebo povinná skupina → před přidáním se musí vybírat), `variantsAsTiles` (varianty zobrazit jako samostatné dlaždice; nastaví `PUT .../catalog/items/<id>` `{ variantsAsTiles }`), a u každé skupiny `required` (`min ≥ 1`). `price` a `priceFrom` zůstávají beze změny (zpětná kompatibilita). Dlaždice ukáže „od `fromPrice`“, když `needsChoice` a `fromPrice` je vyšší než cena jedné možnosti, resp. vždy při `priceFrom`.
 Řádek účtu u víc výběrů nese všechny zvolené příplatky v `modifiers` (`item add`: `variantId?`, `modifierIds: [...]`). DDL: `menu_items.variants_as_tiles`, `menu_item_modifier_groups.position`.
 
+### Kolo 3 — F3: dýško přepsáním částky
+
+`POST /api/terminal/bills/<id>/pay` navíc přijme **`received`** = kolik host dal celkem **včetně dýška** (obsluha v platbě přepíše „K úhradě“). Server spočítá **dýško = `received` − k úhradě** (k úhradě = hotovost po zaokrouhlení + QR část; vždy ≥ 0, méně → 400 „Přijatá částka nestačí.“) a uloží ho do `tip` (hotově i QR, `tips` v `pos_bills`). Při `received` se `tip` a `tendered` v těle ignorují; `tendered` se uloží jako hotovost celkem (`change` je 0, host dal přesně). Staré pole (`tip`, `tendered`) fungují beze změny.
+- `cash`: `received` je hotovost (k úhradě = zaokrouhlená hotovost). `qr`: `received` je částka v QR (k úhradě = účet). `mixed`: `received` = hotově + QR dohromady, dýško jde do hotovosti jako dosud.
+- `GET /api/terminal/bills/<id>/qr?amount=<částka>` — QR se vygeneruje přesně na `amount` (včetně dýška; menší než k úhradě → 400); `?qr=` + `amount` u smíšené platby dá QR částku `amount`. Odpověď `json` nese `amount` skutečně zakódované částky.
+- **EET**: `celk_trzba` zůstává bez dýška (`bill.total`), viz EET 2.0 a `docs/EET2.md`; dýško se do evidence tržby nikdy nepřičítá.
+- Dávka: `bill.pay` smí nést `received`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

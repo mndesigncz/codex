@@ -232,6 +232,17 @@ export function spocitejUhradu(v: UhradaVstup): Uhrada {
   };
 }
 
+/**
+ * Dýško přepsáním částky: host dal `prijato` (včetně dýška), k úhradě je `kUhrade` (po zaokrouhlení hotovosti) →
+ * dýško je rozdíl (≥ 0, na haléře). Málo dané = chyba, nic se nezapíše.
+ */
+export function spropitneZPrijate(kUhrade: number, prijato: number): { ok: true; tip: number } | { ok: false; error: string } {
+  const d = naHalere(prijato) - naHalere(kUhrade);
+  if (!Number.isFinite(d)) return { ok: false, error: 'Částka není platná.' };
+  if (d < 0) return { ok: false, error: 'Přijatá částka nestačí.' };
+  return { ok: true, tip: naKoruny(d) };
+}
+
 /** Vrácení: zadáno − k úhradě. `chybi` > 0, když host dal méně. */
 export function vratit(zadano: number, kUhrade: number): { zmena: number; chybi: number } {
   const d = naHalere(zadano) - naHalere(kUhrade);

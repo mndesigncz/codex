@@ -1,6 +1,6 @@
 // Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
 import type { Testy } from './_testy.ts';
-import { rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
+import { spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
 import { uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
 export default function ({ eq, ok }: Testy) {
@@ -43,4 +43,17 @@ export default function ({ eq, ok }: Testy) {
   eq('povinná volba: jedna možnost projde', zkontrolujPriplatky(volba, new Map([[1, 1]]), false), null);
   eq('povinná volba: dvě možnosti jsou moc', zkontrolujPriplatky(volba, new Map([[1, 2]]), false) != null, true);
   eq('povinná volba: host ji nevybírá', zkontrolujPriplatky(volba, new Map(), true), null);
+
+  // F3: dýško přepsáním částky.
+  eq('dýško: přijato 200 za účet 187 = dýško 13', spropitneZPrijate(187, 200), { ok: true, tip: 13 });
+  eq('dýško: přesně k úhradě = žádné dýško', spropitneZPrijate(187, 187), { ok: true, tip: 0 });
+  eq('dýško: málo je chyba', spropitneZPrijate(187, 150).ok, false);
+  eq('dýško: haléře bez plovoucí čárky', spropitneZPrijate(0.1, 0.3), { ok: true, tip: 0.2 });
+  const u = spocitejUhradu({ total: 187.4, method: 'cash', rezim: 'nearest' });
+  const tipHot = spropitneZPrijate(u.hotove, 200);
+  eq('dýško hotově: částka po zaokrouhlení 187, přijato 200 → dýško 13, vrátit nic', [u.hotove, tipHot.ok && tipHot.tip], [187, 13]);
+  const s = spocitejUhradu({ total: 187.4, method: 'cash', tip: tipHot.ok ? tipHot.tip : 0, rezim: 'nearest' });
+  eq('dýško hotově: hotovost celkem = přijato, vrátit 0', [s.hotoveCelkem, vratit(200, s.hotoveCelkem).zmena], [200, 0]);
+  const q = spocitejUhradu({ total: 187.4, method: 'qr', tip: 12.6, rezim: 'nearest' });
+  eq('dýško QR: v QR je účet + dýško, účtovaná částka bez dýška', [q.qrCelkem, q.uctovano, q.spropitne], [200, 187.4, 12.6]);
 }

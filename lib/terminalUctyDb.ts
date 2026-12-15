@@ -21,7 +21,7 @@ import {
 } from './terminalPravidla';
 import {
   radekHalere, hrubaHalere, rozdelRadekNaDily, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
-  normalizujZaokrouhleni, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
+  normalizujZaokrouhleni, spropitneZPrijate, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -848,6 +848,8 @@ export async function rozdelPolozku(teamId: number, userId: number | null, ref: 
 
 export interface PlatbaVstup {
   method?: unknown; cash?: unknown; qr?: unknown; tendered?: unknown; tip?: unknown; customerId?: unknown;
+  /** Dýško přepsáním částky (F3): kolik host dal CELKEM včetně dýška (u `cash` hotově, u `qr` v QR, u `mixed` hotově + QR). Dýško = přijato − k úhradě. */
+  received?: unknown;
   /** Verze účtu, kterou obsluha viděla (`bill.version`). Bez ní se vezme verze přečtená na začátku platby. Nesedí = 409. */
   version?: unknown;
   /** Čas platby z tabletu (ISO), pro offline platby: nejvýš 24 h zpět a 5 min dopředu, jinak platí čas serveru. */
@@ -895,13 +897,23 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
 
   const method = String(v.method ?? '') as ZpusobPlatby;
   if (method !== 'cash' && method !== 'qr' && method !== 'mixed') return { ok: false, status: 400, error: 'Vyber způsob platby.' };
-  const tip = peniz(v.tip), cash = peniz(v.cash), qr = peniz(v.qr), tendered = peniz(v.tendered);
-  if ([tip, cash, qr, tendered].some(x => x !== null && Number.isNaN(x))) return { ok: false, status: 400, error: 'Částka není platná.' };
+  let tip = peniz(v.tip), tendered = peniz(v.tendered);
+  const cash = peniz(v.cash), qr = peniz(v.qr), received = peniz(v.received);
+  if ([tip, cash, qr, tendered, received].some(x => x !== null && Number.isNaN(x))) return { ok: false, status: 400, error: 'Částka není platná.' };
   if (method === 'qr' && !(souhrn.total > 0)) return { ok: false, status: 400, error: 'Účet nemá co platit.' };
   let qrCast = qr;
   if (method === 'mixed' && qrCast == null && cash != null) qrCast = Math.round((souhrn.total - cash) * 100) / 100;
-  const uh = spocitejUhradu({ total: souhrn.total, method, qr: qrCast, tip, rezim: n.cashRounding });
+  let uh = spocitejUhradu({ total: souhrn.total, method, qr: qrCast, tip, rezim: n.cashRounding });
   if (!uh.ok) return { ok: false, status: 400, error: uh.error ?? 'Platba je neplatná.' };
+  if (received != null) {
+    // Dýško přepsáním „K úhradě“: rozdíl mezi přijatým a částkou účtu (hotovost po zaokrouhlení + QR) je dýško; `tip` a `tendered` se ignorují.
+    const t = spropitneZPrijate(naKoruny(naHalere(uh.hotove) + naHalere(uh.qr)), received);
+    if (!t.ok) return { ok: false, status: 400, error: t.error };
+    tip = t.tip;
+    uh = spocitejUhradu({ total: souhrn.total, method, qr: qrCast, tip, rezim: n.cashRounding });
+    if (!uh.ok) return { ok: false, status: 400, error: uh.error ?? 'Platba je neplatná.' };
+    tendered = uh.hotoveCelkem > 0 ? uh.hotoveCelkem : null;
+  }
   if (tendered != null && uh.hotoveCelkem > 0 && vratit(tendered, uh.hotoveCelkem).chybi > 0) return { ok: false, status: 400, error: 'Přijatá částka nestačí.' };
 
   let customerId = b.customer_id != null ? Number(b.customer_id) : null;
