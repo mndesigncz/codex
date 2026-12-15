@@ -86,7 +86,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
   const pocetUctu = otevreneUcty(snap.ucty).length;
   const lista = !cela && pohled.druh !== 'uctenka';
   const polozky: { id: Hlavni; text: string; ikona: string; pocet?: number; zobraz: boolean }[] = [
-    { id: 'plan', text: t('Plán'), ikona: 'grid', zobraz: true },
+    { id: 'plan', text: t('Plán', undefined, 'stoly'), ikona: 'grid', zobraz: true },
     { id: 'ucty', text: t('Účty'), ikona: 'receipt', pocet: pocetUctu, zobraz: true },
     { id: 'historie', text: t('Historie'), ikona: 'clock', zobraz: true },
     { id: 'report', text: t('Report'), ikona: 'chart', zobraz: can.cash },
@@ -128,7 +128,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
               <button key={p.id} type="button" aria-current={hlavni === p.id ? 'page' : undefined} onClick={() => ke({ druh: p.id })}
                 className={`h-[52px] shrink-0 rounded-full px-4 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] ${hlavni === p.id ? 'bg-white text-[#16181A]' : 'text-white/85 hover:bg-white/10'}`}>
                 <Icon name={p.ikona} size={20} className="shrink-0" />
-                <span>{p.text}</span>
+                <span className={hlavni === p.id ? '' : 'max-[1000px]:sr-only'}>{p.text}</span>
                 {p.pocet ? <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums ${hlavni === p.id ? 'bg-[#16181A] text-[#C8F542]' : 'bg-white/15 text-white'}`}>{p.pocet}</span> : null}
               </button>
             ))}

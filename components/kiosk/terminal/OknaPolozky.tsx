@@ -200,7 +200,7 @@ export function RadekOkno({ radek, can, hoste, onClose, akce }: {
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <p className="t-label">{t('Množství')}</p>
+            <p className="t-label">{t('Řádek celkem')}</p>
             <p className="text-2xl font-bold tabular-nums">{price(radek.lineTotal)}</p>
           </div>
           {dil ? <p className="t-meta max-w-[260px] text-pretty">{t('Díl rozdělené položky se platí celý; množství se nemění.')}</p> : (

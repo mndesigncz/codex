@@ -3,7 +3,7 @@
 // Terminál: malé společné kusy obrazovek — název chodu, inkoustová lišta dole, tlačítka v ní, odznak počtu.
 // Inkoustová lišta je stejný tvar jako PlovouciLista (`.chrom-inkoust`, DESIGN „Komponenty“): v ní nejvýš jedna
 // limetka (hlavní akce obrazovky), ostatní akce jsou tlumené pilulky `bg-white/10`.
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Icon } from '../../Icons';
 import { useT } from '@/lib/i18n/client';
 
@@ -18,6 +18,12 @@ export function useNazevChodu() {
 }
 
 export function InkoustovaLista({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
+  // Toast si bere spodní odsazení z `--lista-vyska` (jako u PlovouciLista): hláška nesmí ležet přes lištu.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--lista-vyska', '100px');
+    return () => { root.style.removeProperty('--lista-vyska'); };
+  }, []);
   return (
     <div role="region" aria-label={label} className={`chrom-inkoust rounded-[var(--r-lg)] px-3 py-2.5 flex items-center gap-2 min-h-[72px] ${className}`}>
       {children}

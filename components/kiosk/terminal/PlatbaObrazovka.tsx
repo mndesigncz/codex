@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Chip } from '../../ui';
 import { Icon } from '../../Icons';
-import { usePrice } from '../../CurrencyProvider';
+import { usePrice, useSymbol } from '../../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
 import { tg } from '@/lib/i18n/stav';
 import { klavesnice, castkaZTextu, nazevUctu, aktivniPolozky, type TUcet } from '@/lib/terminalKlient';
@@ -25,6 +25,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
 }) {
   const t = useT('kiosk');
   const price = usePrice();
+  const symbol = useSymbol();
   const bill: TUcet | undefined = snap.ucty[uid];
   const total = bill?.summary.total ?? 0;
   const rezim = normalizujZaokrouhleni(snap.stav?.settings.cashRounding);
@@ -125,7 +126,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
             <button type="button" onClick={() => setCil('castka')} aria-label={t('Částka, kterou host platí')}
               className={`w-full rounded-[var(--r-md)] px-5 h-[88px] flex items-center justify-between gap-3 transition ${cil === 'castka' ? 'bg-[var(--surface)] border-2 border-[#16181A]' : 'bg-black/[0.04] border-2 border-transparent'}`}>
               <span className="text-[56px] font-bold tabular-nums tracking-tight leading-none" aria-live="polite">{castkaText == null ? String(vychozi).replace('.', ',') : (castkaText || '0')}</span>
-              <span className="text-2xl text-black/50">{snap.stav?.settings.currency === 'CZK' || !snap.stav?.settings.currency ? 'Kč' : snap.stav.settings.currency}</span>
+              <span className="text-2xl text-black/50">{symbol}</span>
             </button>
             <div className="flex items-center gap-2 flex-wrap">
               <button type="button" onClick={() => nastavCastku(vychozi + navrhDyska)} className="h-11 rounded-full px-4 inline-flex items-center gap-1.5 font-semibold bg-[var(--ok-bg)] text-[var(--ok-ink)] transition active:scale-[0.97]">
@@ -160,6 +161,12 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
                 ))}
                 {bankovky.length < 5 && <BankovkaTlacitko vybrano={cil === 'prijato'} onClick={() => { setCil('prijato'); setPrijatoText(''); }}>{t('Jiná')}</BankovkaTlacitko>}
               </div>
+              {prijato == null && (
+                <div className="rounded-[var(--r-md)] px-5 py-3 flex items-center justify-between gap-3 bg-black/[0.04]">
+                  <span className="font-semibold">{t('Host platí přesně · nic nevracíš')}</span>
+                  <span className="text-[34px] font-bold tabular-nums leading-none text-black/40">{price(0)}</span>
+                </div>
+              )}
               {prijato != null && (
                 <div className={`rounded-[var(--r-md)] px-5 py-3 flex items-center justify-between gap-3 ${vratit >= 0 ? 'bg-[var(--ok-bg)] text-[var(--ok-ink)]' : 'bg-[var(--bad-bg)] text-[var(--bad-ink)]'}`} aria-live="polite">
                   <span className="font-semibold">{vratit >= 0 ? t('Přijato {castka} · vrátit hostovi', { castka: price(prijato) }) : t('Přijato {castka} · chybí', { castka: price(prijato) })}</span>

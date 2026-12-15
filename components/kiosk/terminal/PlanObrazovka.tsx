@@ -61,7 +61,7 @@ export default function PlanObrazovka({ snap, stoly, mistnost, onMistnost, onStu
                 <button key={m.id} type="button" role="tab" aria-selected={vybrano} onClick={() => onMistnost(m.id)}
                   className={`min-h-[52px] shrink-0 rounded-[var(--r-md)] px-4 py-1.5 text-left transition active:scale-[0.98] ${vybrano ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
                   <span className="block font-semibold leading-tight">{m.name}</span>
-                  <span className={`block text-sm leading-tight tabular-nums ${vybrano ? 'text-white/70' : 'text-black/60'}`}>{ucty ? t('{n, plural, one {# účet} few {# účty} other {# účtů}}', { n: ucty }) : t('Volno')}</span>
+                  <span className={`block text-sm leading-tight tabular-nums ${vybrano ? 'text-white/70' : 'text-black/60'}`}>{ucty ? t('{n, plural, one {# účet} few {# účty} other {# účtů}}', { n: ucty }) : t('Bez účtů')}</span>
                 </button>
               );
             })}
@@ -88,7 +88,7 @@ export default function PlanObrazovka({ snap, stoly, mistnost, onMistnost, onStu
           {can.floorplan && <Button variant="primary" icon="plus" onClick={onEditor}>{t('Nakreslit plán')}</Button>}
         </div>
       ) : (
-        <Planek stoly={naPlanku} now={now} onStul={onStul} minuty={minuty} />
+        <Planek stoly={naPlanku} now={now} onStul={onStul} minuty={minuty} rezerva={(bezStolu.length ? 84 : 0) + (mimo.length ? 104 : 0)} />
       )}
       {mimo.length > 0 && (
         <section aria-label={t('Stoly mimo plán')}>
@@ -133,6 +133,15 @@ function popisStolu(s: StavStolu, t: PrekladFn, price: (n: number) => string, mi
   return [s.stul.name, price(s.total), minuty(minutOd(s.od, now)), s.chcePlatit ? t('Chce platit') : '', s.kOdeslani ? t('Čeká na odeslání') : ''].filter(Boolean).join(' · ');
 }
 
+/** „Stůl 4" → „4", „B1" zůstane: do kolečka na plánu se vejde jen krátké označení (celé jméno nese aria-label). */
+export function kratkyNazev(n: string): string {
+  const m = n.match(/^\p{L}{3,}\.?\s+(\S{1,4})$/u);
+  return m ? m[1] : n;
+}
+
+/** 72 → „1:12", 8 → „0:08" (čas u stolu jako na hodinkách). */
+function hodinMinut(min: number): string { return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`; }
+
 /** Výchozí velikost stolu bez uložené velikosti (v % plánu) podle tvaru. */
 export function velikostStolu(s: Pick<TStul, 'mapW' | 'mapH' | 'form' | 'shape'>): { w: number; h: number } {
   const tvar = s.form ?? (s.shape === 'circle' ? 'round' : 'rect');
@@ -141,23 +150,27 @@ export function velikostStolu(s: Pick<TStul, 'mapW' | 'mapH' | 'form' | 'shape'>
 }
 
 /** Půdorys 3 : 2 (jako editor), zabere zbylou výšku; stoly podle středů v % plánu. */
-function Planek({ stoly, now, onStul, minuty }: { stoly: StavStolu[]; now: number; onStul: (s: StavStolu) => void; minuty: (n: number) => string }) {
+function Planek({ stoly, now, onStul, minuty, rezerva }: { stoly: StavStolu[]; now: number; onStul: (s: StavStolu) => void; minuty: (n: number) => string; rezerva: number }) {
   const t = useT('kiosk');
   const price = usePrice();
   const obal = useRef<HTMLDivElement>(null);
+  const rezervaRef = useRef(rezerva);
+  rezervaRef.current = rezerva;
   const [rozmer, setRozmer] = useState<{ w: number; h: number } | null>(null);
   useEffect(() => {
     const el = obal.current;
     if (!el) return;
-    const zmer = () => setRozmer({ w: el.clientWidth, h: el.clientHeight });
+    // Plán dostane zbytek výšky obrazovky (stránka kiosku jinak roste podle obsahu); 96 px nechá místo liště dole.
+    const zmer = () => setRozmer({ w: el.clientWidth, h: Math.max(el.clientHeight, window.innerHeight - el.getBoundingClientRect().top - 96 - rezervaRef.current) });
     zmer();
     const ro = new ResizeObserver(zmer);
     ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener('resize', zmer);
+    return () => { ro.disconnect(); window.removeEventListener('resize', zmer); };
   }, []);
   const sirka = rozmer ? Math.floor(Math.min(rozmer.w, rozmer.h * 1.5)) : null;
   return (
-    <div ref={obal} className="flex-1 min-h-[360px] relative">
+    <div ref={obal} className="shrink-0 min-h-[360px] relative" style={{ height: sirka ? sirka / 1.5 : undefined }}>
       <div className="absolute left-1/2 top-0 -translate-x-1/2 rounded-[var(--r-lg)] border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
         style={{ width: sirka ?? '100%', aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
         role="group" aria-label={t('Plán stolů')}>
@@ -169,22 +182,24 @@ function Planek({ stoly, now, onStul, minuty }: { stoly: StavStolu[]; now: numbe
           const plocha = !obsazeny ? 'bg-[var(--surface)] border-2 border-dashed border-black/20'
             : s.chcePlatit ? 'bg-[var(--ok-bg)] border-2 border-[var(--ok-ink)]'
             : dlouho ? 'bg-[var(--wait-bg)] border-2 border-[var(--wait-ink)]/50'
-            : 'bg-[var(--surface)] border-2 border-[#16181A] shadow-[var(--shadow-card)]';
+            : 'bg-[var(--surface)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]';
           return (
             <button key={s.stul.id} type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
               className="absolute grid place-items-center text-center transition active:scale-[0.97]"
               style={{ left: `${s.stul.mapX}%`, top: `${s.stul.mapY}%`, width: `${w}%`, height: `${h}%`, minWidth: 92, minHeight: 92, transform: 'translate(-50%, -50%)' }}>
               <span aria-hidden className={`absolute inset-0 ${tvar === 'round' ? 'rounded-full' : 'rounded-[var(--r-lg)]'} ${plocha}`} style={{ transform: s.stul.rot ? `rotate(${s.stul.rot}deg)` : undefined }} />
-              <span aria-hidden className="absolute -top-2 -left-1 min-w-8 h-8 px-2 rounded-full bg-[#16181A] text-white text-sm font-bold grid place-items-center max-w-[80%] truncate">{s.stul.name}</span>
+              <span aria-hidden className="absolute -top-2.5 -left-2 min-w-8 h-8 px-2 rounded-full bg-[#16181A] text-white text-sm font-bold grid place-items-center max-w-[80%] truncate">{kratkyNazev(s.stul.name)}</span>
               {s.obsluha && obsazeny && (
-                <span aria-hidden className="absolute -top-2 -right-1 h-8 w-8 rounded-full bg-[var(--well)] border-2 border-[var(--surface)] text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>
+                <span aria-hidden className="absolute -top-2.5 -right-2 h-8 w-8 rounded-full bg-[var(--bg)] border border-[var(--surface-line)] text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>
               )}
               <span className="relative flex flex-col items-center px-2 leading-tight">
                 {obsazeny ? (
                   <>
                     <span className="text-xl font-bold tabular-nums tracking-tight">{price(s.total)}</span>
-                    <span className="text-sm text-black/65 tabular-nums inline-flex items-center gap-1"><Icon name="clock" size={14} />{minuty(minutOd(s.od, now))}</span>
-                    {s.hoste != null && s.hoste > 0 && <span className="text-sm text-black/65 tabular-nums inline-flex items-center gap-1"><Icon name="users" size={14} />{s.hoste}</span>}
+                    <span className="text-sm text-black/65 tabular-nums inline-flex items-center gap-1 whitespace-nowrap">
+                      <Icon name="clock" size={14} />{hodinMinut(minutOd(s.od, now))}
+                      {s.hoste != null && s.hoste > 0 && <><Icon name="users" size={14} className="ml-1.5" />{s.hoste}</>}
+                    </span>
                   </>
                 ) : (
                   <span className="text-sm text-black/55">{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.stul.seats })}</span>

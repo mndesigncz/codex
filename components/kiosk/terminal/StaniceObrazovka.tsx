@@ -98,7 +98,7 @@ export default function StaniceObrazovka({ snap, store, onZpet }: { snap: Termin
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       <header className="flex items-center gap-2 flex-wrap">
-        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán')}</Button>
+        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
         <h2 className="text-[26px] font-bold tracking-tight ml-1 mr-2">{t('Stanice')}</h2>
         {stanice.length > 1 && (
           <div role="tablist" aria-label={t('Stanice')} className="flex gap-2">

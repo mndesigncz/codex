@@ -38,9 +38,9 @@ interface DStul { id: number; name: string; seats: number; mapX: number | null; 
 const stulD = (id: number, name: string, seats: number, roomId: number, form: DStul['form'], mapX: number, mapY: number, mapW: number, mapH: number, rot = 0): DStul =>
   ({ id, name, seats, mapX, mapY, mapW, mapH, shape: form === 'round' ? 'circle' : 'rect', rot, roomId, form, active: true });
 const MISTNOSTI: { id: number; name: string; position: number; plan: unknown }[] = [
-  { id: 1, name: 'Čajovna', position: 0, plan: null }, { id: 2, name: 'Zahrádka', position: 1, plan: null }, { id: 3, name: 'Salonek', position: 2, plan: null },
+  { id: 1, name: 'Sál', position: 0, plan: null }, { id: 2, name: 'Zahrádka', position: 1, plan: null }, { id: 3, name: 'Salonek', position: 2, plan: null },
 ];
-// Čajovna: okno vlevo, nízké stolky s polštáři uprostřed, velký stůl, bar s pěti místy vpravo dole.
+// Sál: okno vlevo, nízké stolky s polštáři uprostřed, velký stůl, bar s pěti místy vpravo dole.
 const STOLY_VSE: DStul[] = [
   stulD(1, 'Stůl 1', 2, 1, 'round', 10, 20, 10, 15), stulD(2, 'Stůl 2', 2, 1, 'round', 27, 20, 10, 15), stulD(3, 'Stůl 3', 4, 1, 'square', 46, 20, 14, 21),
   stulD(4, 'Stůl 4', 4, 1, 'square', 66, 20, 14, 21), stulD(5, 'Stůl 5', 2, 1, 'round', 87, 20, 10, 15),
@@ -51,8 +51,6 @@ const STOLY_VSE: DStul[] = [
   stulD(21, 'Z1', 4, 2, 'square', 22, 30, 14, 21), stulD(22, 'Z2', 4, 2, 'square', 50, 30, 14, 21, 15), stulD(23, 'Z3', 6, 2, 'rect', 36, 72, 28, 16),
   stulD(31, 'Salonek', 10, 3, 'rect', 50, 50, 44, 26),
 ];
-/** Aktivní stoly (to, co vrací state). */
-const STOLY = new Proxy([] as DStul[], { get: (_t, k) => (STOLY_VSE.filter(t => t.active) as any)[k] });
 const OBSLUHA: Record<number, string> = { 1: 'Klára Veselá', 2: 'Tomáš Vrba', 3: 'Anna Nováková' };
 
 const MED = { id: 1, name: 'Med', price: 10 }, CITRON = { id: 2, name: 'Citron', price: 5 };
@@ -98,16 +96,16 @@ const KATALOG = {
   boardId: 1, boardName: 'Menu', currency: 'CZK', canAddToMenu: true,
   sections: [
     { id: 1, title: 'Čaje', position: 0, items: [
-      polozka(101, 'Sencha Uji', 79, { priceFrom: true, favorite: true, variants: [v(1, '0,3 l', 79, 101), v(2, '0,5 l', 98, 101), v(3, 'Konvice 1 l', 168, 101)], modifierGroups: [SKUPINA_DOPLNKY], description: 'Japonský zelený čaj z Uji, svěží a travnatý.' }),
-      polozka(102, 'Darjeeling First Flush', 99, { priceFrom: true, favorite: true, variants: [v(4, 'Konvička 0,5 l', 99, 102), v(5, 'Konvice 1 l', 120, 102)], modifierGroups: [SKUPINA_DOPLNKY] }),
-      polozka(103, 'Pu-erh Shu 2008', 109, { priceFrom: true, variants: [v(6, 'Konvička 0,5 l', 109, 103), v(7, 'Konvice 1 l', 132, 103)], modifierGroups: [DRUH_CAJE] }),
+      polozka(101, 'Japonský zelený', 79, { priceFrom: true, favorite: true, variants: [v(1, '0,3 l', 79, 101), v(2, '0,5 l', 98, 101), v(3, 'Konvice 1 l', 168, 101)], modifierGroups: [SKUPINA_DOPLNKY], description: 'Japonský zelený čaj z Uji, svěží a travnatý.' }),
+      polozka(102, 'Indický černý', 99, { priceFrom: true, favorite: true, variants: [v(4, 'Konvička 0,5 l', 99, 102), v(5, 'Konvice 1 l', 120, 102)], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(103, 'Zrající čaj 2008', 109, { priceFrom: true, variants: [v(6, 'Konvička 0,5 l', 109, 103), v(7, 'Konvice 1 l', 132, 103)], modifierGroups: [DRUH_CAJE] }),
       polozka(104, 'Karkade', 69, { modifierGroups: [SKUPINA_DOPLNKY], favorite: true }),
       polozka(105, 'Earl Grey', 69, { modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(106, 'Jasmínový zelený', 79, { modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(107, 'Rooibos vanilka', 69, { modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(108, 'Máta s citronem', 65),
-      polozka(109, 'Gyokuro', 145, { priceFrom: true, variantsAsTiles: true, variants: [v(8, 'Šálek', 145, 109), v(9, 'Konvička', 210, 109)] }),
-      polozka(110, 'Matcha latte', 105, { modifierGroups: [MLEKO_VOLBA, SLADIDLO], fromPrice: 105 }),
+      polozka(109, 'Stínovaný zelený', 145, { priceFrom: true, variantsAsTiles: true, variants: [v(8, 'Šálek', 145, 109), v(9, 'Konvička', 210, 109)] }),
+      polozka(110, 'Zelené latte', 105, { modifierGroups: [MLEKO_VOLBA, SLADIDLO], fromPrice: 105 }),
     ] },
     { id: 2, title: 'Vánoce', position: 1, items: [
       polozka(501, 'Svařák', 79, { favorite: true, priceFrom: true, variants: [v(10, '0,2 l', 79, 501), v(11, '0,3 l', 99, 501)] }),
@@ -138,23 +136,23 @@ const otevreny = (id: number, tableId: number | null, minut: number, items: DPol
   id, uid: `10000000-0000-4000-8000-${String(id).padStart(12, '0')}`, tableId, name: null, status: 'open', number: null, openedAt: minuty(minut), paidAt: null, note: null, customerId: null, splitFrom: null,
   discountPct: null, discountAmount: null, method: null, cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null, token: null, items, ...extra,
 });
-const sencha = (id: number, qty: number, x: Partial<DPolozka> = {}) => mk(id, 101, 'Sencha Uji – 0,5 l', 98, qty, { variantId: 2, productId: 'm:101:v2', ...x });
+const zeleny = (id: number, qty: number, x: Partial<DPolozka> = {}) => mk(id, 101, 'Japonský zelený – 0,5 l', 98, qty, { variantId: 2, productId: 'm:101:v2', ...x });
 const UCTY: DUcet[] = [
-  otevreny(1, 1, 42, [sencha(1, 2, { sentAt: minuty(40) }), mk(2, 504, 'Perníčky', 45, 1, { sentAt: minuty(40) }), mk(3, 108, 'Máta s citronem', 65, 1, { sentAt: minuty(40) })], { guests: 2, waiterId: 1 }),
-  otevreny(2, 3, 118, [mk(4, 406, 'Mezze pro dva', 289, 2, { sentAt: minuty(100) }), mk(5, 102, 'Darjeeling First Flush – Konvice 1 l', 120, 2, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(110) }),
+  otevreny(1, 1, 42, [zeleny(1, 2, { sentAt: minuty(40) }), mk(2, 504, 'Perníčky', 45, 1, { sentAt: minuty(40) }), mk(3, 108, 'Máta s citronem', 65, 1, { sentAt: minuty(40) })], { guests: 2, waiterId: 1 }),
+  otevreny(2, 3, 118, [mk(4, 406, 'Mezze pro dva', 289, 2, { sentAt: minuty(100) }), mk(5, 102, 'Indický černý – Konvice 1 l', 120, 2, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(110) }),
     mk(6, 501, 'Svařák – 0,3 l', 99, 4, { variantId: 11, productId: 'm:501:v11', sentAt: minuty(60) }), mk(7, 403, 'Baklava', 89, 2, { sentAt: minuty(30) })], { guests: 4, waiterId: 2 }),
   // Stůl 4: dva chody — 1. odeslaný, 2. čeká (baklava a pu-erh na později).
-  otevreny(3, 4, 72, [sencha(8, 2, { sentAt: minuty(64) }), mk(9, 102, 'Darjeeling First Flush – Konvice 1 l', 120, 1, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(64) }),
+  otevreny(3, 4, 72, [zeleny(8, 2, { sentAt: minuty(64) }), mk(9, 102, 'Indický černý – Konvice 1 l', 120, 1, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(64) }),
     mk(10, 501, 'Svařák – 0,3 l', 99, 1, { variantId: 11, productId: 'm:501:v11', sentAt: minuty(64) }), mk(11, 401, 'Hummus s pitou', 149, 1, { sentAt: minuty(64) }),
-    mk(12, 403, 'Baklava', 89, 2, { course: '2' }), mk(13, 103, 'Pu-erh Shu 2008 – Konvice 1 l', 132, 1, { variantId: 7, productId: 'm:103:v7', course: '2', modifiers: [{ id: 6, name: 'První', price: 0 }] })], { guests: 3, waiterId: 1 }),
+    mk(12, 403, 'Baklava', 89, 2, { course: '2' }), mk(13, 103, 'Zrající čaj 2008 – Konvice 1 l', 132, 1, { variantId: 7, productId: 'm:103:v7', course: '2', modifiers: [{ id: 6, name: 'První', price: 0 }] })], { guests: 3, waiterId: 1 }),
   otevreny(4, 5, 15, [mk(14, 104, 'Karkade', 69, 1, { sentAt: minuty(13) }), mk(15, 404, 'Dýňový koláč', 85, 1, { sentAt: minuty(13) })], { guests: 1, waiterId: 3 }),
   otevreny(5, 7, 25, [mk(16, 107, 'Rooibos vanilka', 69, 1, { sentAt: minuty(22) }), mk(17, 204, 'Voda s citronem', 35, 1)], { guests: 1, waiterId: 3 }),
-  otevreny(6, 8, 140, [sencha(18, 3, { sentAt: minuty(135) }), mk(19, 109, 'Gyokuro – Konvička', 210, 2, { variantId: 9, productId: 'm:109:v9', sentAt: minuty(130) }),
+  otevreny(6, 8, 140, [zeleny(18, 3, { sentAt: minuty(135) }), mk(19, 109, 'Stínovaný zelený – Konvička', 210, 2, { variantId: 9, productId: 'm:109:v9', sentAt: minuty(130) }),
     mk(20, 406, 'Mezze pro dva', 289, 2, { sentAt: minuty(120) }), mk(21, 502, 'Vánoční punč', 89, 6, { sentAt: minuty(70) }), mk(22, 403, 'Baklava', 89, 4, { sentAt: minuty(40) }), mk(23, 201, 'Domácí limonáda', 69, 2, { source: 'guest', sentAt: minuty(20) })], { guests: 6, waiterId: 2 }),
   otevreny(7, 11, 50, [mk(24, 105, 'Earl Grey', 69, 2, { sentAt: minuty(48), modifiers: [MED] }), mk(25, 402, 'Polévka dne', 89, 2, { sentAt: minuty(45) }), mk(26, 202, 'Kombucha', 75, 1, { sentAt: minuty(30) })], { guests: 2, waiterId: 2 }),
   otevreny(8, 12, 8, [mk(27, 501, 'Svařák – 0,2 l', 79, 1, { variantId: 10, productId: 'm:501:v10' })], { guests: 1, waiterId: 1 }),
   otevreny(9, 21, 33, [mk(28, 203, 'Ledový čaj', 65, 2, { sentAt: minuty(30) }), mk(29, 405, 'Datle s mandlemi', 65, 1, { sentAt: minuty(30) })], { guests: 2, waiterId: 3 }),
-  otevreny(10, null, 4, [mk(30, 110, 'Matcha latte', 105, 2, { modifiers: [{ id: 4, name: 'Ovesné', price: 15 }] })], { name: 'Pavel (s sebou)', waiterId: 1 }),
+  otevreny(10, null, 4, [mk(30, 110, 'Zelené latte', 105, 2, { modifiers: [{ id: 4, name: 'Ovesné', price: 15 }] })], { name: 'Pavel (s sebou)', waiterId: 1 }),
 ];
 
 interface DBon { id: number; billId: number; stationId: number; course: string; sentAt: string; doneAt: string | null; itemIds: number[] }
@@ -240,8 +238,8 @@ function zaplacenyUcet(id: number, cislo: number, o: Partial<DUcet> & { items: D
 }
 UCTY.push(
   zaplacenyUcet(101, 36, { name: 'Jana (s sebou)', minutZpet: 95, items: [mk(101, 501, 'Svařák – 0,3 l', 99, 2, { variantId: 11, productId: 'm:501:v11' })], method: 'cash', cashAmount: 198, tendered: 200, total: 198 }),
-  zaplacenyUcet(102, 37, { tableId: 2, minutZpet: 70, items: [sencha(102, 1, { modifiers: [MED] }), mk(108, 403, 'Baklava', 89, 1)], method: 'mixed', cashAmount: 100, qrAmount: 0, payments: { cash: 100, voucher: 97 }, total: 197 }),
-  zaplacenyUcet(103, 38, { tableId: 9, minutZpet: 48, items: [mk(103, 102, 'Darjeeling First Flush – Konvice 1 l', 120, 1, { variantId: 5, productId: 'm:102:v5' }), mk(104, 401, 'Hummus s pitou', 149, 1), mk(105, 202, 'Kombucha', 75, 1)], method: 'qr', qrAmount: 344, tip: 26, total: 344 }),
+  zaplacenyUcet(102, 37, { tableId: 2, minutZpet: 70, items: [zeleny(102, 1, { modifiers: [MED] }), mk(108, 403, 'Baklava', 89, 1)], method: 'mixed', cashAmount: 100, qrAmount: 0, payments: { cash: 100, voucher: 97 }, total: 197 }),
+  zaplacenyUcet(103, 38, { tableId: 9, minutZpet: 48, items: [mk(103, 102, 'Indický černý – Konvice 1 l', 120, 1, { variantId: 5, productId: 'm:102:v5' }), mk(104, 401, 'Hummus s pitou', 149, 1), mk(105, 202, 'Kombucha', 75, 1)], method: 'qr', qrAmount: 344, tip: 26, total: 344 }),
   zaplacenyUcet(104, 39, { tableId: 6, minutZpet: 30, items: [mk(106, 104, 'Karkade', 69, 2)], method: 'cash', cashAmount: 138, tendered: 200, tip: 12, total: 138 }),
   zaplacenyUcet(105, 40, { tableId: 10, minutZpet: 12, status: 'void', items: [mk(107, 502, 'Vánoční punč', 89, 2)], method: 'cash', cashAmount: 178, total: 178 }),
 );
@@ -268,10 +266,10 @@ function den() {
   };
 }
 
-const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partner' | 'none', partnerConnected: false, payIban: DEMO_IBAN as string | null, payAccountName: 'Čajovna U Lípy (ukázka)' as string | null, vatPayer: false, cashRounding: 'nearest',
+const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partner' | 'none', partnerConnected: false, payIban: DEMO_IBAN as string | null, payAccountName: 'U Lípy (ukázka)' as string | null, vatPayer: false, cashRounding: 'nearest',
   receiptFooter: 'Děkujeme za návštěvu' as string | null, eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
   effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null,
-  payMethods: normalizujMetody([{ key: 'cash' }, { key: 'qr' }, { key: 'voucher', label: 'Stravenky', enabled: true }, { key: 'transfer', label: 'Převodem' }, { key: 'other', label: 'Jiné' }]) as PlatebniMetoda[] };
+  payMethods: normalizujMetody([{ key: 'cash' }, { key: 'qr' }, { key: 'voucher', label: 'Stravenky', enabled: true }, { key: 'transfer', label: 'Převodem', enabled: true }, { key: 'other', label: 'Jiné', enabled: true }]) as PlatebniMetoda[] };
 
 /** Plátce DPH podle nastavení Terminálu v ukázce (editor menu podle toho nabízí sazbu). */
 export const demoPlatceDph = () => SETTINGS.vatPayer;
@@ -398,7 +396,7 @@ export const terminal: Obsluha = (p, k) => {
     const u = UCTY.find(x => x.token === cesta.slice('/api/u/'.length));
     if (!u) return chyba('Účtenka nenalezena.', 404);
     const b = tvar(u);
-    return ok({ receipt: { podnik: { nazev: 'Čajovna U Lípy (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
+    return ok({ receipt: { podnik: { nazev: 'U Lípy (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
       polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
       mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
   }
@@ -410,11 +408,11 @@ export const terminal: Obsluha = (p, k) => {
     return ok({
       teamId: 1,
       rooms: MISTNOSTI.map(({ id, name, position }) => ({ id, name, position })),
-      tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id || (x.extra ?? []).includes(t.id)); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
+      tables: STOLY_VSE.filter(t => t.active).map(t => { const u = otevrene.filter(x => x.tableId === t.id || (x.extra ?? []).includes(t.id)); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
       stations: STANICE.filter(s => s.active).map(s => ({ id: s.id, name: s.name, kind: s.kind })),
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
-      settings: { teamName: 'Čajovna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter,
+      settings: { teamName: 'U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter,
         payMethods: SETTINGS.payMethods.filter(m => m.enabled).map(m => ({ key: m.key, label: m.label })) },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true, station: true, floorplan: true },
     });

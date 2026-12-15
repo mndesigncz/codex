@@ -131,7 +131,7 @@ export default function EditorPlanu({ store, mistnost, onHotovo }: { store: type
               const v = velikostStolu({ mapW: s.w, mapH: s.h, form: s.form, shape: null });
               const je = s.key === vybrany;
               return (
-                <button key={s.key} type="button" aria-pressed={je} aria-label={t('Stůl {nazev}, {n} míst', { nazev: s.name, n: s.seats })}
+                <button key={s.key} type="button" aria-pressed={je} aria-label={`${s.name}, ${t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.seats })}`}
                   onPointerDown={e => { const p = procenta(e); tah.current = { key: s.key, dx: p.x - (s.x ?? 50), dy: p.y - (s.y ?? 50), pohnul: false }; setVybrany(s.key); (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
                   onPointerMove={e => {
                     const d = tah.current; if (!d || d.key !== s.key) return;
@@ -144,7 +144,7 @@ export default function EditorPlanu({ store, mistnost, onHotovo }: { store: type
                   <span aria-hidden className={`absolute inset-0 border-2 ${s.form === 'round' ? 'rounded-full' : 'rounded-[var(--r-md)]'} ${je ? 'bg-[#16181A] border-[#16181A]' : 'bg-[var(--surface)] border-[#16181A]/60'}`} style={{ transform: s.rot ? `rotate(${s.rot}deg)` : undefined }} />
                   <span className={`relative text-center leading-tight px-1 ${je ? 'text-white' : ''}`}>
                     <span className="block font-semibold truncate">{s.name}</span>
-                    <span className={`block text-sm tabular-nums ${je ? 'text-white/70' : 'text-black/55'}`}>{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.seats })}</span>
+                    <span className={`${v.w < 9 ? 'sr-only' : 'block'} text-sm tabular-nums ${je ? 'text-white/70' : 'text-black/55'}`}>{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.seats })}</span>
                   </span>
                 </button>
               );
@@ -165,7 +165,7 @@ export default function EditorPlanu({ store, mistnost, onHotovo }: { store: type
                 <h3 className="t-section">{t('Stůl')}</h3>
                 <Button variant="secondary" onClick={() => setVybrany(null)}>{t('Hotovo')}</Button>
               </div>
-              <Field label={t('Jméno')} id="ed-jmeno"><Input id="ed-jmeno" value={sel.name} maxLength={40} onChange={e => uprav(sel.key, { name: e.target.value })} /></Field>
+              <Field label={t('Název stolu')} id="ed-jmeno"><Input id="ed-jmeno" value={sel.name} maxLength={40} onChange={e => uprav(sel.key, { name: e.target.value })} /></Field>
               <div className="flex items-center justify-between gap-2">
                 <p className="field-label">{t('Míst')}</p>
                 <Stepper value={sel.seats} minusLabel={t('Ubrat místo')} plusLabel={t('Přidat místo')} minusVypnuto={sel.seats <= 1} plusVypnuto={sel.seats >= 40}

@@ -176,7 +176,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       <header className="flex items-center gap-2 flex-wrap">
-        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán')}</Button>
+        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
         <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{titul}</h2>
         <button type="button" onClick={() => setHoste(true)} className="chip chip-muted min-h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
           <Icon name="users" size={16} />{pocetHostu != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: pocetHostu }) : t('Hosté')}
@@ -191,7 +191,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         <Button variant="secondary" icon="more" iconOnly onClick={() => setAkce(true)} disabled={!obsazeno && bill.id == null} aria-label={t('Další akce účtu')} />
       </header>
 
-      <div className="flex-1 min-h-0 flex gap-3">
+      <div className="flex-1 min-h-0 flex flex-col sm:flex-row gap-3">
         {/* Katalog */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-3">
           {hledam ? (
@@ -278,7 +278,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         </div>
 
         {/* Účet */}
-        <aside aria-label={t('Účet')} className="card w-[300px] min-[1000px]:w-[380px] shrink-0 min-h-0 flex flex-col !p-0 overflow-hidden">
+        <aside aria-label={t('Účet')} className="card w-full sm:w-[300px] min-[1000px]:w-[380px] shrink-0 min-h-0 flex flex-col !p-0 overflow-hidden">
           <div className="px-4 pt-4 pb-3 flex items-baseline justify-between gap-2">
             <h3 className="t-section">{t('Účet')}</h3>
             {obsazeno && <p className="text-sm text-black/60 tabular-nums">{t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}{chody.length > 1 ? ` · ${t('{n, plural, one {# chod} few {# chody} other {# chodů}}', { n: chody.length })}` : ''}</p>}
@@ -288,7 +288,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
             <div role="radiogroup" aria-label={t('Chod pro nové položky')} className="grid grid-cols-4 gap-1 rounded-full bg-black/[0.05] p-1">
               {(['1', '2', '3', 'takeaway'] as const).map(c => (
                 <button key={c} type="button" role="radio" aria-checked={chod === c} onClick={() => setChod(c)}
-                  className={`h-11 rounded-full text-[15px] font-semibold whitespace-nowrap transition ${chod === c ? 'bg-[var(--surface)] shadow-[var(--shadow-card)] text-[#16181A]' : 'text-black/65'}`}>
+                  className={`h-11 rounded-full text-[15px] font-semibold whitespace-nowrap transition ${chod === c ? 'bg-[var(--surface)] shadow-[shadow:var(--shadow-card)] text-[#16181A]' : 'text-black/65'}`}>
                   {c === 'takeaway' ? t('S sebou') : t('{n}. chod', { n: c })}
                 </button>
               ))}
@@ -369,7 +369,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         onOdeber: () => radekAktualni && odeber(radekAktualni),
         onPoznamka: n => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, note: n }, by),
         onChod: c => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, course: c }, by),
-        onRozdelit: n => { if (radekAktualni) { store.rozdelPolozku(by, uid, radekAktualni.uid, n); store.hlaska(t('Rozděleno na {n} dílů. Každý díl jde zaplatit zvlášť.', { n }), 'ok'); } },
+        onRozdelit: n => { if (radekAktualni) { store.rozdelPolozku(by, uid, radekAktualni.uid, n); store.hlaska(t('Položka je rozdělená, dílů: {n}. Každý jde zaplatit zvlášť.', { n }), 'ok'); } },
         onSleva: () => { if (radekAktualni) { setSlevaCil({ druh: 'radek', uid: radekAktualni.uid }); setRadek(null); } },
         onZdarma: z => radekAktualni && store.dispatch('item.update', { billUid: uid, itemUid: radekAktualni.uid, discountPct: z ? 100 : null }, by),
         onPresun: () => { if (radekAktualni) { setPresun({ rezim: 'presun', predvybrano: radekAktualni.uid }); setRadek(null); } },
