@@ -14,6 +14,7 @@ import type { TerminalSnap } from '@/lib/terminalStore';
 import { useNow } from '../KioskShiftGate';
 import { DLOUHO_SEDI_MIN } from './terminalUi';
 import EetZnacka from './EetZnacka';
+import { rozlozStoly, type RozlozenyStul, type VstupStolu } from '@/lib/terminalPlanRozlozeni';
 
 /** „52 min", „2 h 05 min" — přes překladový klíč, ať jde jednotka podle jazyka. */
 export function useTrvani() {
@@ -142,14 +143,18 @@ export function kratkyNazev(n: string): string {
 /** 72 → „1:12", 8 → „0:08" (čas u stolu jako na hodinkách). */
 function hodinMinut(min: number): string { return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`; }
 
-/** Výchozí velikost stolu bez uložené velikosti (v % plánu) podle tvaru. */
+/** Výchozí velikost stolu bez uložené velikosti (v % půdorysu 3 : 2 jako v editoru): kulatý a čtvercový stůl je pravidelný. */
 export function velikostStolu(s: Pick<TStul, 'mapW' | 'mapH' | 'form' | 'shape'>): { w: number; h: number } {
   const tvar = s.form ?? (s.shape === 'circle' ? 'round' : 'rect');
-  const zaklad = tvar === 'round' ? { w: 12, h: 18 } : tvar === 'square' ? { w: 14, h: 21 } : { w: 22, h: 16 };
+  const zaklad = tvar === 'rect' ? { w: 26, h: 28 } : { w: 19, h: 28 };
   return { w: s.mapW ?? zaklad.w, h: s.mapH ?? zaklad.h };
 }
 
-/** Půdorys 3 : 2 (jako editor), zabere zbylou výšku; stoly podle středů v % plánu. */
+/**
+ * Půdorys zabere celou plochu pod záložkami (žádné pruhy po stranách): středy stolů jsou v % plochy, velikost se
+ * odvodí z největšího půdorysu 3 : 2, který se vejde. `rozlozStoly` pak stoly případně společně zmenší a odsune,
+ * aby se nikdy nepřekrývaly a nevyjely z plochy (platí pro jakékoli uložené souřadnice, ne jen ukázková data).
+ */
 function Planek({ stoly, now, onStul, minuty, rezerva }: { stoly: StavStolu[]; now: number; onStul: (s: StavStolu) => void; minuty: (n: number) => string; rezerva: number }) {
   const t = useT('kiosk');
   const price = usePrice();
@@ -161,59 +166,103 @@ function Planek({ stoly, now, onStul, minuty, rezerva }: { stoly: StavStolu[]; n
     const el = obal.current;
     if (!el) return;
     // Plán dostane zbytek výšky obrazovky (stránka kiosku jinak roste podle obsahu); 96 px nechá místo liště dole.
-    const zmer = () => setRozmer({ w: el.clientWidth, h: Math.max(el.clientHeight, window.innerHeight - el.getBoundingClientRect().top - 96 - rezervaRef.current) });
+    const zmer = () => {
+      const nahore = el.getBoundingClientRect().top + window.scrollY;
+      setRozmer({ w: el.clientWidth, h: Math.max(360, Math.floor(window.innerHeight - nahore - 96 - rezervaRef.current)) });
+    };
     zmer();
     const ro = new ResizeObserver(zmer);
     ro.observe(el);
     window.addEventListener('resize', zmer);
     return () => { ro.disconnect(); window.removeEventListener('resize', zmer); };
   }, []);
-  const sirka = rozmer ? Math.floor(Math.min(rozmer.w, rozmer.h * 1.5)) : null;
+  const rozlozeni = useMemo(() => {
+    if (!rozmer) return new Map<number, RozlozenyStul>();
+    const vstup: VstupStolu[] = stoly.map(s => {
+      const { w, h } = velikostStolu(s.stul);
+      return { id: s.stul.id, x: s.stul.mapX ?? 50, y: s.stul.mapY ?? 50, w, h, form: s.stul.form ?? (s.stul.shape === 'circle' ? 'round' : 'rect'), rot: s.stul.rot ?? 0 };
+    });
+    return new Map(rozlozStoly(vstup, rozmer.w, rozmer.h).map(r => [r.id, r]));
+  }, [stoly, rozmer]);
   return (
-    <div ref={obal} className="shrink-0 min-h-[360px] relative" style={{ height: sirka ? sirka / 1.5 : undefined }}>
-      <div className="absolute left-1/2 top-0 -translate-x-1/2 rounded-[var(--r-lg)] border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
-        style={{ width: sirka ?? '100%', aspectRatio: '3 / 2', backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
+    <div ref={obal} className="shrink-0 w-full relative" style={{ height: rozmer?.h ?? 360 }}>
+      <div className="absolute inset-0 rounded-[var(--r-lg)] border border-[var(--surface-line)] bg-[var(--surface)] overflow-hidden"
+        style={{ backgroundImage: 'radial-gradient(rgba(22,24,26,0.07) 1px, transparent 1px)', backgroundSize: '24px 24px' }}
         role="group" aria-label={t('Plán stolů')}>
         {stoly.map(s => {
-          const { w, h } = velikostStolu(s.stul);
-          const tvar = s.stul.form ?? (s.stul.shape === 'circle' ? 'round' : 'rect');
-          const obsazeny = s.ucty.length > 0;
-          const dlouho = obsazeny && minutOd(s.od, now) >= DLOUHO_SEDI_MIN;
-          const plocha = !obsazeny ? 'bg-[var(--surface)] border-2 border-dashed border-black/20'
-            : s.chcePlatit ? 'bg-[var(--ok-bg)] border-2 border-[var(--ok-ink)]'
-            : dlouho ? 'bg-[var(--wait-bg)] border-2 border-[var(--wait-ink)]/50'
-            : 'bg-[var(--surface)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]';
-          return (
-            <button key={s.stul.id} type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
-              className="absolute grid place-items-center text-center transition active:scale-[0.97]"
-              style={{ left: `${s.stul.mapX}%`, top: `${s.stul.mapY}%`, width: `${w}%`, height: `${h}%`, minWidth: 92, minHeight: 92, transform: 'translate(-50%, -50%)' }}>
-              <span aria-hidden className={`absolute inset-0 ${tvar === 'round' ? 'rounded-full' : 'rounded-[var(--r-lg)]'} ${plocha}`} style={{ transform: s.stul.rot ? `rotate(${s.stul.rot}deg)` : undefined }} />
-              <span aria-hidden className="absolute -top-2.5 -left-2 min-w-8 h-8 px-2 rounded-full bg-[#16181A] text-white text-sm font-bold grid place-items-center max-w-[80%] truncate">{kratkyNazev(s.stul.name)}</span>
-              {s.obsluha && obsazeny && w >= 9 && (
-                <span aria-hidden className="absolute -top-2.5 -right-2 h-8 w-8 rounded-full bg-[var(--bg)] border border-[var(--surface-line)] text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>
-              )}
-              <span className="relative flex flex-col items-center px-2 leading-tight">
-                {obsazeny ? (
-                  <>
-                    <span className="text-xl font-bold tabular-nums tracking-tight">{price(s.total)}</span>
-                    <span className="text-sm text-black/65 tabular-nums inline-flex items-center gap-1 whitespace-nowrap">
-                      <Icon name="clock" size={14} />{hodinMinut(minutOd(s.od, now))}
-                      {s.hoste != null && s.hoste > 0 && <><Icon name="users" size={14} className="ml-1.5" />{s.hoste}</>}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-sm text-black/55">{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.stul.seats })}</span>
-                )}
-              </span>
-              {obsazeny && (s.chcePlatit || s.kOdeslani > 0) && (
-                <span aria-hidden className={`absolute -bottom-3 left-1/2 -translate-x-1/2 chip chip-sm whitespace-nowrap ${s.chcePlatit ? 'chip-ok' : 'chip-wait'}`}>
-                  {s.chcePlatit ? t('Chce platit') : t('Neodesláno: {n}', { n: s.kOdeslani })}
-                </span>
-              )}
-            </button>
-          );
+          const r = rozlozeni.get(s.stul.id);
+          if (!r) return null;
+          return <StulNaPlanu key={s.stul.id} s={s} r={r} now={now} price={price} minuty={minuty} onStul={onStul} />;
         })}
       </div>
     </div>
+  );
+}
+
+/**
+ * Jeden stůl. Vše je uvnitř jeho tvaru: číslo vlevo nahoře, iniciály obsluhy vpravo nahoře, částka a čas uprostřed,
+ * čip stavu dole. U kruhu se rohy odsadí o 15 % průměru, aby štítky ležely uvnitř kružnice. Pod 96 px (barová místa)
+ * zbyde jen název a částka; stav pak nese barva a puntík.
+ */
+function StulNaPlanu({ s, r, now, price, minuty, onStul }: { s: StavStolu; r: RozlozenyStul; now: number; price: (n: number) => string; minuty: (n: number) => string; onStul: (s: StavStolu) => void }) {
+  const t = useT('kiosk');
+  const tvar = s.stul.form ?? (s.stul.shape === 'circle' ? 'round' : 'rect');
+  const kruh = tvar === 'round';
+  const obsazeny = s.ucty.length > 0;
+  const min = minutOd(s.od, now);
+  const dlouho = obsazeny && min >= DLOUHO_SEDI_MIN;
+  const stav: 'volny' | 'otevreny' | 'odeslat' | 'platit' = !obsazeny ? 'volny' : s.chcePlatit ? 'platit' : s.kOdeslani > 0 ? 'odeslat' : 'otevreny';
+  const kratsi = Math.min(r.w, r.h);
+  // Tři stupně podle místa: plný (štítky v rozích + čip dole), kompaktní (název nad částkou, čip místo času) a malý
+  // (barová místa: název a částka). Kruh potřebuje víc místa, jeho rohy jsou prázdné.
+  const rezim: 'plny' | 'kompakt' | 'maly' = kratsi < 84 ? 'maly' : kratsi < (kruh ? 125 : 96) ? 'kompakt' : 'plny';
+  const roh = kruh ? Math.round(kratsi * 0.15) + 2 : 6;
+  const plocha = {
+    volny: 'bg-[var(--surface)] border-2 border-dashed border-[#7B817E]',
+    otevreny: 'bg-[var(--surface)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]',
+    odeslat: 'bg-[var(--wait-bg)] border-[3px] border-[var(--wait-ink)] shadow-[shadow:var(--shadow-card)]',
+    platit: 'bg-[var(--lime)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]',
+  }[stav];
+  const tlumeny = stav === 'platit' ? 'text-black/80' : stav === 'odeslat' ? 'text-[var(--wait-ink)]' : 'text-black/65';
+  const nazev = kratkyNazev(s.stul.name);
+  const mist = t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.stul.seats });
+  const chip = stav === 'platit' || stav === 'odeslat';
+  const chipText = stav === 'platit' ? t('Chce platit') : t('Neodesláno: {n}', { n: s.kOdeslani });
+  const chipTrida = stav === 'platit' ? 'bg-[#16181A] text-[var(--lime)]' : 'chip-wait';
+  // Celý text čipu („Neodesláno: 2“) potřebuje ~125 px; užší stůl dostane jen ikonu (a počet), plný popis nese aria-label.
+  const siroky = r.w >= 150 && !kruh;
+  const chipObsah = <><Icon name={stav === 'platit' ? 'receipt' : 'send'} size={14} />{siroky ? chipText : stav === 'odeslat' ? s.kOdeslani : null}</>;
+  const meta = obsazeny && (
+    <span className={`relative text-sm tabular-nums inline-flex items-center gap-1 whitespace-nowrap ${tlumeny} ${dlouho ? 'font-bold' : ''}`}>
+      <Icon name="clock" size={14} />{hodinMinut(min)}
+      {s.hoste != null && s.hoste > 0 && <><Icon name="users" size={14} className="ml-1" />{s.hoste}</>}
+    </span>
+  );
+  const plny = rezim === 'plny';
+  return (
+    <button type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
+      className="absolute flex flex-col items-center justify-center text-center transition active:scale-[0.97]"
+      style={{ left: r.cx - r.w / 2, top: r.cy - r.h / 2, width: r.w, height: r.h, paddingTop: plny ? 32 : 4, paddingBottom: plny && chip ? 30 : 4 }}>
+      <span aria-hidden className={`absolute inset-0 ${kruh ? 'rounded-full' : 'rounded-[var(--r-lg)]'} ${plocha}`} style={{ transform: s.stul.rot && !kruh ? `rotate(${s.stul.rot}deg)` : undefined }} />
+      {plny && (
+        <span aria-hidden className="absolute h-7 min-w-7 px-2 rounded-full bg-[#16181A] text-white text-sm font-bold grid place-items-center max-w-[60%] truncate" style={{ left: roh, top: roh }}>{nazev}</span>
+      )}
+      {plny && s.obsluha && obsazeny && (
+        <span aria-hidden className="absolute h-7 w-7 rounded-full bg-white border border-[#16181A]/40 text-[#16181A] text-sm font-bold grid place-items-center" style={{ right: roh, top: roh }}>{inicialy(s.obsluha)}</span>
+      )}
+      {!plny && <span aria-hidden className="relative text-sm font-bold leading-tight">{nazev}</span>}
+      {obsazeny ? (
+        <span className="relative flex flex-col items-center leading-tight min-w-0 max-w-full">
+          <span className={`font-bold tabular-nums tracking-tight whitespace-nowrap ${rezim === 'maly' ? 'text-base' : plny && !chip ? 'text-[22px]' : 'text-xl'}`}>{price(s.total)}</span>
+          {rezim !== 'maly' && !(rezim === 'kompakt' && chip) && meta}
+        </span>
+      ) : (
+        <span className={`relative tabular-nums text-black/65 ${plny ? 'text-[15px]' : 'text-sm'}`}>{mist}</span>
+      )}
+      {chip && rezim !== 'maly' && (
+        <span aria-hidden className={`${plny ? 'absolute left-1/2 -translate-x-1/2' : 'relative mt-0.5'} chip !text-sm !py-0.5 ${chipTrida}`} style={plny ? { bottom: kruh ? Math.round(r.h * 0.1) + 2 : 6 } : undefined}>{chipObsah}</span>
+      )}
+      {chip && rezim === 'maly' && <span aria-hidden className={`absolute h-3 w-3 rounded-full border-2 border-white ${stav === 'platit' ? 'bg-[#16181A]' : 'bg-[var(--wait-ink)]'}`} style={{ right: 8, top: 8 }} />}
+    </button>
   );
 }

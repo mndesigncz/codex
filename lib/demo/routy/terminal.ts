@@ -40,16 +40,19 @@ const stulD = (id: number, name: string, seats: number, roomId: number, form: DS
 const MISTNOSTI: { id: number; name: string; position: number; plan: unknown }[] = [
   { id: 1, name: 'Sál', position: 0, plan: null }, { id: 2, name: 'Zahrádka', position: 1, plan: null }, { id: 3, name: 'Salonek', position: 2, plan: null },
 ];
-// Sál: okno vlevo, nízké stolky s polštáři uprostřed, velký stůl, bar s pěti místy vpravo dole.
+// Sál: okno vlevo, nízké stolky s polštáři ve třech řadách, velký stůl, bar s pěti místy vpravo dole.
+// Velikosti jsou v % půdorysu 3 : 2 (jako v editoru): kulaté a čtvercové 19 × 28 (pravidelné na výšku i na šířku),
+// obdélníky 22 / 30 / 34 × 28, barová místa 12 × 18. Řady jsou na 17 / 50 / 83 % výšky a mezi stoly zbývá volné místo
+// i na výšku 820 px (kde se plán roztáhne na celou šířku).
 const STOLY_VSE: DStul[] = [
-  stulD(1, 'Stůl 1', 2, 1, 'round', 10, 20, 10, 15), stulD(2, 'Stůl 2', 2, 1, 'round', 27, 20, 10, 15), stulD(3, 'Stůl 3', 4, 1, 'square', 46, 20, 14, 21),
-  stulD(4, 'Stůl 4', 4, 1, 'square', 66, 20, 14, 21), stulD(5, 'Stůl 5', 2, 1, 'round', 87, 20, 10, 15),
-  stulD(6, 'Stůl 6', 2, 1, 'round', 10, 52, 10, 15), stulD(7, 'Stůl 7', 2, 1, 'square', 27, 52, 11, 16), stulD(8, 'Stůl 8', 8, 1, 'rect', 52, 52, 28, 18),
-  stulD(9, 'Stůl 9', 4, 1, 'rect', 82, 52, 16, 16), stulD(10, 'Stůl 10', 2, 1, 'round', 10, 83, 10, 15), stulD(11, 'Stůl 11', 4, 1, 'square', 27, 83, 14, 21),
-  stulD(12, 'B1', 1, 1, 'round', 48, 84, 7, 11), stulD(13, 'B2', 1, 1, 'round', 62, 84, 7, 11), stulD(14, 'B3', 1, 1, 'round', 76, 84, 7, 11),
-  stulD(15, 'B4', 1, 1, 'round', 90, 84, 7, 11),
-  stulD(21, 'Z1', 4, 2, 'square', 22, 30, 14, 21), stulD(22, 'Z2', 4, 2, 'square', 50, 30, 14, 21, 15), stulD(23, 'Z3', 6, 2, 'rect', 36, 72, 28, 16),
-  stulD(31, 'Salonek', 10, 3, 'rect', 50, 50, 44, 26),
+  stulD(1, 'Stůl 1', 2, 1, 'round', 11, 17, 19, 28), stulD(2, 'Stůl 2', 2, 1, 'round', 30, 17, 19, 28), stulD(3, 'Stůl 3', 4, 1, 'square', 49, 17, 19, 28),
+  stulD(4, 'Stůl 4', 4, 1, 'square', 68, 17, 19, 28), stulD(5, 'Stůl 5', 2, 1, 'round', 87, 17, 19, 28),
+  stulD(6, 'Stůl 6', 2, 1, 'round', 11, 50, 19, 28), stulD(7, 'Stůl 7', 2, 1, 'square', 30, 50, 19, 28), stulD(8, 'Stůl 8', 8, 1, 'rect', 56, 50, 30, 28),
+  stulD(9, 'Stůl 9', 4, 1, 'rect', 87, 50, 22, 28), stulD(10, 'Stůl 10', 2, 1, 'round', 11, 83, 19, 28), stulD(11, 'Stůl 11', 4, 1, 'square', 30, 83, 19, 28),
+  stulD(12, 'B1', 1, 1, 'round', 50, 83, 12, 18), stulD(13, 'B2', 1, 1, 'round', 64, 83, 12, 18), stulD(14, 'B3', 1, 1, 'round', 78, 83, 12, 18),
+  stulD(15, 'B4', 1, 1, 'round', 92, 83, 12, 18),
+  stulD(21, 'Z1', 4, 2, 'square', 22, 28, 19, 28), stulD(22, 'Z2', 4, 2, 'square', 50, 28, 19, 28), stulD(23, 'Z3', 6, 2, 'rect', 36, 72, 34, 28),
+  stulD(31, 'Salonek', 10, 3, 'rect', 50, 50, 50, 40),
 ];
 const OBSLUHA: Record<number, string> = { 1: 'Klára Veselá', 2: 'Tomáš Vrba', 3: 'Anna Nováková' };
 
