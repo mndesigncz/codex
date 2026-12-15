@@ -116,8 +116,10 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
         {bill.guests != null && <span className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="users" size={16} />{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: bill.guests })}</span>}
       </header>
 
-      <div className="flex-1 min-h-0 grid gap-3 grid-cols-[minmax(0,1fr)_300px] min-[1000px]:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5">
+      {/* Na šířku: vlevo ovládání, vpravo účet s klávesnicí. Na výšku (pod 1000 px) ovládání přes celou šířku a pod ním účet
+          vedle klávesnice, obojí natažené do zbytku výšky, aby dole nezůstala prázdná plocha. */}
+      <div className="flex-1 min-h-0 grid gap-3 grid-cols-[minmax(0,1fr)_380px] max-[999px]:grid-cols-2 max-[999px]:grid-rows-[auto_minmax(0,1fr)]">
+        <div className="min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5 max-[999px]:col-span-2 max-[999px]:overflow-visible">
           <section className="card p-5 space-y-3">
             <div className="flex items-baseline justify-between gap-3">
               <p className="t-label">{casti.length ? t('Zbývá doplatit') : t('K úhradě')}</p>
@@ -202,8 +204,8 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
           {snap.offline && <p className="note note-wait">{t('Bez internetu: platba se uloží na tabletu a odešle po připojení.')}</p>}
         </div>
 
-        <div className="min-h-0 flex flex-col gap-3">
-          <section className="card p-4 min-h-0 flex-1 flex flex-col" aria-label={t('Účet')}>
+        <div className="min-h-0 flex flex-col gap-3 max-[999px]:contents">
+          <section className="card p-4 min-h-0 flex-1 flex flex-col max-[999px]:col-start-1" aria-label={t('Účet')}>
             <p className="t-label mb-2">{nazevUctu(bill, t('Rychlý účet'))}</p>
             <ul className="flex-1 min-h-0 overflow-y-auto space-y-1 text-[15px]">
               {radky.map(r => (
@@ -228,10 +230,10 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
               <div className="flex justify-between items-baseline"><dt className="font-semibold">{t('Účet')}</dt><dd className="font-bold text-lg">{price(total)}</dd></div>
             </dl>
           </section>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('Klávesnice')}>
+          <div className="grid grid-cols-3 gap-2 max-[999px]:col-start-2 max-[999px]:grid-rows-4 max-[999px]:min-h-0" role="group" aria-label={t('Klávesnice')}>
             {klavesy.map(k => (
               <button key={k} type="button" onClick={() => klic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
-                className={`h-[60px] rounded-[var(--r-md)] text-2xl font-semibold tabular-nums transition active:scale-95 ${k === 'C' || k === '<' ? 'bg-black/[0.06] hover:bg-black/[0.09]' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
+                className={`h-[60px] max-[999px]:h-auto max-[999px]:min-h-[60px] rounded-[var(--r-md)] text-2xl font-semibold tabular-nums transition active:scale-95 ${k === 'C' || k === '<' ? 'bg-black/[0.06] hover:bg-black/[0.09]' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
                 {k === '<' ? <Icon name="chevronLeft" size={22} className="mx-auto" /> : k}
               </button>
             ))}
