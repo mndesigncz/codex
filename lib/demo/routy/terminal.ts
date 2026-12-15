@@ -3,6 +3,9 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
+import { spocitejPlatby, normalizujMetody, type PlatebniMetoda } from '@/lib/terminalUcet';
+import { obsahuje, obsahujeNekde } from '@/lib/hledani';
+import { rozpisMetod } from '@/lib/uzaverkaTerminal';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily, spropitneZPrijate } from '@/lib/terminalUcet';
 import { cistaObrazek, cenaOd, zkontrolujPriplatky, vychoziDruhStanice, chodyKOdeslani, overChod } from '@/lib/terminalPravidla';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
@@ -25,6 +28,8 @@ interface DUcet {
   discountPct: number | null; discountAmount: number | null; method: string | null; cashAmount: number | null; qrAmount: number | null;
   tendered: number | null; tip: number; rounding: number; total: number | null; token: string | null; items: DPolozka[];
   guests?: number | null; waiterId?: number | null; extra?: number[];
+  /** Rozpis plateb za účet podle způsobu (bez dýška). */
+  payments?: Record<string, number> | null;
 }
 
 // Souřadnice jsou středy stolů v % plánku (jako v editoru půdorysu).
@@ -167,6 +172,7 @@ const tvar = (u: DUcet) => {
   const zaplaceno = u.status === 'paid';
   return {
     id: u.id, uid: u.uid, version: 0, tableId: u.tableId, tableName: stul(u), name: u.name, status: u.status,
+    payments: zaplaceno ? castiUctu(u) : null,
     guests: u.guests ?? null, waiterId: u.waiterId ?? null, waiterName: u.waiterId ? OBSLUHA[u.waiterId] ?? null : null,
     tableIds: [...(u.tableId != null ? [u.tableId] : []), ...(u.extra ?? [])], tableNames: [...(u.tableId != null ? [stul(u) ?? ''] : []), ...(u.extra ?? []).map(id => STOLY_VSE.find(t => t.id === id)?.name ?? '')], number: u.number, openedAt: u.openedAt, openedBy: 1, openedByName: 'Barbora',
     paidAt: u.paidAt, note: u.note, customerId: u.customerId, splitFrom: u.splitFrom, discountPct: u.discountPct, discountAmount: u.discountAmount,
@@ -176,6 +182,7 @@ const tvar = (u: DUcet) => {
   };
 };
 const DELENI = new Set<string>();
+const castiUctu = (u: DUcet): Record<string, number> => u.payments ?? Object.fromEntries(Object.entries({ cash: u.cashAmount ?? 0, qr: u.qrAmount ?? 0 }).filter(([, v]) => v));
 const najdi = (ref: string) => UCTY.find(u => String(u.id) === ref || u.uid === ref);
 // Ukázkové bony: účet na Podiu je odeslaný (bar čeká, kuchyně už jeden bon odbavila).
 {
@@ -194,18 +201,39 @@ const MOVES: { id: number; kind: 'in' | 'out'; amount: number; note: string | nu
   { id: 1, kind: 'in', amount: 2000, note: 'Drobné do pokladny', at: minuty(300) },
   { id: 2, kind: 'out', amount: 250, note: 'Mléko z obchodu', at: minuty(120) },
 ];
-const ZAPLACENO_DNES = { n: 18, cash: 2840, qr: 1925, tips: 210, discounts: 40, rounding: -3 };
+
+/** Dnešní zaplacené účty pro historii (vrácený je poslední). */
+function zaplacenyUcet(id: number, cislo: number, o: Partial<DUcet> & { items: DPolozka[]; minutZpet: number }): DUcet {
+  const { items, minutZpet, ...r } = o;
+  return { id, uid: `10000000-0000-4000-8000-${String(id).padStart(12, '0')}`, tableId: null, name: null, status: 'paid', number: cislo, openedAt: minuty(minutZpet + 25), paidAt: minuty(minutZpet), note: null,
+    customerId: null, splitFrom: null, discountPct: null, discountAmount: null, method: 'cash', cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null,
+    token: `demohist${id}abcdefghijklmnopqrstuvwxyz`, items, guests: 2, waiterId: 1, ...r };
+}
+UCTY.push(
+  zaplacenyUcet(101, 36, { name: 'Pavel (s sebou)', minutZpet: 95, items: [mk(101, 201, 'Espresso', 55, 2)], method: 'cash', cashAmount: 110, tendered: 200, total: 110 }),
+  zaplacenyUcet(102, 37, { tableId: 1, minutZpet: 70, items: [mk(102, 101, 'Zelený čaj – Velká konvička', 150, 1, { variantId: 2, productId: 'm:101:v2', modifiers: [MED] })], method: 'mixed', cashAmount: 100, qrAmount: 0, payments: { cash: 100, voucher: 65 }, total: 165 }),
+  zaplacenyUcet(103, 38, { tableId: 3, minutZpet: 48, items: [mk(103, 102, 'Chai latte – Velká', 125, 1, { variantId: 4, productId: 'm:102:v4' }), mk(104, 202, 'Cappuccino', 75, 1), mk(105, 301, 'Toast se sýrem', 95, 1)], method: 'qr', qrAmount: 295, tip: 15, total: 295 }),
+  zaplacenyUcet(104, 39, { tableId: 5, minutZpet: 30, items: [mk(106, 302, 'Domácí dort', 85, 2)], method: 'cash', cashAmount: 170, tendered: 180, tip: 10, total: 170 }),
+  zaplacenyUcet(105, 40, { tableId: 6, minutZpet: 12, status: 'void', items: [mk(107, 501, 'Svařák', 75, 2)], method: 'cash', cashAmount: 150, total: 150 }),
+);
+const ZAPLACENO_DNES = { n: 13, cash: 2460, qr: 1630, tips: 185, discounts: 40, rounding: -3 };
+/** Po Z reportu se denní čísla počítají jen z plateb po uzavření směny. */
+let zPo: string | null = null;
+const ZAVRENE: { id: number; number: number; day: string; closedAt: string; closedBy: number; note: string | null; countedCash: number | null; uid: string | null }[] = [];
 
 function den() {
-  const dnes = UCTY.filter(u => u.status === 'paid' && u.paidAt);
-  const cash = ZAPLACENO_DNES.cash + dnes.reduce((a, u) => a + (u.cashAmount ?? 0), 0);
-  const qr = ZAPLACENO_DNES.qr + dnes.reduce((a, u) => a + (u.qrAmount ?? 0), 0);
+  const zaklad = zPo ? { n: 0, cash: 0, qr: 0, tips: 0, discounts: 0, rounding: 0 } : ZAPLACENO_DNES;
+  const dnes = UCTY.filter(u => u.status === 'paid' && u.paidAt && (!zPo || u.paidAt > zPo));
+  const cash = zaklad.cash + dnes.reduce((a, u) => a + (castiUctu(u).cash ?? 0), 0);
+  const metody = { qr: zaklad.qr, voucher: 0, transfer: 0, other: 0 } as Record<string, number>;
+  for (const u of dnes) for (const [k, v] of Object.entries(castiUctu(u))) if (k !== 'cash') metody[k] = (metody[k] ?? 0) + v;
+  const qr = naKoruny(Object.values(metody).reduce((a, v) => a + naHalere(v), 0));
   const cashIn = MOVES.filter(m => m.kind === 'in').reduce((a, m) => a + m.amount, 0);
   const cashOut = MOVES.filter(m => m.kind === 'out').reduce((a, m) => a + m.amount, 0);
   const otevrene = UCTY.filter(u => u.status === 'open');
   return {
-    day: pragueToday(), bills: ZAPLACENO_DNES.n + dnes.length, total: naKoruny(naHalere(cash) + naHalere(qr)), cash, qr,
-    tips: ZAPLACENO_DNES.tips + dnes.reduce((a, u) => a + u.tip, 0), rounding: ZAPLACENO_DNES.rounding, discounts: ZAPLACENO_DNES.discounts,
+    day: pragueToday(), bills: zaklad.n + dnes.length, total: naKoruny(naHalere(cash) + naHalere(qr)), cash, qr, methods: metody,
+    tips: zaklad.tips + dnes.reduce((a, u) => a + u.tip, 0), rounding: zaklad.rounding, discounts: zaklad.discounts,
     moves: MOVES, cashIn, cashOut, expectedCash: naKoruny(naHalere(cash) + naHalere(cashIn) - naHalere(cashOut)),
     openBills: otevrene.length, openTotal: naKoruny(otevrene.reduce((a, u) => a + naHalere(souhrn(u).total), 0)),
   };
@@ -213,7 +241,8 @@ function den() {
 
 const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partner' | 'none', partnerConnected: false, payIban: DEMO_IBAN as string | null, payAccountName: 'Kavárna U Lípy (ukázka)' as string | null, vatPayer: false, cashRounding: 'nearest',
   receiptFooter: 'Děkujeme za návštěvu' as string | null, eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
-  effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null };
+  effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null,
+  payMethods: normalizujMetody([{ key: 'cash' }, { key: 'qr' }, { key: 'voucher', label: 'Stravenky', enabled: true }, { key: 'transfer', label: 'Převodem' }, { key: 'other', label: 'Jiné' }]) as PlatebniMetoda[] };
 
 /** Plátce DPH podle nastavení Terminálu v ukázce (editor menu podle toho nabízí sazbu). */
 export const demoPlatceDph = () => SETTINGS.vatPayer;
@@ -270,6 +299,21 @@ function zaplat(u: DUcet, t: any) {
   if (u.status === 'paid') return { bill: tvar(u), alreadyPaid: true, change: 0, receiptUrl: `/u/${u.token}`, loyalty: null };
   const s = souhrn(u);
   if (!u.items.some(p => p.status === 'active')) return chyba('Účet je prázdný.');
+  const hotovo = (method: string, uh: { hotove: number; zaokrouhleni: number; uctovano: number; spropitne: number; hotoveCelkem: number }, casti: Record<string, number>, tendered: number | null) => {
+    Object.assign(u, { status: 'paid', paidAt: new Date().toISOString(), number: dalsiCislo++, method, cashAmount: uh.hotove, qrAmount: casti.qr ?? 0, tendered, tip: uh.spropitne, rounding: uh.zaokrouhleni, total: uh.uctovano,
+      payments: { ...(uh.hotove ? { cash: uh.hotove } : {}), ...casti }, token: `demo${u.id}abcdefghijklmnopqrstuvwxyz` });
+    return { bill: tvar(u), alreadyPaid: false, change: tendered != null && uh.hotoveCelkem > 0 ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
+  };
+  if (Array.isArray(t?.payments)) {
+    // F7: kombinace způsobů; přebytek nad účtem je dýško, způsob musí být zapnutý v nastavení.
+    const povolene = new Set(SETTINGS.payMethods.filter(m => m.enabled).map(m => m.key as string));
+    if ((t.payments as any[]).some(p => !povolene.has(String(p?.method)))) return chyba('Tenhle způsob platby není zapnutý.');
+    const vp = spocitejPlatby({ total: s.total, payments: t.payments });
+    if (!vp.ok) return chyba(vp.error ?? 'Platba je neplatná.');
+    const tendered = vp.hotoveCelkem > 0 && t?.tendered != null ? Number(t.tendered) : null;
+    if (tendered != null && vratit(tendered, vp.hotoveCelkem).chybi > 0) return chyba('Přijatá částka nestačí.');
+    return hotovo(vp.zpusob, vp, vp.casti as Record<string, number>, tendered);
+  }
   const method = String(t?.method);
   const qrCast = t?.qr != null ? Number(t.qr) : t?.cash != null ? Math.round((s.total - Number(t.cash)) * 100) / 100 : null;
   let uh = spocitejUhradu({ total: s.total, method: method as any, qr: qrCast, tip: Number(t?.tip) || 0 });
@@ -283,8 +327,7 @@ function zaplat(u: DUcet, t: any) {
     tendered = uh.hotoveCelkem > 0 ? uh.hotoveCelkem : null;
   }
   if (tendered != null && uh.hotoveCelkem > 0 && vratit(tendered, uh.hotoveCelkem).chybi > 0) return chyba('Přijatá částka nestačí.');
-  Object.assign(u, { status: 'paid', paidAt: new Date().toISOString(), number: dalsiCislo++, method, cashAmount: uh.hotove, qrAmount: uh.qr, tendered, tip: uh.spropitne, rounding: uh.zaokrouhleni, total: uh.uctovano, token: `demo${u.id}abcdefghijklmnopqrstuvwxyz` });
-  return { bill: tvar(u), alreadyPaid: false, change: tendered != null ? vratit(tendered, uh.hotoveCelkem).zmena : 0, receiptUrl: `/u/${u.token}`, loyalty: null };
+  return hotovo(method, uh, uh.qr > 0 ? { qr: uh.qr } : {}, tendered);
 }
 
 /**
@@ -297,7 +340,7 @@ export function demoPosSouhrn(datum: string) {
   if (scena !== 'terminal' || SETTINGS.zdroj !== 'terminal') return null;
   const d = den();
   const qrTips = d.cash + d.qr > 0 ? Math.round(d.tips * d.qr / (d.cash + d.qr)) : 0;
-  const souhrn: DaySummary = { date: datum || d.day, bills: d.bills, total: d.total, cash: d.cash, card: 0, other: d.qr, methods: {}, tips: d.tips, tipsCash: d.tips - qrTips, tipsCard: 0, tipsOther: qrTips, withoutTax: null, discounts: d.discounts, refundCount: 0, refundTotal: 0 };
+  const souhrn: DaySummary = { date: datum || d.day, bills: d.bills, total: d.total, cash: d.cash, card: 0, other: d.qr, methods: Object.fromEntries(Object.entries(d.methods).filter(([, v]) => v)), tips: d.tips, tipsCash: d.tips - qrTips, tipsCard: 0, tipsOther: qrTips, withoutTax: null, discounts: d.discounts, refundCount: 0, refundTotal: 0 };
   const pohyby = d.moves.map(m => ({ id: m.id, uid: `00000000-0000-4000-8000-${String(m.id).padStart(12, '0')}`, kind: m.kind, amount: m.amount, note: m.note, at: m.at, by: 'Barbora' }));
   return souhrnTerminalu(souhrn, pohyby, { pocet: d.openBills, castka: d.openTotal }, demoEetRozhodnuti().aktivni ? { aktivni: true, pending: 0 } : null);
 }
@@ -342,7 +385,8 @@ export const terminal: Obsluha = (p, k) => {
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
       stations: STANICE.filter(s => s.active).map(s => ({ id: s.id, name: s.name, kind: s.kind })),
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
-      settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
+      settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter,
+        payMethods: SETTINGS.payMethods.filter(m => m.enabled).map(m => ({ key: m.key, label: m.label })) },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true, station: true, floorplan: true },
     });
   }
@@ -518,6 +562,38 @@ export const terminal: Obsluha = (p, k) => {
       return ok({ ...plan(), saved: { rooms: Array.isArray(t.rooms) ? t.rooms.length : 0, tables: Array.isArray(t.tables) ? t.tables.length : 0 } });
     }
   }
+  // F7: X report (průběžný stav směny) a Z report (uzávěrka směny).
+  const sestavReport = () => {
+    const d = den();
+    const m = rozpisMetod(d.qr, d.methods);
+    const vratene = UCTY.filter(u => u.status === 'void' && u.paidAt && u.number != null && (!zPo || String(u.paidAt) > zPo));
+    const vratkaKc = naKoruny(vratene.reduce((a, u) => a + naHalere(u.total ?? 0), 0));
+    return {
+      day: d.day, from: zPo, to: new Date().toISOString(), bills: d.bills, total: naKoruny(naHalere(d.total) - naHalere(vratkaKc)), average: d.bills ? naKoruny(Math.round((naHalere(d.total) - naHalere(vratkaKc)) / d.bills)) : 0,
+      cash: d.cash, nonCash: d.qr, methods: m, tips: d.tips, tipsCash: Math.round(d.tips * 0.6 * 100) / 100, tipsNonCash: Math.round(d.tips * 0.4 * 100) / 100,
+      discounts: d.discounts, rounding: d.rounding, refunds: { count: vratene.length, total: vratkaKc },
+      voids: { items: { count: zPo ? 0 : 3, total: zPo ? 0 : 165 }, bills: zPo ? 0 : 1 }, moves: { in: d.cashIn, out: d.cashOut }, expectedCash: d.expectedCash, open: { count: d.openBills, total: d.openTotal },
+    };
+  };
+  if (r === '/reports/x' && metoda === 'GET') return ok({ report: sestavReport(), shiftNumber: ZAVRENE.length + 1 });
+  if (r === '/reports/z') {
+    if (metoda === 'GET') return ok({ shifts: [...ZAVRENE].reverse().map(({ uid: _u, ...s }) => s) });
+    if (metoda === 'POST') {
+      const uid = p.telo?.uid ? String(p.telo.uid) : null;
+      const uz = uid ? ZAVRENE.find(s => s.uid === uid) : null;
+      if (uz) { const { uid: _u, ...shift } = uz; return ok({ shift, report: sestavReport(), closing: { date: den().day, summaryUrl: `/api/pos/summary?date=${den().day}`, prefill: { cashRevenue: '0', cardRevenue: '0', tips: '', tipsCard: '' } }, duplicate: true }); }
+      const d = den();
+      if (d.openBills > 0 && p.telo?.force !== true) return chyba('Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.', 409, { code: 'open_bills' });
+      const report = sestavReport();
+      const ted = new Date().toISOString();
+      const shift = { id: ZAVRENE.length + 1, number: ZAVRENE.length + 1, day: d.day, closedAt: ted, closedBy: 1, note: p.telo?.note ? String(p.telo.note).slice(0, 200) : null, countedCash: p.telo?.countedCash != null ? Number(p.telo.countedCash) : null, uid };
+      ZAVRENE.push(shift); zPo = ted;
+      const { uid: _u, ...bezUid } = shift;
+      k.hlas('terminal-z', { shift: shift.number });
+      return ok({ shift: bezUid, report, closing: { date: d.day, summaryUrl: `/api/pos/summary?date=${d.day}`,
+        prefill: { cashRevenue: String(Math.round(report.cash)), cardRevenue: String(Math.round(report.nonCash)), tips: report.tips > 0 ? String(Math.round(report.tips)) : '', tipsCard: report.tipsNonCash > 0 ? String(Math.round(report.tipsNonCash)) : '' } }, duplicate: false });
+    }
+  }
   if (r === '/day' && metoda === 'GET') return ok(den());
   if (r === '/cash-moves') {
     if (metoda === 'GET') { const d = den(); return ok({ day: d.day, moves: d.moves, cashIn: d.cashIn, cashOut: d.cashOut }); }
@@ -554,6 +630,10 @@ export const terminal: Obsluha = (p, k) => {
         SETTINGS.cashRounding = t.cashRounding;
       }
       if ('terminalBoardId' in t) SETTINGS.terminalBoardId = t.terminalBoardId == null || t.terminalBoardId === '' ? null : Number(t.terminalBoardId);
+      if ('payMethods' in t) {
+        if (!Array.isArray(t.payMethods)) return chyba('Způsoby platby musí být seznam.');
+        SETTINGS.payMethods = normalizujMetody(t.payMethods);
+      }
       if ('eetEnabled' in t) SETTINGS.eetEnabled = t.eetEnabled === true;
       if ('eetProvozovna' in t) SETTINGS.eetProvozovna = String(t.eetProvozovna ?? '').trim().slice(0, 20) || null;
       if ('eetPokladna' in t) SETTINGS.eetPokladna = String(t.eetPokladna ?? '').trim().slice(0, 20) || null;
@@ -603,8 +683,15 @@ export const terminal: Obsluha = (p, k) => {
     if (metoda === 'GET') {
       if (p.q.get('status') === 'paid') {
         // Jako ostrý server: zaplacené i vrácené účty dne (vrácený má status 'void' a čas platby).
-        const bills = UCTY.filter(u => (u.status === 'paid' || u.status === 'void') && u.paidAt).map(u => ({ ...tvar(u), items: undefined, itemCount: u.items.length }));
-        return ok({ day: den().day, bills });
+        const q = String(p.q.get('q') ?? '').trim().toLowerCase();
+        const cislo = /^\d+([.,]\d{1,2})?$/.test(q) ? Number(q.replace(',', '.')) : null;
+        const jenVracene = p.q.get('refunded') === '1';
+        const bills = UCTY.filter(u => (u.status === 'paid' || u.status === 'void') && u.paidAt)
+          .filter(u => !jenVracene || u.status === 'void')
+          .filter(u => !q || (cislo != null && (u.number === cislo || u.total === cislo)) || obsahujeNekde(q, u.name, stul(u)) || u.items.some(i => i.status === 'active' && obsahuje(i.name, q)))
+          .sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)))
+          .map(u => ({ ...tvar(u), items: undefined, itemCount: u.items.filter(i => i.status === 'active').length }));
+        return ok({ day: den().day, bills, count: bills.length, total: naKoruny(bills.filter(b => b.status === 'paid').reduce((a, b) => a + naHalere(b.total ?? 0), 0)) });
       }
       return ok({ bills: UCTY.filter(u => u.status === 'open').map(stavUctu) });
     }
@@ -648,7 +735,7 @@ export const terminal: Obsluha = (p, k) => {
     const u = najdi(m[1]);
     if (!u) return chyba('Účet nenalezen.', 404);
     const akce = m[2], dalsi = m[3];
-    if (!akce && metoda === 'GET') return ok({ bill: tvar(u) });
+    if (!akce && metoda === 'GET') return ok({ bill: tvar(u), receiptUrl: u.token && u.status !== 'open' ? `/u/${u.token}` : null });
     if (!akce && metoda === 'PATCH') {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const t = p.telo ?? {};
@@ -755,6 +842,29 @@ export const terminal: Obsluha = (p, k) => {
       }
       if (bons.length) k.hlas('terminal-bon', { bill: u.id });
       return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent: k_odeslani.length });
+    }
+    // F7: znovu otevřít zaplacený účet = vrácení + nový otevřený účet s kopií položek; sloučení dvou otevřených účtů.
+    if (akce === 'reopen' && metoda === 'POST') {
+      if (u.status === 'open') return chyba('Účet je pořád otevřený.', 409);
+      if (zadaSchvaleni(p.telo ?? {}, 'vraceni', 100)) return schvaleniChyba('vraceni');
+      const uidNoveho = p.telo?.uid ? `10000000-0000-4000-8000-${String(p.telo.uid).replace(/\W/g, '').slice(0, 12).padStart(12, '0')}` : null;
+      const uz = uidNoveho ? UCTY.find(x => x.uid === uidNoveho) : null;
+      if (uz) return ok({ refunded: tvar(u), bill: tvar(uz), duplicate: true });
+      if (u.status === 'paid') u.status = 'void';
+      const kopie: DUcet = { ...u, id: dalsiBill++, uid: uidNoveho ?? `10000000-0000-4000-8000-${String(dalsiBill).padStart(12, '0')}`, status: 'open', number: null, paidAt: null, openedAt: new Date().toISOString(),
+        method: null, cashAmount: null, qrAmount: null, tendered: null, tip: 0, rounding: 0, total: null, token: null, payments: null,
+        items: u.items.filter(i => i.status === 'active').map(i => ({ ...i, id: dalsiItem++, uid: `60000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}` })) };
+      UCTY.push(kopie);
+      return ok({ refunded: tvar(u), bill: tvar(kopie), duplicate: false });
+    }
+    if (akce === 'merge' && metoda === 'POST') {
+      if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
+      const z = UCTY.find(x => String(x.id) === String(p.telo?.fromBillId) || x.uid === p.telo?.fromBillUid);
+      if (!z) return chyba('Vyber účet, který se má sloučit.');
+      if (z.id === u.id) return chyba('Účty ke sloučení musí být dva různé.');
+      if (z.status !== 'open') return chyba('Účet už není otevřený.', 409);
+      u.items.push(...z.items.filter(i => i.status === 'active')); z.items = z.items.filter(i => i.status !== 'active'); z.status = 'void';
+      return ok({ from: tvar(z), to: tvar(u), duplicate: false });
     }
     if (akce === 'pay' && metoda === 'POST') {
       if (u.status !== 'open' && u.status !== 'paid') return chyba('Účet už není otevřený.', 409);

@@ -343,5 +343,14 @@
   "Některý ze stolů už má jiný otevřený účet.": "Niektorý zo stolov už má iný otvorený účet.",
   "Místnosti musí být seznam.": "Miestnosti musia byť zoznam.",
   "Místnost potřebuje jméno.": "Miestnosť potrebuje meno.",
-  "Oblíbená musí být ano, nebo ne.": "„Obľúbená“ musí byť áno alebo nie."
+  "Oblíbená musí být ano, nebo ne.": "„Obľúbená“ musí byť áno alebo nie.",
+  "Způsoby platby musí být seznam.": "Spôsoby platby musia byť zoznam.",
+  "Tenhle způsob platby není zapnutý.": "Tento spôsob platby nie je zapnutý.",
+  "Účet je pořád otevřený.": "Účet je stále otvorený.",
+  "Účet se nepodařilo znovu otevřít.": "Účet sa nepodarilo znova otvoriť.",
+  "Vyber účet, který se má sloučit.": "Vyber účet, ktorý sa má zlúčiť.",
+  "Účty ke sloučení musí být dva různé.": "Na zlúčenie treba dva rôzne účty.",
+  "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "V Termináli sú nezaplatené účty. Zavri ich, alebo zmenu uzavri aj tak.",
+  "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Zmenu sa nepodarilo uzavrieť. Skús to znova.",
+  "Hotovost k účtu už nezbývá.": "Na účet už nezostáva hotovosť."
 }

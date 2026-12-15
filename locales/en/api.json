@@ -343,5 +343,14 @@
   "Některý ze stolů už má jiný otevřený účet.": "One of the tables already has another open bill.",
   "Místnosti musí být seznam.": "Rooms must be a list.",
   "Místnost potřebuje jméno.": "A room needs a name.",
-  "Oblíbená musí být ano, nebo ne.": "“Favorite” must be yes or no."
+  "Oblíbená musí být ano, nebo ne.": "“Favorite” must be yes or no.",
+  "Způsoby platby musí být seznam.": "Payment methods must be a list.",
+  "Tenhle způsob platby není zapnutý.": "This payment method is not enabled.",
+  "Účet je pořád otevřený.": "The bill is still open.",
+  "Účet se nepodařilo znovu otevřít.": "The bill could not be reopened.",
+  "Vyber účet, který se má sloučit.": "Choose the bill to merge.",
+  "Účty ke sloučení musí být dva různé.": "Two different bills are needed to merge.",
+  "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "There are unpaid bills in the Terminal. Close them, or close the shift anyway.",
+  "Směnu se nepodařilo uzavřít. Zkus to znovu.": "The shift could not be closed. Try again.",
+  "Hotovost k účtu už nezbývá.": "No cash is left to pay on the bill."
 }

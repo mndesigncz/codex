@@ -22,7 +22,7 @@ import {
 } from './terminalPravidla';
 import {
   radekHalere, hrubaHalere, rozdelRadekNaDily, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
-  normalizujZaokrouhleni, spropitneZPrijate, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
+  normalizujZaokrouhleni, spropitneZPrijate, spocitejPlatby, normalizujMetody, type PlatebniMetoda, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -56,12 +56,14 @@ export interface NastaveniTerminalu {
   eetProvozovna: string | null;
   eetPokladna: string | null;
   posMode: string;
+  /** Způsoby platby podniku (F7): všech pět v pořadí, `enabled` = nabízí se na tabletu. */
+  payMethods: PlatebniMetoda[];
 }
 
 export async function nastaveniTerminalu(teamId: number): Promise<NastaveniTerminalu> {
   const [t] = await sql`
     SELECT name, currency, vat_payer, cash_rounding, pay_iban, pay_account_name, receipt_footer, ico, dic, address,
-           eet_enabled, eet_provozovna, eet_pokladna, pos_mode
+           eet_enabled, eet_provozovna, eet_pokladna, pos_mode, terminal_pay_methods
     FROM teams WHERE id = ${teamId}` as any[];
   return {
     teamId, nazev: String(t?.name ?? ''), mena: String(t?.currency || 'CZK'),
@@ -71,6 +73,7 @@ export async function nastaveniTerminalu(teamId: number): Promise<NastaveniTermi
     ico: t?.ico ? String(t.ico) : null, dic: t?.dic ? String(t.dic) : null, adresa: t?.address ? String(t.address) : null,
     eetEnabled: t?.eet_enabled === true, eetProvozovna: t?.eet_provozovna ? String(t.eet_provozovna) : null,
     eetPokladna: t?.eet_pokladna ? String(t.eet_pokladna) : null, posMode: String(t?.pos_mode ?? 'auto'),
+    payMethods: normalizujMetody(t?.terminal_pay_methods),
   };
 }
 
@@ -117,6 +120,8 @@ export interface UcetTvar {
   /** Počet hostů u účtu (F5), obsluha účtu a spojené stoly (hlavní stůl první). */
   guests: number | null; waiterId: number | null; waiterName: string | null; tableIds: number[]; tableNames: string[];
   method: string | null; cashAmount: number | null; qrAmount: number | null; tendered: number | null; tip: number; rounding: number; change: number | null;
+  /** Rozpis plateb za účet podle způsobu (bez dýška), např. `{ cash: 100, voucher: 87 }`; u starších účtů dopočtený z hotovosti a QR. */
+  payments: Record<string, number> | null;
   receiptToken: string | null;
   items: PolozkaUctu[];
   summary: SouhrnUctu;
@@ -165,6 +170,14 @@ function souhrnZ(bill: any, polozky: PolozkaUctu[], n: NastaveniTerminalu): Souh
   });
 }
 
+function rozpisPlateb(bill: any): Record<string, number> {
+  if (bill.payments && typeof bill.payments === 'object') return Object.fromEntries(Object.entries(bill.payments).map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => (v as number) !== 0));
+  const o: Record<string, number> = {};
+  if (cislo(bill.cash_amount) !== 0) o.cash = cislo(bill.cash_amount);
+  if (cislo(bill.qr_amount) !== 0) o.qr = cislo(bill.qr_amount);
+  return o;
+}
+
 export function tvarUctu(bill: any, itemRows: any[], n: NastaveniTerminalu): UcetTvar {
   const polozky = itemRows.map(mapPolozka);
   const souhrn = souhrnZ(bill, polozky, n);
@@ -183,6 +196,7 @@ export function tvarUctu(bill: any, itemRows: any[], n: NastaveniTerminalu): Uce
     tableIds: [...(bill.table_id != null ? [Number(bill.table_id)] : []), ...(Array.isArray(bill.extra_tables) ? bill.extra_tables.map(Number) : [])],
     tableNames: [...(bill.table_name ? [String(bill.table_name)] : []), ...(Array.isArray(bill.extra_table_names) ? bill.extra_table_names.map(String) : [])],
     method: bill.method ?? null, cashAmount: bill.cash_amount != null ? Number(bill.cash_amount) : null,
+    payments: zaplaceno ? rozpisPlateb(bill) : null,
     qrAmount: bill.qr_amount != null ? Number(bill.qr_amount) : null, tendered,
     tip: cislo(bill.tip), rounding: cislo(bill.rounding),
     change: zaplaceno && tendered != null ? (hotovoCelkem > 0 ? vratit(tendered, hotovoCelkem).zmena : 0) : null,
@@ -960,6 +974,8 @@ export interface PlatbaVstup {
   method?: unknown; cash?: unknown; qr?: unknown; tendered?: unknown; tip?: unknown; customerId?: unknown;
   /** Dýško přepsáním částky (F3): kolik host dal CELKEM včetně dýška (u `cash` hotově, u `qr` v QR, u `mixed` hotově + QR). Dýško = přijato − k úhradě. */
   received?: unknown;
+  /** F7: libovolná kombinace způsobů `[{ method: 'cash'|'qr'|'voucher'|'transfer'|'other', amount }]`; částky jsou to, co podnik přijme, přebytek nad účtem je dýško. Nahrazuje `method`/`qr`/`cash`/`tip`/`received`. */
+  payments?: unknown;
   /** Verze účtu, kterou obsluha viděla (`bill.version`). Bez ní se vezme verze přečtená na začátku platby. Nesedí = 409. */
   version?: unknown;
   /** Čas platby z tabletu (ISO), pro offline platby: nejvýš 24 h zpět a 5 min dopředu, jinak platí čas serveru. */
@@ -1005,26 +1021,45 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   if (!aktivni.length) return { ok: false, status: 400, error: 'Účet je prázdný.' };
   const souhrn = souhrnZ(b, polozky, n);
 
-  const method = String(v.method ?? '') as ZpusobPlatby;
-  if (method !== 'cash' && method !== 'qr' && method !== 'mixed') return { ok: false, status: 400, error: 'Vyber způsob platby.' };
-  let tip = peniz(v.tip), tendered = peniz(v.tendered);
-  const cash = peniz(v.cash), qr = peniz(v.qr), received = peniz(v.received);
-  if ([tip, cash, qr, tendered, received].some(x => x !== null && Number.isNaN(x))) return { ok: false, status: 400, error: 'Částka není platná.' };
-  if (method === 'qr' && !(souhrn.total > 0)) return { ok: false, status: 400, error: 'Účet nemá co platit.' };
-  let qrCast = qr;
-  if (method === 'mixed' && qrCast == null && cash != null) qrCast = Math.round((souhrn.total - cash) * 100) / 100;
-  let uh = spocitejUhradu({ total: souhrn.total, method, qr: qrCast, tip, rezim: n.cashRounding });
-  if (!uh.ok) return { ok: false, status: 400, error: uh.error ?? 'Platba je neplatná.' };
-  if (received != null) {
-    // Dýško přepsáním „K úhradě“: rozdíl mezi přijatým a částkou účtu (hotovost po zaokrouhlení + QR) je dýško; `tip` a `tendered` se ignorují.
-    const t = spropitneZPrijate(naKoruny(naHalere(uh.hotove) + naHalere(uh.qr)), received);
-    if (!t.ok) return { ok: false, status: 400, error: t.error };
-    tip = t.tip;
-    uh = spocitejUhradu({ total: souhrn.total, method, qr: qrCast, tip, rezim: n.cashRounding });
-    if (!uh.ok) return { ok: false, status: 400, error: uh.error ?? 'Platba je neplatná.' };
-    tendered = uh.hotoveCelkem > 0 ? uh.hotoveCelkem : null;
+  // Dvě cesty k částkám: nová `payments: [{ method, amount }]` (libovolná kombinace způsobů, přebytek = dýško) a stará (`method` + `qr`/`cash`/`tip`/`tendered`/`received`).
+  let method: string;
+  let uh: { hotove: number; zaokrouhleni: number; uctovano: number; spropitne: number; hotoveCelkem: number };
+  let casti: Record<string, number> = {};
+  let tendered = peniz(v.tendered);
+  if (Array.isArray(v.payments)) {
+    const povolene = new Set(n.payMethods.filter(m => m.enabled).map(m => m.key as string));
+    for (const p of v.payments as any[]) if (!povolene.has(String(p?.method ?? ''))) return { ok: false, status: 400, error: 'Tenhle způsob platby není zapnutý.' };
+    const vp = spocitejPlatby({ total: souhrn.total, payments: v.payments as any[], rezim: n.cashRounding });
+    if (!vp.ok) return { ok: false, status: 400, error: vp.error ?? 'Platba je neplatná.' };
+    uh = vp; casti = vp.casti as Record<string, number>; method = vp.zpusob;
+    if (tendered != null && Number.isNaN(tendered)) return { ok: false, status: 400, error: 'Částka není platná.' };
+    if (tendered != null && vp.hotoveCelkem > 0 && vratit(tendered, vp.hotoveCelkem).chybi > 0) return { ok: false, status: 400, error: 'Přijatá částka nestačí.' };
+    if (vp.hotoveCelkem <= 0) tendered = null;
+  } else {
+    method = String(v.method ?? '');
+    if (method !== 'cash' && method !== 'qr' && method !== 'mixed') return { ok: false, status: 400, error: 'Vyber způsob platby.' };
+    let tip = peniz(v.tip);
+    const cash = peniz(v.cash), qr = peniz(v.qr), received = peniz(v.received);
+    if ([tip, cash, qr, tendered, received].some(x => x !== null && Number.isNaN(x))) return { ok: false, status: 400, error: 'Částka není platná.' };
+    if (method === 'qr' && !(souhrn.total > 0)) return { ok: false, status: 400, error: 'Účet nemá co platit.' };
+    let qrCast = qr;
+    if (method === 'mixed' && qrCast == null && cash != null) qrCast = Math.round((souhrn.total - cash) * 100) / 100;
+    let u1 = spocitejUhradu({ total: souhrn.total, method: method as ZpusobPlatby, qr: qrCast, tip, rezim: n.cashRounding });
+    if (!u1.ok) return { ok: false, status: 400, error: u1.error ?? 'Platba je neplatná.' };
+    if (received != null) {
+      // Dýško přepsáním „K úhradě“: rozdíl mezi přijatým a částkou účtu (hotovost po zaokrouhlení + QR) je dýško; `tip` a `tendered` se ignorují.
+      const t = spropitneZPrijate(naKoruny(naHalere(u1.hotove) + naHalere(u1.qr)), received);
+      if (!t.ok) return { ok: false, status: 400, error: t.error };
+      tip = t.tip;
+      u1 = spocitejUhradu({ total: souhrn.total, method: method as ZpusobPlatby, qr: qrCast, tip, rezim: n.cashRounding });
+      if (!u1.ok) return { ok: false, status: 400, error: u1.error ?? 'Platba je neplatná.' };
+      tendered = u1.hotoveCelkem > 0 ? u1.hotoveCelkem : null;
+    }
+    if (tendered != null && u1.hotoveCelkem > 0 && vratit(tendered, u1.hotoveCelkem).chybi > 0) return { ok: false, status: 400, error: 'Přijatá částka nestačí.' };
+    uh = u1; if (u1.qr > 0) casti = { qr: u1.qr };
   }
-  if (tendered != null && uh.hotoveCelkem > 0 && vratit(tendered, uh.hotoveCelkem).chybi > 0) return { ok: false, status: 400, error: 'Přijatá částka nestačí.' };
+  const nehotove = naKoruny(Object.values(casti).reduce((a, x) => a + naHalere(x), 0));
+  const rozpis = { ...(uh.hotove !== 0 ? { cash: uh.hotove } : {}), ...casti };
 
   let customerId = b.customer_id != null ? Number(b.customer_id) : null;
   if (v.customerId !== undefined && v.customerId !== null && v.customerId !== '') {
@@ -1079,8 +1114,8 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const vysledky = await sql.transaction([
     // 1) účet → zaplacen: jen když je ještě otevřený a jeho verze je ta, ze které se počítala částka (každá změna účtu verzi zvedá)
     sql`
-      UPDATE terminal_bills SET status = 'paid', paid_at = ${kdyIso}::timestamp, paid_by = ${userId}, method = ${method},
-        cash_amount = ${uh.hotove}, qr_amount = ${uh.qr}, tendered = ${tendered}, tip = ${uh.spropitne}, rounding = ${uh.zaokrouhleni},
+      UPDATE terminal_bills SET status = 'paid', paid_at = ${kdyIso}::timestamp, paid_by = ${userId}, method = ${method}, payments = ${JSON.stringify(rozpis)}::jsonb,
+        cash_amount = ${uh.hotove}, qr_amount = ${casti.qr ?? 0}, tendered = ${tendered}, tip = ${uh.spropitne}, rounding = ${uh.zaokrouhleni},
         total = ${uh.uctovano}, receipt_token = ${token}, register = ${registr}, customer_id = ${customerId}, vat_payer = ${platceDph}::boolean,
         version = version + 1
       WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' AND version = ${ocekavanaVerze}::int
@@ -1103,7 +1138,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
         order_provider, tax_summaries, fiscalized, items_synced, customer_id, updated_at)
       SELECT ${teamId}::int, ${posId}::text, ${den}::text, ${iso(b.opened_at) ?? kdyIso}::text, ${kdyIso}::text, ${kdyIso}::text, ${uh.uctovano}::numeric,
         ${n.vatPayer && souhrn.bezDph != null ? souhrn.bezDph : null}::numeric, ${uh.spropitne}::numeric, ${celkemSleva}::numeric, ${uh.zaokrouhleni}::numeric, ${n.mena}::text,
-        ${metodaPos}::text, ${uh.hotove}::numeric, 0, ${uh.qr}::numeric, ${JSON.stringify(uh.qr > 0 ? { qr: uh.qr } : {})}::jsonb, FALSE, FALSE,
+        ${metodaPos}::text, ${uh.hotove}::numeric, 0, ${nehotove}::numeric, ${JSON.stringify(casti)}::jsonb, FALSE, FALSE,
         ${b.table_id != null ? String(b.table_id) : null}::text, ${b.opened_by != null ? String(b.opened_by) : null}::text, ${kdo?.otevrel ?? null}::text, ${String(userId)}::text, ${kdo?.plati ?? null}::text,
         'managero', ${taxSummaries ? JSON.stringify(taxSummaries) : null}::jsonb, FALSE, TRUE, ${customerId}::int, NOW()
       WHERE EXISTS (SELECT 1 FROM terminal_bills WHERE id = ${billId} AND team_id = ${teamId} AND status = 'paid' AND receipt_token = ${token})

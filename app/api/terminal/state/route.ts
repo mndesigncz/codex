@@ -29,6 +29,8 @@ export async function GET(req: Request) {
     settings: {
       teamName: n.nazev, currency: n.mena, vatPayer: n.vatPayer, cashRounding: n.cashRounding,
       qrReady: !!ibanZVstupu(n.payIban), receiptFooter: n.receiptFooter,
+      // Zapnuté způsoby platby a jejich názvy (F7); hotově je vždy první.
+      payMethods: n.payMethods.filter(m => m.enabled).map(m => ({ key: m.key, label: m.label })),
     },
     can: {
       sell: true, storno: kdo.prava.storno, discount: kdo.prava.sleva, move: kdo.prava.presun,

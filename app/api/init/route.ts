@@ -1682,6 +1682,26 @@ export async function GET(request: Request) {
       )`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_bon ON terminal_bon_items (team_id, bon_id)`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_item ON terminal_bon_items (team_id, item_id)`);
+    // F7: způsoby platby podniku (hotově, QR, stravenky, převodem, jiné; vlastní názvy), rozpis plateb účtu, uzávěrky směn (Z reporty).
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_pay_methods JSONB`);
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS payments JSONB`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_shifts (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        uid UUID,
+        number INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        from_at TIMESTAMP,
+        closed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        closed_by INTEGER,
+        note TEXT,
+        counted_cash NUMERIC(12,2),
+        report JSONB NOT NULL DEFAULT '{}'
+      )`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_shifts_team_number ON terminal_shifts (team_id, number)`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_shifts_team_uid ON terminal_shifts (team_id, uid)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_shifts_team_day ON terminal_shifts (team_id, day)`);
     // F6: oblíbené položky (hvězdička) a obrázek položky na dlaždici.
     await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS favorite BOOLEAN NOT NULL DEFAULT FALSE`);
     await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS image_url TEXT`);

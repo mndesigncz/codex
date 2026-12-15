@@ -42,7 +42,10 @@ export interface SouhrnTerminalu {
   card: 0;
   /** QR Platba (v pos_bills sloupec `other`). */
   other: number;
+  /** Nehotově celkem (kolonka „QR Platba“ v uzávěrce; vždy stejná jako `other`). Rozpis podle způsobu platby je v `methods`. */
   qr: number;
+  /** Nehotově podle způsobu platby: QR, stravenky, převodem, jiné (součet = `other`). */
+  methods: { qr: number; voucher: number; transfer: number; other: number };
   tips: number;
   tipsCash: number;
   /** Spropitné placené QR = nehotové spropitné (kolonka „Z toho kartou“ v uzávěrce). */
@@ -60,6 +63,17 @@ export interface SouhrnTerminalu {
 
 const kc = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
+/**
+ * Rozpis nehotových tržeb podle způsobu platby: QR, stravenky, převodem, jiné. `other` je nehotově celkem, `methods` rozpis z `other_methods`
+ * (starší účty mají jen `{ qr }`); co v rozpisu chybí nebo má neznámý klíč, jde do „jiné“.
+ */
+export function rozpisMetod(other: number, methods: Record<string, number> | null | undefined): { qr: number; voucher: number; transfer: number; other: number } {
+  const m = methods && typeof methods === 'object' ? methods : {};
+  const qr = kc(Number(m.qr) || 0), voucher = kc(Number(m.voucher) || 0), transfer = kc(Number(m.transfer) || 0);
+  const znama = kc(qr + voucher + transfer);
+  return { qr, voucher, transfer, other: kc((Number(other) || 0) - znama) };
+}
+
 /** Pohyby bez uid (starší záznamy před migrací) dostanou stabilní klíč z id řádku. */
 export function uidPohybu(r: { uid: string | null; id: number }): string {
   return r.uid ? String(r.uid) : `id-${r.id}`;
@@ -76,7 +90,7 @@ export function souhrnTerminalu(
   const tipsQr = kc(den.tipsOther + den.tipsCard);
   return {
     connected: true, source: 'terminal', placeName: null, date: den.date,
-    bills: den.bills, total: kc(den.total), cash: kc(den.cash), card: 0, other: qr, qr,
+    bills: den.bills, total: kc(den.total), cash: kc(den.cash), card: 0, other: qr, qr, methods: rozpisMetod(qr, den.methods),
     tips: kc(den.tips), tipsCash: kc(den.tipsCash), tipsQr, tipsCard: tipsQr, tipsOther: 0,
     discounts: kc(den.discounts), refundCount: den.refundCount, refundTotal: kc(den.refundTotal),
     openBills: Math.max(0, Math.round(otevrene.pocet) || 0), openTotal: kc(otevrene.castka),

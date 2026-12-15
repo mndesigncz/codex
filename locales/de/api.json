@@ -343,5 +343,14 @@
   "Některý ze stolů už má jiný otevřený účet.": "Einer der Tische hat schon eine andere offene Rechnung.",
   "Místnosti musí být seznam.": "Räume müssen eine Liste sein.",
   "Místnost potřebuje jméno.": "Ein Raum braucht einen Namen.",
-  "Oblíbená musí být ano, nebo ne.": "„Favorit“ muss ja oder nein sein."
+  "Oblíbená musí být ano, nebo ne.": "„Favorit“ muss ja oder nein sein.",
+  "Způsoby platby musí být seznam.": "Zahlungsarten müssen eine Liste sein.",
+  "Tenhle způsob platby není zapnutý.": "Diese Zahlungsart ist nicht aktiviert.",
+  "Účet je pořád otevřený.": "Die Rechnung ist noch offen.",
+  "Účet se nepodařilo znovu otevřít.": "Die Rechnung konnte nicht wieder geöffnet werden.",
+  "Vyber účet, který se má sloučit.": "Wähle die Rechnung, die zusammengeführt werden soll.",
+  "Účty ke sloučení musí být dva různé.": "Zum Zusammenführen braucht es zwei verschiedene Rechnungen.",
+  "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "Im Terminal gibt es unbezahlte Rechnungen. Schließe sie oder beende die Schicht trotzdem.",
+  "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Die Schicht konnte nicht beendet werden. Versuche es noch einmal.",
+  "Hotovost k účtu už nezbývá.": "Für die Rechnung wird kein Bargeld mehr benötigt."
 }

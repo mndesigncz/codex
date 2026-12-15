@@ -1,5 +1,5 @@
 // Terminál: jeden účet. `[id]` je číslo účtu, nebo uid (účet založený offline).
-//   GET
+//   GET → { bill, receiptUrl }   (receiptUrl jen u zaplaceného účtu)
 //   PATCH { name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
 //     sleva: terminal.sleva, storno celého účtu (void + reason): terminal.storno — rozhoduje role jednající osoby (tablet: odpíchnutý člověk)
 import { NextResponse } from 'next/server';
@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const ref = refZAdresy((await params).id);
   const bill = ref ? await nactiUcet(c.teamId, ref) : null;
   if (!bill) return NextResponse.json({ error: 'Účet nenalezen.' }, { status: 404 });
-  return NextResponse.json({ bill });
+  return NextResponse.json({ bill, receiptUrl: bill.receiptToken ? `/u/${bill.receiptToken}` : null });
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {

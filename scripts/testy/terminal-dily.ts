@@ -1,6 +1,8 @@
 // Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
 import type { Testy } from './_testy.ts';
-import { spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
+import { spocitejPlatby, normalizujMetody, spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
+import { slozReport } from '../../lib/terminalReport.ts';
+import { rozpisMetod } from '../../lib/uzaverkaTerminal.ts';
 import { normalizujStul, formaStolu, mapShapeZFormy, slouceneStoly } from '../../lib/terminalPlan.ts';
 import { cistaObrazek, overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
@@ -101,4 +103,47 @@ export default function ({ eq, ok }: Testy) {
   eq('obrázek: javascript: ani data: neprojde', [cistaObrazek('javascript:alert(1)'), cistaObrazek('data:image/png;base64,AAA')], [null, null]);
   eq('obrázek: http bez šifrování a cizí cesta ne', [cistaObrazek('http://x.cz/a.jpg'), cistaObrazek('/api/admin/x'), cistaObrazek('//evil.cz/a.png')], [null, null, null]);
   eq('obrázek: prázdné = bez obrázku', cistaObrazek(''), null);
+
+  // F7: způsoby platby a kombinace.
+  eq('metody: výchozí je hotově a QR zapnuté, ostatní vypnuté', normalizujMetody(null).map(m => [m.key, m.enabled]), [['cash', true], ['qr', true], ['voucher', false], ['transfer', false], ['other', false]]);
+  eq('metody: hotově nejde vypnout', normalizujMetody([{ key: 'cash', enabled: false }])[0].enabled, true);
+  eq('metody: vlastní název a pořadí', normalizujMetody([{ key: 'voucher', label: '  Ticket  Restaurant ', enabled: true }])[0], { key: 'voucher', label: 'Ticket Restaurant', enabled: true });
+  eq('metody: neznámý klíč a duplicita pryč', normalizujMetody([{ key: 'bitcoin' }, { key: 'qr', label: 'A' }, { key: 'qr', label: 'B' }]).filter(m => m.key === 'qr').length, 1);
+  const p1 = spocitejPlatby({ total: 187, payments: [{ method: 'cash', amount: 100 }, { method: 'voucher', amount: 87 }] });
+  eq('platba: hotově + stravenky přesně', [p1.ok, p1.hotove, p1.casti, p1.spropitne, p1.uctovano, p1.zpusob], [true, 100, { voucher: 87 }, 0, 187, 'mixed']);
+  const p2 = spocitejPlatby({ total: 187.4, payments: [{ method: 'cash', amount: 200 }] });
+  eq('platba: hotově s dýškem přepsáním (zaokrouhleno na 187, dýško 13)', [p2.hotove, p2.zaokrouhleni, p2.spropitne, p2.hotoveCelkem, p2.zpusob], [187, -0.4, 13, 200, 'cash']);
+  const p3 = spocitejPlatby({ total: 187, payments: [{ method: 'qr', amount: 200 }] });
+  eq('platba: QR s dýškem, účet bez dýška', [p3.casti, p3.spropitne, p3.nehotove, p3.zpusob], [{ qr: 187 }, 13, 187, 'qr']);
+  const p4 = spocitejPlatby({ total: 150, payments: [{ method: 'voucher', amount: 200 }] });
+  eq('platba: stravenky nad účet = dýško', [p4.casti, p4.spropitne], [{ voucher: 150 }, 50]);
+  const p5 = spocitejPlatby({ total: 187.4, payments: [{ method: 'qr', amount: 87.4 }, { method: 'cash', amount: 100 }] });
+  eq('platba: zaokrouhlení jen zbytku hotově', [p5.hotove, p5.casti, p5.zaokrouhleni, p5.uctovano], [100, { qr: 87.4 }, 0, 187.4]);
+  eq('platba: málo je chyba', spocitejPlatby({ total: 187, payments: [{ method: 'cash', amount: 100 }, { method: 'qr', amount: 50 }] }).ok, false);
+  eq('platba: hotovost, když účet pokryly nehotové částky, nejde', spocitejPlatby({ total: 100, payments: [{ method: 'qr', amount: 100 }, { method: 'cash', amount: 20 }] }).ok, false);
+  eq('platba: neznámý způsob', spocitejPlatby({ total: 100, payments: [{ method: 'karta', amount: 100 }] }).ok, false);
+  eq('platba: nulová a záporná částka', [spocitejPlatby({ total: 100, payments: [{ method: 'cash', amount: 0 }] }).ok, spocitejPlatby({ total: 100, payments: [{ method: 'cash', amount: -5 }] }).ok], [false, false]);
+  eq('platba: stejný způsob dvakrát se sečte', spocitejPlatby({ total: 100, payments: [{ method: 'cash', amount: 60 }, { method: 'cash', amount: 40 }] }).hotove, 100);
+  eq('platba: účet za nulu bez plateb', spocitejPlatby({ total: 0, payments: [] }).ok, true);
+  eq('platba: bez plateb za nenulový účet nejde', spocitejPlatby({ total: 50, payments: [] }).ok, false);
+  eq('rozpis metod: starší účty mají jen QR', rozpisMetod(500, { qr: 500 }), { qr: 500, voucher: 0, transfer: 0, other: 0 });
+  eq('rozpis metod: zbytek jde do jiné', rozpisMetod(700, { qr: 500, voucher: 150 }), { qr: 500, voucher: 150, transfer: 0, other: 50 });
+  eq('rozpis metod: bez rozpisu je vše jiné', rozpisMetod(300, null), { qr: 0, voucher: 0, transfer: 0, other: 300 });
+  // X / Z report
+  const rep = slozReport({
+    day: '2026-12-15', from: null, to: '2026-12-15T20:00:00.000Z',
+    bills: [
+      { finalPrice: 187, cash: 100, other: 87, otherMethods: { voucher: 87 }, tips: 13, discount: 0, rounding: 0, refundedBillId: null },
+      { finalPrice: 250, cash: 0, other: 250, otherMethods: { qr: 250 }, tips: 20, discount: 25, rounding: 0, refundedBillId: null },
+      { finalPrice: 90.4, cash: 90, other: 0, otherMethods: {}, tips: 0, discount: 0, rounding: -0.4, refundedBillId: null },
+      { finalPrice: -250, cash: 0, other: -250, otherMethods: { qr: -250 }, tips: 0, discount: 0, rounding: 0, refundedBillId: 'mgr-2' },
+    ],
+    voidedItems: [{ unitPrice: 85, qty: 2, modifiers: [{ price: 15 }], lineAmount: null, discountPct: null }], voidedBills: 1,
+    cashIn: 2000, cashOut: 250, open: { count: 2, total: 340 },
+  });
+  eq('report: počet účtů bez vratek, čistá tržba', [rep.bills, rep.total, rep.average], [3, 277.4, 92.47]);
+  eq('report: hotově a nehotově podle způsobu', [rep.cash, rep.nonCash, rep.methods], [190, 87, { qr: 0, voucher: 87, transfer: 0, other: 0 }]);
+  eq('report: dýško podle převažujícího způsobu, slevy, zaokrouhlení', [rep.tips, rep.tipsCash, rep.tipsNonCash, rep.discounts, rep.rounding], [33, 13, 20, 25, -0.4]);
+  eq('report: vratky a storna', [rep.refunds, rep.voids], [{ count: 1, total: 250 }, { items: { count: 1, total: 200 }, bills: 1 }]);
+  eq('report: hotovost v zásuvce a otevřené účty', [rep.expectedCash, rep.moves, rep.open], [1940, { in: 2000, out: 250 }, { count: 2, total: 340 }]);
 }

@@ -343,5 +343,14 @@
   "Některý ze stolů už má jiný otevřený účet.": "Któryś ze stolików ma już inny otwarty rachunek.",
   "Místnosti musí být seznam.": "Sale muszą być listą.",
   "Místnost potřebuje jméno.": "Sala potrzebuje nazwy.",
-  "Oblíbená musí být ano, nebo ne.": "„Ulubione” musi być tak lub nie."
+  "Oblíbená musí být ano, nebo ne.": "„Ulubione” musi być tak lub nie.",
+  "Způsoby platby musí být seznam.": "Metody płatności muszą być listą.",
+  "Tenhle způsob platby není zapnutý.": "Ta metoda płatności nie jest włączona.",
+  "Účet je pořád otevřený.": "Rachunek jest nadal otwarty.",
+  "Účet se nepodařilo znovu otevřít.": "Nie udało się ponownie otworzyć rachunku.",
+  "Vyber účet, který se má sloučit.": "Wybierz rachunek do połączenia.",
+  "Účty ke sloučení musí být dva různé.": "Do połączenia potrzeba dwóch różnych rachunków.",
+  "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "W Terminalu są nieopłacone rachunki. Zamknij je lub zamknij zmianę mimo to.",
+  "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Nie udało się zamknąć zmiany. Spróbuj ponownie.",
+  "Hotovost k účtu už nezbývá.": "Na rachunek nie zostaje już gotówki."
 }
