@@ -63,9 +63,10 @@ export default function ({ eq, ok }: Testy) {
   const tablet = mnozina('terminal.prodavat', 'terminal.presun', 'terminal.pokladna');
   const manazer = mnozina('terminal.prodavat', 'terminal.storno', 'terminal.sleva', 'terminal.presun');
   const casnik = mnozina('terminal.prodavat');
-  eq('H3: tablet bez jednající osoby nemá storno ani slevu', pravaPodleJednajiciho(tablet, true, null), { storno: false, sleva: false, presun: false, pokladna: true });
+  eq('Bez PINu: tablet, který smí prodávat, smí i storno, slevu a přesun', pravaPodleJednajiciho(tablet, true, null), { storno: true, sleva: true, presun: true, pokladna: true });
   eq('H3: za tabletem jedná manažer → storno a sleva podle něj', pravaPodleJednajiciho(tablet, true, manazer).storno && pravaPodleJednajiciho(tablet, true, manazer).sleva, true);
-  eq('H3: za tabletem jedná číšník → žádné storno, žádná sleva, žádný přesun', pravaPodleJednajiciho(tablet, true, casnik), { storno: false, sleva: false, presun: false, pokladna: true });
+  eq('Bez PINu: číšník za tabletem smí storno, slevu i přesun', pravaPodleJednajiciho(tablet, true, casnik), { storno: true, sleva: true, presun: true, pokladna: true });
+  eq('Bez PINu: kdo neprodává, nic citlivého', pravaPodleJednajiciho(mnozina('terminal.pokladna'), true, null), { storno: false, sleva: false, presun: false, pokladna: true });
   eq('H3: telefon (bez tabletu) = vlastní role', pravaPodleJednajiciho(manazer, false, null), { storno: true, sleva: true, presun: true, pokladna: false });
 
   // --- M8: záporná účtenka

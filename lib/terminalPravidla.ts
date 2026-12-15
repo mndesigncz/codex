@@ -112,7 +112,13 @@ export interface PravaTerminalu { storno: boolean; sleva: boolean; presun: boole
 
 /** Práva z množiny oprávnění role. */
 export function pravaZOpravneni(o: { has(k: string): boolean }): PravaTerminalu {
-  return { storno: o.has('terminal.storno'), sleva: o.has('terminal.sleva'), presun: o.has('terminal.presun'), pokladna: o.has('terminal.pokladna') };
+  // Martin 2026-12-15: na Terminálu žádný PIN vedoucího. Kdo smí prodávat, smí i slevu, storno, přesun a vrácení
+  // (každý krok dál zapisuje audit se jménem toho, kdo ho udělal).
+  const prodava = o.has('terminal.prodavat');
+  return {
+    storno: prodava || o.has('terminal.storno'), sleva: prodava || o.has('terminal.sleva'),
+    presun: prodava || o.has('terminal.presun'), pokladna: o.has('terminal.pokladna'),
+  };
 }
 
 /**
@@ -126,9 +132,13 @@ export function pravaPodleJednajiciho(
   roleJednajiciho: { has(k: string): boolean } | null,
 ): PravaTerminalu {
   if (!jednaZaTablet) return pravaZOpravneni(relace);
-  if (!roleJednajiciho) return { storno: false, sleva: false, presun: false, pokladna: relace.has('terminal.pokladna') };
-  // Pokladna (vklad/výběr) zůstává u bílé listiny tabletu, citlivé operace jdou podle osoby.
-  return { ...pravaZOpravneni(roleJednajiciho), pokladna: relace.has('terminal.pokladna') || roleJednajiciho.has('terminal.pokladna') };
+  // Bez PINu vedoucího: na tabletu stačí, že tablet smí prodávat (nebo jednající osoba).
+  const tablet = pravaZOpravneni(relace);
+  const osoba = roleJednajiciho ? pravaZOpravneni(roleJednajiciho) : { storno: false, sleva: false, presun: false, pokladna: false };
+  return {
+    storno: tablet.storno || osoba.storno, sleva: tablet.sleva || osoba.sleva, presun: tablet.presun || osoba.presun,
+    pokladna: relace.has('terminal.pokladna') || !!roleJednajiciho?.has('terminal.pokladna'),
+  };
 }
 
 // ---- vrácení účtu = záporná účtenka v den vrácení ---------------------------------------------
