@@ -924,7 +924,7 @@ export async function rozdelPolozku(teamId: number, userId: number | null, ref: 
   if (!r) return { ok: false, status: 404, error: 'Položka nenalezena.' };
   if (r.status !== 'active') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
   const pol = mapPolozka(r);
-  const roz = rozdelRadekNaDily(pol.qty, hrubaHalere(radekZPolozky(pol)), n);
+  const roz = rozdelRadekNaDily(pol.qty, hrubaHalere(radekZPolozky(pol)), n, pol.discountPct);
   if (!roz.ok) return { ok: false, status: 400, error: roz.error };
   const itemId = Number(r.id);
   const token = randomBytes(12).toString('hex');

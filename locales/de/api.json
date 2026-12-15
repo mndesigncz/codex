@@ -352,5 +352,6 @@
   "Účty ke sloučení musí být dva různé.": "Zum Zusammenführen braucht es zwei verschiedene Rechnungen.",
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "Im Terminal gibt es unbezahlte Rechnungen. Schließe sie oder beende die Schicht trotzdem.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Die Schicht konnte nicht beendet werden. Versuche es noch einmal.",
-  "Hotovost k účtu už nezbývá.": "Für die Rechnung wird kein Bargeld mehr benötigt."
+  "Hotovost k účtu už nezbývá.": "Für die Rechnung wird kein Bargeld mehr benötigt.",
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Diese Rechnung wurde bereits wieder geöffnet (oder erstattet). Nur eine bezahlte Rechnung kann wieder geöffnet werden."
 }

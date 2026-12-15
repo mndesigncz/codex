@@ -352,5 +352,6 @@
   "Účty ke sloučení musí být dva různé.": "Na zlúčenie treba dva rôzne účty.",
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "V Termináli sú nezaplatené účty. Zavri ich, alebo zmenu uzavri aj tak.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Zmenu sa nepodarilo uzavrieť. Skús to znova.",
-  "Hotovost k účtu už nezbývá.": "Na účet už nezostáva hotovosť."
+  "Hotovost k účtu už nezbývá.": "Na účet už nezostáva hotovosť.",
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Tento účet už bol znova otvorený (alebo vrátený). Znova otvoriť sa dá len zaplatený účet."
 }

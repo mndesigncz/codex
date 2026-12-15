@@ -33,6 +33,19 @@ export default function ({ eq, ok }: Testy) {
   ok('uid dílů: stabilní a různé podle pořadí i podniku', u1 === uidDiluRadku(1, 'a', 'b', 1) && u1 !== u2 && u1 !== uidDiluRadku(2, 'a', 'b', 1));
   eq('naHalere zůstává', naHalere(33.34), 3334);
 
+  // Sleva na dělené položce: součet zaokrouhlených cen dílů = zaokrouhlená cena původního řádku.
+  const soucetDilu = (qty: number, hrubaH: number, n: number, sleva: number) => {
+    const r = rozdelRadekNaDily(qty, hrubaH, n, sleva);
+    return r.ok ? r.dily.reduce((a, d) => a + radekHalere({ unitPrice: 0, qty: d.qty, lineAmount: d.castkaH / 100, discountPct: sleva }), 0) : -1;
+  };
+  eq('díly se slevou: 10 Kč, 10 % na 3 = 9,00 (ne 9,01)', soucetDilu(1, 1000, 3, 10), 900);
+  let sleviOk = true;
+  for (const sl of [5, 10, 15, 33, 50, 99]) for (const h of [101, 999, 1000, 1999, 12345]) for (const n of [2, 3, 4, 7]) {
+    if (soucetDilu(1, h, n, sl) !== radekHalere({ unitPrice: h / 100, qty: 1, discountPct: sl })) sleviOk = false;
+  }
+  ok('díly se slevou: součet dílů sedí s původním řádkem na mřížce kombinací', sleviOk);
+  eq('díly bez slevy se nemění', rozdelRadekNaDily(1, 10000, 3, 0).ok && (rozdelRadekNaDily(1, 10000, 3, 0) as any).dily.map((d: any) => d.castkaH), [3334, 3333, 3333]);
+
   // F2: cena „od“ včetně povinných výběrů, povinná volba min 1 / max 1.
   eq('od: bez variant a výběrů je to základní cena', cenaOd(85, [], []), 85);
   eq('od: nejlevnější varianta', cenaOd(150, [{ price: 110 }, { price: 140 }], []), 110);

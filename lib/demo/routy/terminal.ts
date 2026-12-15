@@ -721,7 +721,7 @@ export const terminal: Obsluha = (p, k) => {
     if (op && DELENI.has(String(op))) return ok({ bill: tvar(u), duplicate: true });
     const n = Number(p.telo?.parts);
     if (!Number.isInteger(n) || n < 2) return chyba('Zadej, na kolik dílů položku rozdělit (2 a víc).');
-    const roz = rozdelRadekNaDily(it.qty, hrubaHalere({ unitPrice: it.unitPrice, qty: it.qty, modifiers: it.modifiers, lineAmount: it.lineAmount }), n);
+    const roz = rozdelRadekNaDily(it.qty, hrubaHalere({ unitPrice: it.unitPrice, qty: it.qty, modifiers: it.modifiers, lineAmount: it.lineAmount }), n, it.discountPct);
     if (!roz.ok) return chyba(roz.error);
     const pos = u.items.indexOf(it);
     const dily = roz.dily.map((d, i) => i === 0 ? it : { ...it, id: dalsiItem++, uid: `50000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}` });

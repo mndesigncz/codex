@@ -71,13 +71,25 @@ export async function znovuOtevri(teamId: number, userId: number, ref: Ref, v: {
   if (uz) return { ok: true, refunded: orig, bill: uz, duplicate: true };
   if (orig.status === 'open') return { ok: false, status: 409, error: 'Účet je pořád otevřený.' };
   const reason = text(v.reason, 100) || 'Znovu otevřeno';
+  const UZ_OTEVREN: Chyba = { ok: false, status: 409, code: 'already_reopened', error: 'Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.' };
+  // Vrácený účet jde znovu otevřít jen jako dokončení téhož pokusu (spadl mezi vrácením a vytvořením kopie): stejný důvod a žádná kopie.
+  if (orig.status !== 'paid') {
+    const [kopie] = await sql`SELECT 1 AS x FROM terminal_bills WHERE team_id = ${teamId} AND reopened_from = ${orig.id}::int LIMIT 1` as any[];
+    const [rv] = await sql`SELECT void_reason FROM terminal_bills WHERE team_id = ${teamId} AND id = ${orig.id}::int` as any[];
+    if (kopie || orig.status !== 'void' || !rv || rv.void_reason !== reason) return UZ_OTEVREN;
+  }
   const r = await vratUcet(teamId, userId, { id: orig.id }, reason);
   if (!r.ok) return r;
   const [vlozen] = await sql`
-    INSERT INTO terminal_bills (team_id, uid, table_id, name, status, opened_by, customer_id, note, discount_pct, discount_amount, guests, waiter_id)
-    SELECT team_id, ${novyUid}::uuid, table_id, name, 'open', ${userId}::int, customer_id, note, discount_pct, discount_amount, guests, waiter_id
+    INSERT INTO terminal_bills (team_id, uid, table_id, name, status, opened_by, customer_id, note, discount_pct, discount_amount, guests, waiter_id, reopened_from)
+    SELECT team_id, ${novyUid}::uuid, table_id, name, 'open', ${userId}::int, customer_id, note, discount_pct, discount_amount, guests, waiter_id, id
     FROM terminal_bills WHERE id = ${orig.id} AND team_id = ${teamId}
-    ON CONFLICT (team_id, uid) DO NOTHING RETURNING id` as any[];
+    ON CONFLICT DO NOTHING RETURNING id` as any[];
+  if (!vlozen) {
+    // Prohráli jsme souběh: kopie z tohoto účtu už existuje. Je naše (stejný uid operace)? Jinak je účet už znovu otevřený.
+    const [kopie] = await sql`SELECT uid FROM terminal_bills WHERE team_id = ${teamId} AND reopened_from = ${orig.id}::int` as any[];
+    if (!kopie || String(kopie.uid) !== novyUid) return UZ_OTEVREN;
+  }
   const novy = await nactiUcet(teamId, { uid: novyUid });
   if (!novy) return { ok: false, status: 500, error: 'Účet se nepodařilo znovu otevřít.' };
   if (vlozen) {
@@ -206,25 +218,27 @@ export async function uzavriSmenu(teamId: number, userId: number, v: { day?: unk
   }
   const counted = v.countedCash == null || v.countedCash === '' ? null : Number(v.countedCash);
   if (counted != null && (!Number.isFinite(counted) || counted < 0 || counted > 10_000_000)) return { ok: false, status: 400, error: 'Částka není platná.' };
-  const kdy = new Date();
-  const { report, shiftNumber } = await reportSmeny(teamId, v.day, kdy);
-  if (report.open.count > 0 && v.force !== true) {
-    return { ok: false, status: 409, code: 'open_bills', error: 'Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.' };
-  }
-  let radek: any;
-  for (let pokus = 0; pokus < 2 && !radek; pokus++) {
+  // Souběžné Z reporty: report se počítá od posledního Z dne (`zaklad`). Vložení je podmíněné tím, že poslední Z dne je pořád ten samý, a číslo směny
+  // je unikátní v podniku, takže ze dvou souběžných uzávěrek projde jedna; druhá report přepočítá od právě uzavřené směny (účet je nejvýš v jednom Z).
+  let radek: any, report!: ReportSmeny, kdy = new Date();
+  for (let pokus = 0; pokus < 3 && !radek; pokus++) {
+    kdy = new Date();
+    const r = await reportSmeny(teamId, v.day, kdy);
+    report = r.report;
+    if (report.open.count > 0 && v.force !== true) {
+      return { ok: false, status: 409, code: 'open_bills', error: 'Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.' };
+    }
+    const zaklad = r.shiftNumber - 1;
     [radek] = await sql`
       INSERT INTO terminal_shifts (team_id, uid, number, day, from_at, closed_at, closed_by, note, counted_cash, report)
       SELECT ${teamId}::int, ${uid}::uuid, COALESCE(MAX(number), 0) + 1, ${report.day}::text, ${report.from}::timestamp, ${kdy.toISOString()}::timestamp, ${userId}::int,
              ${text(v.note, 200) || null}::text, ${counted}::numeric, ${JSON.stringify(report)}::jsonb
       FROM terminal_shifts WHERE team_id = ${teamId}
+        AND (SELECT COALESCE(MAX(number), 0) FROM terminal_shifts WHERE team_id = ${teamId} AND day = ${report.day}::text) = ${zaklad}::int
       ON CONFLICT DO NOTHING RETURNING *` as any[];
+    if (!radek && uid) { const [uz] = await sql`SELECT * FROM terminal_shifts WHERE team_id = ${teamId} AND uid = ${uid}::uuid` as any[]; if (uz) return { ok: true, duplicate: true, shift: tvarZ(uz), report: uz.report as ReportSmeny, closing: predvyplneni(uz.report as ReportSmeny) }; }
   }
-  if (!radek) {
-    if (uid) { const [uz] = await sql`SELECT * FROM terminal_shifts WHERE team_id = ${teamId} AND uid = ${uid}::uuid` as any[]; if (uz) return { ok: true, duplicate: true, shift: tvarZ(uz), report: uz.report as ReportSmeny, closing: predvyplneni(uz.report as ReportSmeny) }; }
-    return { ok: false, status: 409, error: 'Směnu se nepodařilo uzavřít. Zkus to znovu.' };
-  }
-  void shiftNumber;
+  if (!radek) return { ok: false, status: 409, error: 'Směnu se nepodařilo uzavřít. Zkus to znovu.' };
   await audit(teamId, userId, 'terminal.z_report', 'terminal', Number(radek.id), `směna ${radek.number}, tržba ${report.total}`);
   return { ok: true, duplicate: false, shift: tvarZ(radek), report, closing: predvyplneni(report) };
 }

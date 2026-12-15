@@ -1653,6 +1653,9 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bill_tables_team ON terminal_bill_tables (team_id, table_id)`);
     // F5: obsluha účtu (kdo stůl obsluhuje) a počet hostů.
     await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS waiter_id INTEGER`);
+    // Znovu otevřený účet: odkaz na původní zaplacený účet; z jednoho původního smí vzniknout nejvýš jedna kopie.
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS reopened_from INTEGER`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_bills_reopened_from ON terminal_bills (team_id, reopened_from) WHERE reopened_from IS NOT NULL`);
     await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS guests INTEGER`);
     await ddl(sql`
       CREATE TABLE IF NOT EXISTS terminal_bons (

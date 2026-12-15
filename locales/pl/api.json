@@ -352,5 +352,6 @@
   "Účty ke sloučení musí být dva různé.": "Do połączenia potrzeba dwóch różnych rachunków.",
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "W Terminalu są nieopłacone rachunki. Zamknij je lub zamknij zmianę mimo to.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Nie udało się zamknąć zmiany. Spróbuj ponownie.",
-  "Hotovost k účtu už nezbývá.": "Na rachunek nie zostaje już gotówki."
+  "Hotovost k účtu už nezbývá.": "Na rachunek nie zostaje już gotówki.",
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Ten rachunek został już ponownie otwarty (lub zwrócony). Ponownie otworzyć można tylko opłacony rachunek."
 }

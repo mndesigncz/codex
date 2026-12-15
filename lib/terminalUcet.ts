@@ -68,7 +68,7 @@ export interface DilRadku { qty: number; castkaH: number }
  * Rozdělí řádek na `n` stejných dílů: množství po 1/n (na tisíciny, zbytek na prvním dílu) a peníze v haléřích
  * (zbytek haléřů také na prvním dílu), takže součet dílů je vždy přesně původní řádek.
  */
-export function rozdelRadekNaDily(qty: number, hrubaH: number, n: number): { ok: true; dily: DilRadku[] } | { ok: false; error: string } {
+export function rozdelRadekNaDily(qty: number, hrubaH: number, n: number, slevaPct: number | null = null): { ok: true; dily: DilRadku[] } | { ok: false; error: string } {
   if (!Number.isInteger(n) || n < 2 || n > MAX_DILU) return { ok: false, error: 'Rozdělit jde na 2 až 20 dílů.' };
   if (!(qty > 0)) return { ok: false, error: 'Položka nemá množství.' };
   if (!Number.isInteger(hrubaH) || hrubaH < n) return { ok: false, error: 'Částka je na tolik dílů příliš malá.' };
@@ -80,6 +80,22 @@ export function rozdelRadekNaDily(qty: number, hrubaH: number, n: number): { ok:
     dily.push(i === 0
       ? { qty: (qtyTis - zakladQ * (n - 1)) / 1000, castkaH: hrubaH - zakladH * (n - 1) }
       : { qty: zakladQ / 1000, castkaH: zakladH });
+  }
+  // Sleva: každý díl se zaokrouhluje zvlášť, proto se cílový součet (zaokrouhlená cena původního řádku) rozdělí po haléřích
+  // (zbytek na první díl) a hrubá částka dílu se dohledá tak, aby po slevě vyšla přesně jeho část.
+  const k = 1 - pct(slevaPct) / 100;
+  if (k < 1 && k > 0) {
+    const cil = Math.round(hrubaH * k + 1e-9);
+    const zakladT = Math.floor(cil / n);
+    const casti = dily.map((_, i) => i === 0 ? cil - zakladT * (n - 1) : zakladT);
+    for (let i = 0; i < n; i++) {
+      const zaklad = dily[i].castkaH, stred = Math.round(casti[i] / k);
+      let best = zaklad, bestD = Infinity;
+      for (let g = Math.max(1, stred - 2); g <= stred + 2; g++) {
+        if (Math.round(g * k + 1e-9) === casti[i] && Math.abs(g - zaklad) < bestD) { best = g; bestD = Math.abs(g - zaklad); }
+      }
+      dily[i].castkaH = best;
+    }
   }
   return { ok: true, dily };
 }

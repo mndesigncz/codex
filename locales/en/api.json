@@ -352,5 +352,6 @@
   "Účty ke sloučení musí být dva různé.": "Two different bills are needed to merge.",
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "There are unpaid bills in the Terminal. Close them, or close the shift anyway.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "The shift could not be closed. Try again.",
-  "Hotovost k účtu už nezbývá.": "No cash is left to pay on the bill."
+  "Hotovost k účtu už nezbývá.": "No cash is left to pay on the bill.",
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "This bill has already been reopened (or refunded). Only a paid bill can be reopened."
 }
