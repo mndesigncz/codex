@@ -41,6 +41,17 @@ export function uidDiluRadku(teamId: number, opUid: string, zdrojUid: string, ci
   return uidZTextu(`mgr-divide-line|${teamId}|${opUid}|${zdrojUid}|${cislo}`);
 }
 
+// ---- obrázek položky (F6) -------------------------------------------------------------------
+
+/** Obrázek dlaždice: soubor nahraný do aplikace (`/api/upload/<id>`, `/api/client/img/<id>`) nebo https adresa; jinak `null`. */
+export function cistaObrazek(raw: unknown): string | null {
+  const s = String(raw ?? '').trim().slice(0, 500);
+  if (!s) return null;
+  if (/^\/api\/(upload|client\/img)\/\d{1,9}$/.test(s)) return s;
+  if (/^https:\/\/[^\s<>"']+$/i.test(s)) return s;
+  return null;
+}
+
 // ---- chody a stanice (F4) -----------------------------------------------------------------
 
 export type Chod = '1' | '2' | '3' | 'takeaway';

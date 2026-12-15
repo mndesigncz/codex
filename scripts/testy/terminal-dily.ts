@@ -2,7 +2,7 @@
 import type { Testy } from './_testy.ts';
 import { spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
 import { normalizujStul, formaStolu, mapShapeZFormy, slouceneStoly } from '../../lib/terminalPlan.ts';
-import { overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
+import { cistaObrazek, overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
 export default function ({ eq, ok }: Testy) {
   const r3 = rozdelRadekNaDily(1, 12000, 3);
@@ -93,4 +93,12 @@ export default function ({ eq, ok }: Testy) {
   eq('stůl: nesmysl v souřadnicích je null', normalizujStul({ name: 'A', x: 'abc' }).ok && (normalizujStul({ name: 'A', x: 'abc' }) as any).stul.x, null);
   eq('spojení: duplicity a nesmysly pryč', slouceneStoly([3, '3', 5, 'x', -1, 7]), [3, 5, 7]);
   eq('spojení: není seznam', slouceneStoly('3'), null);
+
+  // F6: obrázek položky.
+  eq('obrázek: nahraný soubor aplikace', cistaObrazek('/api/upload/123'), '/api/upload/123');
+  eq('obrázek: obrázek podniku pro hosty', cistaObrazek('/api/client/img/9'), '/api/client/img/9');
+  eq('obrázek: https adresa', cistaObrazek('https://cdn.example.com/a.jpg'), 'https://cdn.example.com/a.jpg');
+  eq('obrázek: javascript: ani data: neprojde', [cistaObrazek('javascript:alert(1)'), cistaObrazek('data:image/png;base64,AAA')], [null, null]);
+  eq('obrázek: http bez šifrování a cizí cesta ne', [cistaObrazek('http://x.cz/a.jpg'), cistaObrazek('/api/admin/x'), cistaObrazek('//evil.cz/a.png')], [null, null, null]);
+  eq('obrázek: prázdné = bez obrázku', cistaObrazek(''), null);
 }

@@ -4,7 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily, spropitneZPrijate } from '@/lib/terminalUcet';
-import { cenaOd, zkontrolujPriplatky, vychoziDruhStanice, chodyKOdeslani, overChod } from '@/lib/terminalPravidla';
+import { cistaObrazek, cenaOd, zkontrolujPriplatky, vychoziDruhStanice, chodyKOdeslani, overChod } from '@/lib/terminalPravidla';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -81,19 +81,21 @@ function obnov(it: any) {
   it.fromPrice = cenaOd(it.variants.length ? Math.min(...it.variants.map((v: any) => v.price)) : it.price, it.variants, it.modifierGroups);
   it.needsChoice = it.variants.length > 0 || it.modifierGroups.some((g: any) => g.required);
 }
+/** Kusy prodané dnes podle položky menu (ukázkový „Nejprodávanější dnes“); doplňuje se i z účtů. */
+const PRODANO_DNES: Record<number, number> = { 101: 14, 102: 11, 201: 9, 202: 8, 301: 7, 302: 6, 401: 5, 104: 5, 105: 4, 501: 4, 106: 3, 303: 2 };
 const KATALOG = {
   boardId: 1, boardName: 'Menu', currency: 'CZK', canAddToMenu: true,
   sections: [
     { id: 1, title: 'Čaje', position: 0, items: [
-      polozka(101, 'Zelený čaj', 85, { priceFrom: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
-      polozka(102, 'Chai latte', 95, { priceFrom: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(101, 'Zelený čaj', 85, { priceFrom: true, favorite: true, productId: 'm:101', variants: [{ id: 1, name: 'Malá konvička', price: 85, productId: 'm:101:v1' }, { id: 2, name: 'Velká konvička', price: 150, productId: 'm:101:v2' }], modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(102, 'Chai latte', 95, { priceFrom: true, favorite: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(103, 'Černý čaj', 90, { priceFrom: true, variants: [{ id: 5, name: 'Malá konvička', price: 90, productId: 'm:103:v5' }, { id: 6, name: 'Velká konvička', price: 160, productId: 'm:103:v6' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(104, 'Bylinný čaj', 70, { modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(105, 'Horká čokoláda', 110, { priceFrom: true, variants: [{ id: 7, name: 'Malá', price: 110, productId: 'm:105:v7' }, { id: 8, name: 'Velká', price: 140, productId: 'm:105:v8' }], modifierGroups: [MLEKO_VOLBA, SLADIDLO] }),
       polozka(106, 'Japonský čaj', 95, { priceFrom: true, variantsAsTiles: true, variants: [{ id: 9, name: 'Konvička 0,5 l', price: 95, productId: 'm:106:v9' }, { id: 10, name: 'Konvička 1 l', price: 170, productId: 'm:106:v10' }], modifierGroups: [DRUH_CAJE] }),
     ] },
     { id: 2, title: 'Káva', position: 1, items: [
-      polozka(201, 'Espresso', 55), polozka(202, 'Cappuccino', 75, { modifierGroups: [SKUPINA_DOPLNKY] }), polozka(203, 'Flat white', 80, { soldOut: true }),
+      polozka(201, 'Espresso', 55, { favorite: true }), polozka(202, 'Cappuccino', 75, { favorite: true, modifierGroups: [SKUPINA_DOPLNKY] }), polozka(203, 'Flat white', 80, { soldOut: true }),
     ] },
     { id: 3, title: 'Jídlo', position: 2, items: [
       polozka(301, 'Toast se sýrem', 95), polozka(302, 'Domácí dort', 85), polozka(303, 'Hummus s pečivem', 110),
@@ -390,7 +392,13 @@ export const terminal: Obsluha = (p, k) => {
     k.hlas('terminal-bon', { bon: b.id, done: p.telo.done });
     return ok({ bon: tvarBonu(b) });
   }
-  if (r === '/catalog' && metoda === 'GET') return ok({ ...KATALOG, canAddToMenu: true });
+  if (r === '/catalog' && metoda === 'GET') {
+    const vse = vsechnyPolozky();
+    const pocty = new Map<number, number>(Object.entries(PRODANO_DNES).map(([id, q]) => [Number(id), q]));
+    for (const u of UCTY) if (u.status !== 'void') for (const i of u.items) if (i.status === 'active' && i.menuItemId != null) pocty.set(i.menuItemId, (pocty.get(i.menuItemId) ?? 0) + i.qty);
+    return ok({ ...KATALOG, canAddToMenu: true, favorites: vse.filter(i => i.favorite).map(i => i.id),
+      topToday: [...pocty.entries()].filter(([id]) => vse.some(i => i.id === id)).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 12).map(([id, qty]) => ({ id, qty })) });
+  }
   // Doplnění menu ze Storyous (S8): ukázka má připojenou kasu se třemi produkty, které v menu chybí.
   if (r === '/storyous-rozdil' && metoda === 'GET') {
     return ok({ connected: true, chybi: STORYOUS_CHYBI.length, ukazka: STORYOUS_CHYBI.slice(0, 10), rozdilneCeny: 0 });
@@ -412,6 +420,10 @@ export const terminal: Obsluha = (p, k) => {
       obnov(it);
     }
     if (p.telo?.soldOut !== undefined) it.soldOut = p.telo.soldOut === true;
+    if (p.telo?.favorite !== undefined) {
+      if (typeof p.telo.favorite !== 'boolean') return chyba('Oblíbená musí být ano, nebo ne.');
+      it.favorite = p.telo.favorite;
+    }
     return ok({ item: it });
   }
   if (kat && metoda === 'PUT') {
@@ -431,6 +443,8 @@ export const terminal: Obsluha = (p, k) => {
       if (it.variants.length) it.price = Math.min(...it.variants.map((v: any) => v.price));
     }
     if (typeof t.variantsAsTiles === 'boolean') it.variantsAsTiles = t.variantsAsTiles;
+    if (typeof t.favorite === 'boolean') it.favorite = t.favorite;
+    if ('imageUrl' in t) it.imageUrl = cistaObrazek(t.imageUrl);
     // Pořadí skupin u položky = pořadí v požadavku.
     if (Array.isArray(t.modifierGroupIds)) it.modifierGroups = (t.modifierGroupIds as unknown[]).map(Number).map(id => SKUPINY.find(g => g.id === id)).filter(Boolean).slice(0, 8) as any[];
     obnov(it);

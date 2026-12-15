@@ -1,7 +1,7 @@
 // Terminál — úpravy menu navíc: příznaky položky, varianty (velikosti), skupiny příplatků.
 // Volá je uložení menu (app/api/menu) a API Terminálu; vždy podle podniku (team_id).
 
-import { variantyMeniCeny as variantyMeniCenePravidlo } from './terminalPravidla';
+import { variantyMeniCeny as variantyMeniCenePravidlo, cistaObrazek } from './terminalPravidla';
 import { neon } from '@neondatabase/serverless';
 import { cleanText, cleanPrice, MAX_NAME, type MenuItem } from './menu';
 import { cenaZDb } from './cena';
@@ -27,6 +27,7 @@ export const cistaSazbaDph = (raw: unknown): number | null => {
 export interface RozsireniPolozky {
   onTerminal?: unknown; onMenu?: unknown; color?: unknown; vatRate?: unknown;
   variants?: unknown; modifierGroupIds?: unknown; variantsAsTiles?: unknown;
+  favorite?: unknown; imageUrl?: unknown;
 }
 
 /** Zda požadavek sahá do cen variant (pak je potřeba menu.ceny). */
@@ -57,6 +58,8 @@ export async function ulozRozsireniPolozky(teamId: number, itemId: number, it: R
   if (ma('onMenu') && typeof it.onMenu === 'boolean') await sql`UPDATE menu_items SET on_menu = ${it.onMenu} WHERE id = ${itemId}`;
   if (ma('color')) await sql`UPDATE menu_items SET color = ${cistaBarva(it.color)} WHERE id = ${itemId}`;
   if (ma('vatRate')) await sql`UPDATE menu_items SET vat_rate = ${cistaSazbaDph(it.vatRate)} WHERE id = ${itemId}`;
+  if (ma('favorite') && typeof it.favorite === 'boolean') await sql`UPDATE menu_items SET favorite = ${it.favorite} WHERE id = ${itemId}`;
+  if (ma('imageUrl')) await sql`UPDATE menu_items SET image_url = ${cistaObrazek(it.imageUrl)} WHERE id = ${itemId}`;
   if (ma('variantsAsTiles') && typeof it.variantsAsTiles === 'boolean') await sql`UPDATE menu_items SET variants_as_tiles = ${it.variantsAsTiles} WHERE id = ${itemId}`;
 
   if (Array.isArray(it.variants)) {
@@ -164,7 +167,7 @@ export async function nactiSkupiny(teamId: number, id?: number) {
 
 /** Rozšíření položky tak, jak ho čte editor menu (a vrací `GET /api/menu`). */
 export interface RozsireniVystup {
-  onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null; variantsAsTiles: boolean;
+  onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null; variantsAsTiles: boolean; favorite: boolean; imageUrl: string | null;
   variants: { id: number; name: string; price: number }[]; modifierGroupIds: number[];
 }
 
@@ -177,11 +180,11 @@ export async function nactiRozsireni(teamId: number, itemIds: number[]): Promise
   const ids = Array.from(new Set(itemIds.filter(n => Number.isInteger(n) && n > 0)));
   if (!ids.length) return out;
   try {
-    const radky = await sql`SELECT id, on_terminal, on_menu, color, vat_rate, variants_as_tiles FROM menu_items WHERE id = ANY(${ids})` as any[];
+    const radky = await sql`SELECT id, on_terminal, on_menu, color, vat_rate, variants_as_tiles, favorite, image_url FROM menu_items WHERE id = ANY(${ids})` as any[];
     for (const r of radky) {
       out.set(Number(r.id), {
         onTerminal: r.on_terminal !== false, onMenu: r.on_menu !== false, color: r.color ?? null,
-        vatRate: r.vat_rate == null ? null : Number(r.vat_rate), variantsAsTiles: r.variants_as_tiles === true, variants: [], modifierGroupIds: [],
+        vatRate: r.vat_rate == null ? null : Number(r.vat_rate), variantsAsTiles: r.variants_as_tiles === true, favorite: r.favorite === true, imageUrl: r.image_url ?? null, variants: [], modifierGroupIds: [],
       });
     }
     const varianty = await sql`

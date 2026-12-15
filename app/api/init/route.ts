@@ -1682,6 +1682,9 @@ export async function GET(request: Request) {
       )`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_bon ON terminal_bon_items (team_id, bon_id)`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_item ON terminal_bon_items (team_id, item_id)`);
+    // F6: oblíbené položky (hvězdička) a obrázek položky na dlaždici.
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS favorite BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS image_url TEXT`);
     // F2: pořadí skupin výběru u položky (víc rozměrů výběru) a varianty jako samostatné dlaždice.
     await ddl(sql`ALTER TABLE menu_item_modifier_groups ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`);
     await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variants_as_tiles BOOLEAN NOT NULL DEFAULT FALSE`);

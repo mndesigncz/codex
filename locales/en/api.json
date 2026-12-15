@@ -342,5 +342,6 @@
   "Stoly musí být seznam.": "Tables must be a list.",
   "Některý ze stolů už má jiný otevřený účet.": "One of the tables already has another open bill.",
   "Místnosti musí být seznam.": "Rooms must be a list.",
-  "Místnost potřebuje jméno.": "A room needs a name."
+  "Místnost potřebuje jméno.": "A room needs a name.",
+  "Oblíbená musí být ano, nebo ne.": "“Favorite” must be yes or no."
 }

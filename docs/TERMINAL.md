@@ -296,6 +296,14 @@ Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, po�
 - `POST /api/terminal/bills` navíc `guests?`, `waiterId?`. `PATCH /api/terminal/bills/<id>`: `guests` (0–99 nebo `null`), `waiterId` (člen podniku nebo `null`), `tableIds: [..]` = **spojení stolů** (první je hlavní; stoly musí patřit podniku a nesmí mít jiný otevřený účet, jinak 409; prázdné pole stoly odpojí; přesun `tableId` spojení zruší). Audit `terminal.spojeni_stolu`.
 - **Editor plánu**: `GET /api/terminal/floorplan` → `{ rooms: [{ id, name, position, plan }], tables: [{ id, name, seats, roomId, form, mapX, mapY, mapW, mapH, rot, active }] }` (`terminal.prodavat` nebo `stoly.upravit`; i vypnuté stoly). `PUT /api/terminal/floorplan` — **hromadné uložení** (`stoly.upravit`, tarif Pro): `{ rooms?: [{ id?, key?, name, plan? }], tables?: [{ id?, name, seats, roomId?, roomKey?, form, x, y, w, h, rot, active? }] }`. Místnosti se řadí podle pořadí v poli, chybějící se smažou (jejich stoly zůstanou bez místnosti), `key` u nové místnosti dovolí odkázat se na ni ze stolu (`roomKey`). Stoly se **nemažou, jen vypínají** (`active: false`), nový stůl dostane tajný kód pro QR. Souřadnice `x`/`y` jsou středy v % plánu (2–98), `w`/`h` 4–60 %, `rot` 0–359, `seats` 1–40. Odpověď: totéž co GET + `saved: { rooms, tables }`.
 
+### Kolo 3 — F6: oblíbené, nejprodávanější dnes, obrázek položky
+
+`menu_items.favorite BOOLEAN`, `menu_items.image_url TEXT`. `GET /api/terminal/catalog` navíc:
+- položka: `favorite`, `imageUrl` (soubor nahraný do aplikace `/api/upload/<id>` / `/api/client/img/<id>`, nebo https adresa; jiné se při uložení zahodí → `null`);
+- `favorites: number[]` — id oblíbených položek v pořadí menu (lišta „Oblíbené“);
+- `topToday: [{ id, qty }]` — 12 nejprodávanějších dnešního obchodního dne (den končí v 6:00) podle kusů na účtech Terminálu (otevřené i zaplacené, bez storna; jen položky, které katalog vrací). Lišta „Nejprodávanější dnes“ je první kategorie; UI si položky dohledá podle `id` v `sections`.
+- Nastavení: `PATCH /api/terminal/catalog/items/<id>` `{ favorite: boolean }` (hvězdička, stačí `terminal.prodavat`); `PUT /api/terminal/catalog/items/<id>` (i `PUT /api/menu`) `{ favorite?, imageUrl? }` s `menu.upravit`. Obrázek se nahraje stávajícím `POST /api/upload` (vrátí `url`), ten se pak pošle jako `imageUrl`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

@@ -7,6 +7,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
+import { businessDayOf, pragueToday } from './pragueTime';
 import { vyberVariantu, zkontrolujPriplatky, idProduktu, cenaOd } from './terminalPravidla';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -37,9 +38,16 @@ export interface KatalogPolozka {
   needsChoice: boolean;
   /** Varianty zobrazit jako samostatné dlaždice. */
   variantsAsTiles: boolean;
+  /** Oblíbená položka (hvězdička) a volitelný obrázek na dlaždici. */
+  favorite: boolean;
+  imageUrl: string | null;
 }
 export interface KatalogOddil { id: number; title: string; position: number; items: KatalogPolozka[] }
-export interface Katalog { boardId: number | null; boardName: string | null; currency: string; sections: KatalogOddil[] }
+export interface Katalog {
+  boardId: number | null; boardName: string | null; currency: string; sections: KatalogOddil[];
+  /** Id oblíbených položek v pořadí menu a 12 nejprodávanějších dnes (`qty` = kusů na účtech dnešního obchodního dne). */
+  favorites: number[]; topToday: { id: number; qty: number }[];
+}
 
 export { idProduktu };
 export const produktPolozky = (itemId: number) => `m:${itemId}`;
@@ -64,14 +72,14 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
   const board = await menuProTerminal(teamId);
   const [tym] = await sql`SELECT currency FROM teams WHERE id = ${teamId}` as any[];
   const mena = String(tym?.currency || 'CZK');
-  if (!board) return { boardId: null, boardName: null, currency: mena, sections: [] };
+  if (!board) return { boardId: null, boardName: null, currency: mena, sections: [], favorites: [], topToday: [] };
   const sections = await sql`
     SELECT s.id, s.title, s.position FROM menu_sections s
     JOIN menu_boards b ON b.id = s.board_id
     WHERE b.id = ${board.id} AND b.team_id = ${teamId}
     ORDER BY s.position, s.id` as any[];
   const items = await sql`
-    SELECT i.id, i.section_id, i.name, i.price, i.description, i.sold_out, i.position, i.on_terminal, i.on_menu, i.color, i.vat_rate, i.pos_product_id, i.variants_as_tiles
+    SELECT i.id, i.section_id, i.name, i.price, i.description, i.sold_out, i.position, i.on_terminal, i.on_menu, i.color, i.vat_rate, i.pos_product_id, i.variants_as_tiles, i.favorite, i.image_url
     FROM menu_items i
     JOIN menu_sections s ON s.id = i.section_id
     JOIN menu_boards b ON b.id = s.board_id
@@ -124,16 +132,26 @@ export async function nactiKatalog(teamId: number, opts: { vse?: boolean } = {})
       productId: idProduktu(r.pos_product_id, produktPolozky(id)),
       variants: vs,
       modifierGroups: skPoPolozce.get(id) ?? [],
-      fromPrice: 0, needsChoice: false, variantsAsTiles: r.variants_as_tiles === true,
+      fromPrice: 0, needsChoice: false, variantsAsTiles: r.variants_as_tiles === true, favorite: r.favorite === true, imageUrl: r.image_url ? String(r.image_url) : null,
     };
     polozka.fromPrice = cenaOd(zaklad, vs, polozka.modifierGroups);
     polozka.needsChoice = vs.length > 0 || polozka.modifierGroups.some(g => g.required);
     const sid = Number(r.section_id);
     (poOddilech.get(sid) ?? poOddilech.set(sid, []).get(sid)!).push(polozka);
   }
+  const viditelne = new Set(items.map(r => Number(r.id)));
+  const top = await sql`
+    SELECT i.menu_item_id AS id, SUM(i.qty) AS qty FROM terminal_bill_items i
+    JOIN terminal_bills b ON b.id = i.bill_id AND b.team_id = i.team_id
+    WHERE i.team_id = ${teamId} AND i.status = 'active' AND i.menu_item_id IS NOT NULL AND b.status IN ('open', 'paid')
+      AND ((((i.added_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague') - INTERVAL '6 hours')::date = ${businessDayOf(new Date()) || pragueToday()}::date)
+    GROUP BY i.menu_item_id ORDER BY SUM(i.qty) DESC, i.menu_item_id LIMIT 40` as any[];
+  const sekceSeznam = sections.map(s => ({ id: Number(s.id), title: String(s.title), position: Number(s.position) || 0, items: poOddilech.get(Number(s.id)) ?? [] }));
   return {
     boardId: board.id, boardName: board.name, currency: mena,
-    sections: sections.map(s => ({ id: Number(s.id), title: String(s.title), position: Number(s.position) || 0, items: poOddilech.get(Number(s.id)) ?? [] })),
+    sections: sekceSeznam,
+    favorites: sekceSeznam.flatMap(s => s.items).filter(p => p.favorite).map(p => p.id),
+    topToday: top.filter(t => viditelne.has(Number(t.id))).slice(0, 12).map(t => ({ id: Number(t.id), qty: Math.round(Number(t.qty) * 1000) / 1000 })),
   };
 }
 

@@ -1,6 +1,6 @@
 // Terminál: rychlá úprava položky z dlaždice (dlouhý stisk) a nastavení položky pro Terminál.
-//   PATCH { price?, soldOut?, variantId? }   cena: menu.ceny, vyprodáno: menu.vyprodano
-//   PUT   { onTerminal?, onMenu?, color?, vatRate?, variants?, modifierGroupIds? }   menu.upravit (+ menu.ceny u variant)
+//   PATCH { price?, soldOut?, variantId?, favorite? }   cena: menu.ceny, vyprodáno: menu.vyprodano, oblíbená (hvězdička): stačí terminal.prodavat
+//   PUT   { onTerminal?, onMenu?, color?, vatRate?, variants?, modifierGroupIds? (pořadí = pořadí skupin), variantsAsTiles?, favorite?, imageUrl? }   menu.upravit (+ menu.ceny u variant)
 import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
@@ -40,6 +40,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       const zapis = (await cenaKZapisu('menu_items.price', cleanPrice(cena))) ?? 0;
       await sql`UPDATE menu_items SET price = ${zapis} WHERE id = ${id}`;
     }
+  }
+  if (b.favorite !== undefined) {
+    if (typeof b.favorite !== 'boolean') return NextResponse.json({ error: 'Oblíbená musí být ano, nebo ne.' }, { status: 400 });
+    await sql`UPDATE menu_items SET favorite = ${b.favorite} WHERE id = ${id}`;
   }
   if (b.soldOut !== undefined) {
     if (!c.role.opravneni.has('menu.vyprodano')) return NextResponse.json({ error: 'Na označení vyprodáno nemáš oprávnění.' }, { status: 403 });
