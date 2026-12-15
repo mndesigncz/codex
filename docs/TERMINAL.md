@@ -98,7 +98,7 @@ klientovi). Pořadové číslo účtenky přidělí server při synchronizaci (o
 
 `terminal.prodavat` (otevřít účet, přidat položky, přijmout platbu), `terminal.storno`,
 `terminal.sleva`, `terminal.presun` (přesun/rozdělení), `terminal.pokladna` (vklad/výběr),
-`terminal.nastavit` (režim zdroje tržeb, IBAN, EET). Kiosk role a bílá listina tabletu:
+`terminal.nastavit` (režim zdroje tržeb, IBAN, EET, způsoby platby, stanice), `terminal.stanice` (obrazovka stanice: fronta bonů, odškrtávání; kolo 3), úprava plánu stolů `stoly.upravit`. Kiosk role a bílá listina tabletu:
 prodavat, presun, pokladna; storno a sleva podle role podniku (přednastavené role Barista a Provozní mají `terminal.sleva`; upravená přednastavená role starší než Terminál dostane `terminal.*` z výchozího presetu, pozdější úprava platí doslova). **Na tabletu o storno, slevě, vrácení a přesunu
 rozhoduje role JEDNAJÍCÍ osoby** (odpíchnutý člověk z `actingAs` / cookie), ne účet tabletu; bez jednající osoby ani při
 nenačtené roli zůstává vše citlivé zamčené.
@@ -126,7 +126,7 @@ Napojení (`lib/terminalEet.ts`, volá `zaplatUcet` a `vratUcet` až PO commitu 
 
 ## API
 
-Backend v1 je hotový (`app/api/terminal/*`, `app/api/u/[token]`). Všechno je JSON, chyba je vždy `{ error: '<česká věta>' }` se stavem
+Backend v1 je hotový (`app/api/terminal/*`, `app/api/u/[token]`); **kolo 3** (rozdělení položky, víc rozměrů výběru, dýško přepsáním částky, bony a chody, místnosti a plán, oblíbené, historie / X / Z report, způsoby platby) je popsané v podsekcích „Kolo 3 — F1…F7“ níže a je zpětně kompatibilní (stará těla požadavků fungují). Všechno je JSON, chyba je vždy `{ error: '<česká věta>' }` se stavem
 4xx/5xx (věta je klíč překladu ve slovníku `api`, UI ji ukazuje přes `tg()`). Odpovědi, které vrací účet, mají tvar `bill` (viz níž).
 Peníze jsou čísla v měně podniku (`CZK`, dvě desetinná místa); ceny **nikdy neposílá klient**, server je bere z menu.
 
@@ -335,7 +335,7 @@ Zápis: `terminal_bills.method` = jediný použitý způsob, jinak `mixed`; `ter
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
 - **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše; `/api/pos/summary` vrací terminálový tvar jen ve scéně `terminal` (`demoPosSouhrn`), ostatní scény dál Storyous.
 - **EET 2.0**: platba i vrácení se evidují (viz „EET 2.0“); sloupce `terminal_bills.eet_*` se nepoužívají, stav je v `eet_records`.
-- **Zatím není**: e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).
+- **Zatím není**: e-mail s účtenkou, tisk účtenek i bonů (bony jen na obrazovce stanice), odpis surovin podle příplatků (příplatek je jen cena).
 
 ## Dohánění EET, vratky a více podniků na tabletu
 
