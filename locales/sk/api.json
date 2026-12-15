@@ -319,5 +319,12 @@
   "Cena volné položky musí být od 0 do 100 000.": "Cena voľnej položky musí byť od 0 do 100 000.",
   "Pro novou položku není v menu žádná kategorie.": "Pre novú položku nie je v menu žiadna kategória.",
   "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminál nemá žiadne menu. Založ menu v klientskej sekcii.",
-  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Pokladnica Storyous nie je pripojená. Pripoj ju v Nastaveniach."
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Pokladnica Storyous nie je pripojená. Pripoj ju v Nastaveniach.",
+  "Díl rozdělené položky nejde měnit po kusech. Odeber ho, nebo ho rozděl dál.": "Diel rozdelenej položky sa nedá meniť po kusoch. Odober ho alebo ho rozdeľ ďalej.",
+  "Díl rozdělené položky jde přesunout jen celý.": "Diel rozdelenej položky sa dá presunúť len celý.",
+  "Zadej, na kolik dílů položku rozdělit (2 a víc).": "Zadaj, na koľko dielov položku rozdeliť (2 a viac).",
+  "Položka nemá množství.": "Položka nemá množstvo.",
+  "Částka je na tolik dílů příliš malá.": "Suma je na toľko dielov príliš malá.",
+  "Množství je na tolik dílů příliš malé.": "Množstvo je na toľko dielov príliš malé.",
+  "Rozdělit jde na 2 až 20 dílů.": "Rozdeliť sa dá na 2 až 20 dielov."
 }

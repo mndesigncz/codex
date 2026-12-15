@@ -1,0 +1,31 @@
+// Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
+import type { Testy } from './_testy.ts';
+import { rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
+import { uidDiluRadku } from '../../lib/terminalPravidla.ts';
+
+export default function ({ eq, ok }: Testy) {
+  const r3 = rozdelRadekNaDily(1, 12000, 3);
+  eq('díly: čaj za 120 Kč na 3 = 40 + 40 + 40', r3.ok && r3.dily.map(d => d.castkaH), [4000, 4000, 4000]);
+  eq('díly: množství 1/3 se zbytkem na prvním dílu', r3.ok && r3.dily.map(d => d.qty), [0.334, 0.333, 0.333]);
+  const r4 = rozdelRadekNaDily(1, 10000, 3);
+  eq('díly: 100 Kč na 3 = 33,34 + 33,33 + 33,33 (zbytek na prvním)', r4.ok && r4.dily.map(d => d.castkaH), [3334, 3333, 3333]);
+  const r5 = rozdelRadekNaDily(2, 17000, 4);
+  ok('díly: součet peněz a množství je přesně původní', r5.ok && r5.dily.reduce((a, d) => a + d.castkaH, 0) === 17000 && Math.abs(r5.dily.reduce((a, d) => a + d.qty, 0) - 2) < 1e-9);
+  eq('díly: 1 díl nejde', rozdelRadekNaDily(1, 1000, 1).ok, false);
+  eq('díly: víc než 20 nejde', rozdelRadekNaDily(1, 100000, 21).ok, false);
+  eq('díly: haléř se na 3 nerozdělí', rozdelRadekNaDily(1, 2, 3).ok, false);
+  eq('díly: nulová částka nejde', rozdelRadekNaDily(1, 0, 2).ok, false);
+  // Opakované dělení dílu drží součet.
+  const druhe = r4.ok ? rozdelRadekNaDily(r4.dily[0].qty, r4.dily[0].castkaH, 2) : null;
+  eq('díly: díl jde dělit dál (33,34 → 16,67 + 16,67)', druhe?.ok && druhe.dily.map(d => d.castkaH), [1667, 1667]);
+  // Řádek s pevnou částkou ignoruje cena × množství.
+  eq('řádek: pevná částka dílu', radekCelkem({ unitPrice: 100, qty: 0.334, lineAmount: 33.34 }), 33.34);
+  eq('řádek: sleva se počítá z pevné částky', radekHalere({ unitPrice: 100, qty: 0.334, lineAmount: 33.34, discountPct: 10 }), 3001);
+  eq('řádek: hrubá částka bez slevy', hrubaHalere({ unitPrice: 100, qty: 0.5, discountPct: 50 }), 5000);
+  const dily = r4.ok ? r4.dily.map(d => ({ unitPrice: 100, qty: d.qty, lineAmount: d.castkaH / 100 })) : [];
+  eq('souhrn: díly dají přesně původních 100 Kč', souhrnUctu({ radky: dily }).total, 100);
+  eq('souhrn: bez pevné částky se nic nemění', souhrnUctu({ radky: [{ unitPrice: 85, qty: 2 }] }).total, 170);
+  const u1 = uidDiluRadku(1, 'a', 'b', 1), u2 = uidDiluRadku(1, 'a', 'b', 2);
+  ok('uid dílů: stabilní a různé podle pořadí i podniku', u1 === uidDiluRadku(1, 'a', 'b', 1) && u1 !== u2 && u1 !== uidDiluRadku(2, 'a', 'b', 1));
+  eq('naHalere zůstává', naHalere(33.34), 3334);
+}

@@ -17,10 +17,10 @@ import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka
 import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
-  overMnozstvi, overVolnou, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
+  overMnozstvi, overVolnou, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidDiluRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
 } from './terminalPravidla';
 import {
-  radekHalere, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
+  radekHalere, hrubaHalere, rozdelRadekNaDily, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
   normalizujZaokrouhleni, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,
 } from './terminalUcet';
 
@@ -96,6 +96,10 @@ export interface PolozkaUctu {
   note: string | null; vatRate: number | null; discountPct: number | null;
   status: 'active' | 'void'; voidReason: string | null; source: string; addedAt: string | null; sentAt: string | null;
   lineTotal: number;
+  /** Pevná hrubá částka řádku (díl rozdělené položky, F1); `null` = cena × množství. */
+  lineAmount: number | null;
+  /** Díl rozdělené položky: pořadí (od 1) a počet dílů při posledním rozdělení; jinak `null`. */
+  partNo: number | null; partCount: number | null;
 }
 
 export interface UcetTvar {
@@ -133,13 +137,15 @@ function mapPolozka(r: any): PolozkaUctu {
     discountPct: r.discount_pct != null ? Number(r.discount_pct) : null,
     status: r.status === 'void' ? 'void' : 'active', voidReason: r.void_reason ?? null, source: String(r.source ?? 'terminal'),
     addedAt: iso(r.added_at), sentAt: iso(r.sent_at), lineTotal: 0,
+    lineAmount: r.line_amount != null ? Number(r.line_amount) : null,
+    partNo: r.part_no != null ? Number(r.part_no) : null, partCount: r.part_count != null ? Number(r.part_count) : null,
   };
   p.lineTotal = radekCelkem(p);
   return p;
 }
 
 export function radekZPolozky(p: PolozkaUctu): RadekUctu {
-  return { unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate };
+  return { unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate, lineAmount: p.lineAmount };
 }
 
 function souhrnZ(bill: any, polozky: PolozkaUctu[], n: NastaveniTerminalu): SouhrnUctu {
@@ -470,6 +476,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     novaQty = q.qty;
   }
   const druh = druhZmenyMnozstvi(staraQty, novaQty);
+  if (druh !== 'beze-zmeny' && r.line_amount != null) return { ok: false, status: 400, error: 'Díl rozdělené položky nejde měnit po kusech. Odeber ho, nebo ho rozděl dál.' };
   let reasonSnizeni = '';
   if (druh === 'snizeni') {
     // Snížení množství nezaplacené položky je totéž co odebrání: stačí prodávat, důvod je volitelný.
@@ -646,6 +653,14 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
   }
   const vyber = vstup.map(x => ({ id: x?.id != null ? Number(x.id) : (jeUuid(x?.uid) ? (poUid.get(x.uid) ?? NaN) : NaN), qty: x?.qty == null ? null : Number(x.qty) }));
   if (!vyber.length || vyber.some(x => !Number.isInteger(x.id))) return { ok: false, status: 400, error: 'Vyber položky k přesunu.' };
+  {
+    // Díl rozdělené položky (pevná částka) se přesouvá celý; po kusech nejde.
+    const pevne = await sql`SELECT id, qty FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${zdrojId} AND line_amount IS NOT NULL AND id = ANY(${vyber.map(x => x.id)}::int[])` as any[];
+    for (const f of pevne) {
+      const x = vyber.find(y => y.id === Number(f.id));
+      if (x && x.qty != null && Math.abs(x.qty - Number(f.qty)) > 1e-9) return { ok: false, status: 400, error: 'Díl rozdělené položky jde přesunout jen celý.' };
+    }
+  }
 
   const op = opUid ?? randomUUID();
   // Cílový účet
@@ -754,6 +769,81 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
   return { ok: true, from: (await nactiUcet(teamId, { id: zdrojId }, n))!, to: (await nactiUcet(teamId, { id: cilId }, n))!, duplicate: false };
 }
 
+// ---- Rozdělení položky na díly (F1) ----------------------------------------------------------
+
+export interface DeleniVstup { parts?: unknown; uid?: unknown }
+
+/**
+ * Rozdělí jednu řádku účtu na N stejných dílů (jeden čaj za 120 Kč platí 3 lidé). Díl 1 zůstává na původním řádku
+ * (nese zbytek haléřů i zbytek množství), díly 2..N jsou nové řádky s uid odvozeným z operace, zdrojového řádku a
+ * pořadí. Každý díl nese pevnou částku (`lineAmount`) a množství 1/N, takže součet dílů je přesně původní řádek,
+ * odpis skladu je poměrný a díly jdou dál přesouvat / rozdělovat na jiné účty (celé). Idempotentní podle `uid`.
+ */
+export async function rozdelPolozku(teamId: number, userId: number | null, ref: Ref, polozka: Ref, v: DeleniVstup): Promise<{ ok: true; bill: UcetTvar; duplicate: boolean } | Chyba> {
+  const b = await radekUctu(teamId, ref);
+  if (!b) return { ok: false, status: 404, error: 'Účet nenalezen.' };
+  const billId = Number(b.id);
+  const opUid: string = jeUuid(v.uid) ? v.uid : randomUUID();
+  if (jeUuid(v.uid)) {
+    const [op] = await sql`SELECT from_bill_id FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${v.uid}::uuid` as any[];
+    if (op) {
+      if (Number(op.from_bill_id) !== billId) return { ok: false, status: 409, error: 'Identifikátor operace už patří jinému přesunu.' };
+      return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))!, duplicate: true };
+    }
+  }
+  if (b.status === 'paid') return { ok: false, status: 409, error: 'Zaplacený účet nejde upravit, použij vrácení.' };
+  if (b.status !== 'open') return UCET_NEOTEVREN;
+  const n = Number(v.parts);
+  if (!Number.isInteger(n) || n < 2) return { ok: false, status: 400, error: 'Zadej, na kolik dílů položku rozdělit (2 a víc).' };
+  const [r] = (jeUuid(polozka.uid)
+    ? await sql`SELECT * FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${billId} AND uid = ${polozka.uid}::uuid`
+    : await sql`SELECT * FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${billId} AND id = ${Number(polozka.id) || 0}`) as any[];
+  if (!r) return { ok: false, status: 404, error: 'Položka nenalezena.' };
+  if (r.status !== 'active') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
+  const pol = mapPolozka(r);
+  const roz = rozdelRadekNaDily(pol.qty, hrubaHalere(radekZPolozky(pol)), n);
+  if (!roz.ok) return { ok: false, status: 400, error: roz.error };
+  const itemId = Number(r.id);
+  const token = randomBytes(12).toString('hex');
+  const stareQty = Number(r.qty);
+  const stareCastka = r.line_amount != null ? String(r.line_amount) : null;
+  const writes: any[] = [
+    sql`UPDATE terminal_bills SET version = version + 1 WHERE team_id = ${teamId} AND id = ${billId} AND status = 'open'`,
+    // záznam operace jen když je účet otevřený a řádek je pořád aktivní se stejným množstvím a částkou
+    sql`
+      INSERT INTO terminal_ops (team_id, uid, kind, token, from_bill_id, to_bill_id)
+      SELECT ${teamId}::int, ${opUid}::uuid, 'divide', ${token}::text, ${billId}::int, ${billId}::int
+      WHERE EXISTS (SELECT 1 FROM terminal_bills WHERE team_id = ${teamId} AND id = ${billId} AND status = 'open')
+        AND EXISTS (SELECT 1 FROM terminal_bill_items WHERE team_id = ${teamId} AND id = ${itemId} AND bill_id = ${billId} AND status = 'active'
+                      AND qty = ${stareQty}::numeric AND line_amount IS NOT DISTINCT FROM ${stareCastka}::numeric)
+      ON CONFLICT (team_id, uid) DO NOTHING
+      RETURNING uid`,
+    sql`
+      UPDATE terminal_bill_items SET qty = ${roz.dily[0].qty}::numeric, line_amount = ${naKoruny(roz.dily[0].castkaH)}::numeric, part_no = 1, part_count = ${n}::int
+      WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active'
+        AND EXISTS (SELECT 1 FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${opUid}::uuid AND token = ${token})`,
+  ];
+  for (let i = 1; i < n; i++) {
+    writes.push(sql`
+      INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, discount_pct,
+                                       added_by, added_at, sent_at, source, line_amount, part_no, part_count)
+      SELECT team_id, bill_id, ${uidDiluRadku(teamId, opUid, String(r.uid), i)}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${roz.dily[i].qty}::numeric,
+             modifiers, note, vat_rate, discount_pct, added_by, added_at, sent_at, source, ${naKoruny(roz.dily[i].castkaH)}::numeric, ${i + 1}::int, ${n}::int
+      FROM terminal_bill_items
+      WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active'
+        AND EXISTS (SELECT 1 FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${opUid}::uuid AND token = ${token})
+      ON CONFLICT (team_id, uid) DO NOTHING`);
+  }
+  const res = await sql.transaction(writes);
+  if (!(Array.isArray(res?.[1]) && (res[1] as any[]).length > 0)) {
+    const [uz] = await sql`SELECT from_bill_id FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${opUid}::uuid` as any[];
+    if (uz && Number(uz.from_bill_id) === billId) return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))!, duplicate: true };
+    return POLOZKA_ZMENENA;
+  }
+  await audit(teamId, userId, 'terminal.rozdeleni_polozky', 'terminal_bill', billId, `${String(r.name)} na ${n} dílů`);
+  return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))!, duplicate: false };
+}
+
 // ---- Zaplacení -------------------------------------------------------------------------------
 
 export interface PlatbaVstup {
@@ -847,8 +937,7 @@ export async function zaplatUcet(teamId: number, userId: number, ref: Ref, v: Pl
   const podily = rozdelPomerne(slevaUctuH, hodnoty);
   const sazbaDphVychozi = VYCHOZI_DPH;
   const polozkaSlevaCelkem = aktivni.reduce((s, p) => {
-    const kus = naHalere(p.unitPrice) + p.modifiers.reduce((a, m) => a + naHalere(m.price), 0);
-    return s + (Math.round(kus * p.qty) - radekHalere(radekZPolozky(p)));
+    return s + (hrubaHalere(radekZPolozky(p)) - radekHalere(radekZPolozky(p)));
   }, 0);
   const prodId: string[] = [], prodNazev: string[] = [], prodMnozstvi: number[] = [], prodCena: number[] = [], prodDph: (number | null)[] = [], prodSleva: (string | null)[] = [];
   aktivni.forEach((p, i) => {

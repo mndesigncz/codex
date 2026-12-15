@@ -247,6 +247,14 @@ Citlivá akce bez oprávnění jednající osoby (sleva, storno celého účtu, 
 v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, type, uid, ok, duplicate?, error?, status?, code?, billId?, number?, receiptUrl?, change? }], applied, failed, remaining, timedOut? }`
 (vždy 200; chyba je v řádku výsledku). **Co se nevejde do časového rozpočtu, se nezpracuje**: `remaining` je počet zbylých operací (tablet pošle `ops.slice(results.length)` znovu; operace jsou idempotentní, takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí). `bill.pay` smí nést `paidAt` a `version`. Číslo účtenky přidělí server při `bill.pay` (`number`), offline zobrazené číslo je jen dočasné.
 
+### Kolo 3 — F1: rozdělení položky na díly
+
+`POST /api/terminal/bills/<id>/items/<itemId>/divide` — `{ parts: 2–20, uid? }` → `{ bill, duplicate }` (`terminal.prodavat`, účet musí být otevřený). Jeden řádek (např. čaj za 120 Kč) se rozdělí na N **samostatných řádků** (dílů):
+množství každého dílu je **1/N** (na tisíciny, zbytek na prvním dílu: 1 ks na 3 → 0,334 / 0,333 / 0,333), peníze jsou **v haléřích a zbytek je na prvním dílu** (100 Kč na 3 → 33,34 / 33,33 / 33,33), takže součet dílů je vždy přesně původní řádek.
+Díl nese `lineAmount` (pevná hrubá částka v Kč před slevou; `radekHalere` ji používá místo cena × množství), `partNo` a `partCount` (pořadí od 1 a počet dílů). Díl 1 zůstává na původním řádku (stejné `id`/`uid`), díly 2..N mají **deterministická uid** (`uidDiluRadku`: podnik + `uid` operace + uid zdroje + pořadí), takže opakování se stejným `uid` nic nezdvojí (`duplicate: true`).
+Díly jdou dál **přesunout / rozdělit na jiné účty** přes `move` / `split` (jen celé; díl po kusech nejde, `qty` u dílu se nemění, jinak 400), dělit se dají znovu, platí se zvlášť. Odpis skladu zůstává poměrný: `pos_bill_items.amount` = množství dílu (součet = původní množství). Sleva na položku se počítá z částky dílu.
+Dávka: operace `item.divide { billUid|billId, itemUid|itemId, parts, uid? }`. DDL: `terminal_bill_items.line_amount NUMERIC(12,2)`, `part_no`, `part_count`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

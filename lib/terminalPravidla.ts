@@ -36,6 +36,11 @@ export function uidRozdelenehoRadku(teamId: number, opUid: string, zdrojUid: str
   return uidZTextu(`mgr-split-line|${teamId}|${opUid}|${zdrojUid}`);
 }
 
+/** Uid dílu rozdělené položky (díl 0 zůstává na původním řádku): z operace, zdrojového řádku a pořadí dílu, ať opakování nezdvojí. */
+export function uidDiluRadku(teamId: number, opUid: string, zdrojUid: string, cislo: number): string {
+  return uidZTextu(`mgr-divide-line|${teamId}|${opUid}|${zdrojUid}|${cislo}`);
+}
+
 /** Uid nového účtu, který vznikl přesunem na stůl (cíl bez uid od klienta), odvozené z operace. */
 export function uidNovehoUctuZOperace(teamId: number, opUid: string): string {
   return uidZTextu(`mgr-split-bill|${teamId}|${opUid}`);

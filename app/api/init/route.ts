@@ -1617,6 +1617,10 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_team_uid ON terminal_cash_moves (team_id, uid)`);
     await ddl(sql`DROP INDEX IF EXISTS terminal_cash_moves_uid`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
+    // F1: díl rozdělené položky nese pevnou hrubou částku (haléře, zbytek na prvním dílu) a pořadí dílu.
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS line_amount NUMERIC(12,2)`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS part_no INTEGER`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS part_count INTEGER`);
 
     // ---- One closing per person per day, enforced at the database ----
     // (stub rows for covered coworkers are exempt). Guarded: teams with historic

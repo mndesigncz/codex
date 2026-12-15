@@ -319,5 +319,12 @@
   "Cena volné položky musí být od 0 do 100 000.": "Cena pozycji dowolnej musi mieścić się w przedziale od 0 do 100 000.",
   "Pro novou položku není v menu žádná kategorie.": "Dla nowej pozycji nie ma w menu żadnej kategorii.",
   "Terminál nemá žádné menu. Založ menu v klientské sekci.": "Terminal nie ma żadnego menu. Utwórz menu w sekcji klienta.",
-  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Kasa Storyous nie jest połączona. Połącz ją w Ustawieniach."
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "Kasa Storyous nie jest połączona. Połącz ją w Ustawieniach.",
+  "Díl rozdělené položky nejde měnit po kusech. Odeber ho, nebo ho rozděl dál.": "Części podzielonej pozycji nie można zmieniać sztukami. Usuń ją lub podziel dalej.",
+  "Díl rozdělené položky jde přesunout jen celý.": "Część podzielonej pozycji można przenieść tylko w całości.",
+  "Zadej, na kolik dílů položku rozdělit (2 a víc).": "Podaj, na ile części podzielić pozycję (2 lub więcej).",
+  "Položka nemá množství.": "Pozycja nie ma ilości.",
+  "Částka je na tolik dílů příliš malá.": "Kwota jest za mała na tyle części.",
+  "Množství je na tolik dílů příliš malé.": "Ilość jest za mała na tyle części.",
+  "Rozdělit jde na 2 až 20 dílů.": "Podzielić można na 2 do 20 części."
 }

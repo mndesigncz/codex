@@ -30,6 +30,8 @@ export interface RadekUctu {
   status?: string | null;
   /** Sazba DPH v %, null = výchozí sazba podniku. */
   vatRate?: number | null;
+  /** Pevná hrubá částka řádku v Kč před slevou (díl rozdělené položky: peníze v haléřích, zbytek na prvním dílu). `null` = cena × množství. */
+  lineAmount?: number | null;
 }
 
 const jeAktivni = (r: RadekUctu) => (r.status ?? 'active') === 'active';
@@ -38,13 +40,48 @@ const pct = (v: unknown): number => {
   return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
 };
 
-/** Cena jedné položky v haléřích: (základ + příplatky) × množství × (1 − sleva). Zaokrouhleno jednou na haléř. */
-export function radekHalere(r: RadekUctu): number {
-  const kus = naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0);
+/** Hrubá cena řádku v haléřích před slevou: pevná částka dílu, jinak (základ + příplatky) × množství. */
+export function hrubaHalere(r: RadekUctu): number {
   const qty = Number(r.qty);
   if (!Number.isFinite(qty) || qty <= 0) return 0;
-  const hruba = kus * qty;
+  if (r.lineAmount != null && Number.isFinite(Number(r.lineAmount))) return Math.max(0, naHalere(Number(r.lineAmount)));
+  const kus = naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0);
+  return Math.round(kus * qty);
+}
+
+/** Cena jedné položky v haléřích: (základ + příplatky) × množství × (1 − sleva). Zaokrouhleno jednou na haléř. */
+export function radekHalere(r: RadekUctu): number {
+  const qty = Number(r.qty);
+  if (!Number.isFinite(qty) || qty <= 0) return 0;
+  const hruba = r.lineAmount != null && Number.isFinite(Number(r.lineAmount))
+    ? hrubaHalere(r)
+    : (naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0)) * qty;
   return Math.round(hruba * (1 - pct(r.discountPct) / 100) + 1e-9);
+}
+
+/** Nejvíc dílů, na které jde jedna položka rozdělit. */
+export const MAX_DILU = 20;
+
+export interface DilRadku { qty: number; castkaH: number }
+
+/**
+ * Rozdělí řádek na `n` stejných dílů: množství po 1/n (na tisíciny, zbytek na prvním dílu) a peníze v haléřích
+ * (zbytek haléřů také na prvním dílu), takže součet dílů je vždy přesně původní řádek.
+ */
+export function rozdelRadekNaDily(qty: number, hrubaH: number, n: number): { ok: true; dily: DilRadku[] } | { ok: false; error: string } {
+  if (!Number.isInteger(n) || n < 2 || n > MAX_DILU) return { ok: false, error: 'Rozdělit jde na 2 až 20 dílů.' };
+  if (!(qty > 0)) return { ok: false, error: 'Položka nemá množství.' };
+  if (!Number.isInteger(hrubaH) || hrubaH < n) return { ok: false, error: 'Částka je na tolik dílů příliš malá.' };
+  const qtyTis = Math.round(qty * 1000);
+  if (qtyTis < n) return { ok: false, error: 'Množství je na tolik dílů příliš malé.' };
+  const zakladQ = Math.floor(qtyTis / n), zakladH = Math.floor(hrubaH / n);
+  const dily: DilRadku[] = [];
+  for (let i = 0; i < n; i++) {
+    dily.push(i === 0
+      ? { qty: (qtyTis - zakladQ * (n - 1)) / 1000, castkaH: hrubaH - zakladH * (n - 1) }
+      : { qty: zakladQ / 1000, castkaH: zakladH });
+  }
+  return { ok: true, dily };
 }
 
 /** Cena řádku v korunách (stornovaný = 0). */

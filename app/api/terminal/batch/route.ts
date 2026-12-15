@@ -7,6 +7,7 @@
 //   bill.open    { uid, tableId?, name? }
 //   item.add     { uid, billUid|billId, menuItemId, variantId?, modifierIds?, qty?, note? }
 //   item.update  { billUid|billId, itemUid|itemId, qty?, note?, discountPct?, void?, reason? }   sleva / storno podle oprávnění
+//   item.divide  { billUid|billId, itemUid|itemId, parts, uid? }   rozdělení položky na N dílů
 //   bill.update  { billUid|billId, name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
 //   bill.move    { billUid|billId, items:[{ uid|id, qty? }], toBillUid?|toBillId?|toTableId?|newBillUid?, name? }   terminal.presun
 //   bill.split   { billUid|billId, items:[…], newBillUid?, name? }   terminal.presun
@@ -26,7 +27,7 @@ import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pozadujTarif } from '@/lib/tarifServer';
 import {
-  otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, zaplatUcet, zapisPohyb, jeUuid, type Ref,
+  otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, rozdelPolozku, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
 import { smiUpravitMenu, teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
 import { rozpocetDavky } from '@/lib/terminalPravidla';
@@ -90,6 +91,13 @@ export async function POST(req: Request) {
           if (!ucet || !pol) { r = { ok: false, status: 404, error: 'Položka nenalezena.' }; break; }
           r = await upravPolozku(c.teamId, user, ucet, pol, o, p);
           if (r.ok) out.billId = r.bill.id;
+          break;
+        }
+        case 'item.divide': {
+          const pol = refPolozky(o);
+          if (!ucet || !pol) { r = { ok: false, status: 404, error: 'Položka nenalezena.' }; break; }
+          r = await rozdelPolozku(c.teamId, user, ucet, pol, o);
+          if (r.ok) { out.billId = r.bill.id; out.duplicate = r.duplicate; }
           break;
         }
         case 'bill.update': {

@@ -3,7 +3,7 @@
 // Kavárna s čajem a pár otevřenými účty, oddíly Čaje / Káva / Jídlo, varianty (Malá / Velká konvička) a příplatky (Med, Mléko).
 
 import { ok, chyba, type Obsluha } from '../typy';
-import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny } from '@/lib/terminalUcet';
+import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily } from '@/lib/terminalUcet';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -16,6 +16,7 @@ interface DPolozka {
   id: number; uid: string; menuItemId: number; variantId: number | null; productId: string; name: string; unitPrice: number; qty: number;
   modifiers: { id: number; name: string; price: number }[]; note: string | null; vatRate: number | null; discountPct: number | null;
   status: 'active' | 'void'; voidReason: string | null; source: string; addedAt: string; sentAt: string | null;
+  lineAmount?: number | null; partNo?: number | null; partCount?: number | null;
 }
 interface DUcet {
   id: number; uid: string; tableId: number | null; name: string | null; status: 'open' | 'paid' | 'void'; number: number | null;
@@ -106,9 +107,9 @@ const UCTY: DUcet[] = [
     items: [mk(6, 201, 'Espresso', 55, 2)] },
 ];
 
-const tvarPolozky = (p: DPolozka) => ({ ...p, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status }) });
+const tvarPolozky = (p: DPolozka) => ({ ...p, lineAmount: p.lineAmount ?? null, partNo: p.partNo ?? null, partCount: p.partCount ?? null, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, lineAmount: p.lineAmount }) });
 const souhrn = (u: DUcet) => souhrnUctu({
-  radky: u.items.map(p => ({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate })),
+  radky: u.items.map(p => ({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate, lineAmount: p.lineAmount })),
   sleva: { pct: u.discountPct, castka: u.discountAmount },
 });
 const stul = (u: DUcet) => STOLY.find(t => t.id === u.tableId)?.name ?? null;
@@ -124,6 +125,7 @@ const tvar = (u: DUcet) => {
     receiptToken: zaplaceno ? u.token : null, items: u.items.map(tvarPolozky), summary: s, cashDue: hot.hotove, cashRounding: hot.zaokrouhleni, total: zaplaceno ? u.total : null,
   };
 };
+const DELENI = new Set<string>();
 const najdi = (ref: string) => UCTY.find(u => String(u.id) === ref || u.uid === ref);
 const stavUctu = (u: DUcet) => ({
   id: u.id, uid: u.uid, tableId: u.tableId, tableName: stul(u), name: u.name, openedAt: u.openedAt, openedByName: 'Barbora', total: souhrn(u).total,
@@ -395,6 +397,7 @@ export const terminal: Obsluha = (p, k) => {
         case 'bill.open': return { metoda: 'POST', cesta: '/api/terminal/bills', telo: o };
         case 'item.add': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/items`, telo: o };
         case 'item.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}/items/${polozka}`, telo: o };
+        case 'item.divide': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/items/${polozka}/divide`, telo: o };
         case 'bill.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}`, telo: o };
         case 'bill.move': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/move`, telo: o };
         case 'bill.split': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/split`, telo: o };
@@ -441,6 +444,28 @@ export const terminal: Obsluha = (p, k) => {
       UCTY.push(u);
       return ok({ bill: tvar(u), existed: false }, 201);
     }
+  }
+  // F1: rozdělení položky na N dílů (stejná matematika jako server: množství 1/N, haléře, zbytek na prvním dílu).
+  const dil = r.match(/^\/bills\/([^/]+)\/items\/([^/]+)\/divide$/);
+  if (dil && metoda === 'POST') {
+    const u = najdi(dil[1]);
+    if (!u) return chyba('Účet nenalezen.', 404);
+    if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
+    const it = u.items.find(x => String(x.id) === dil[2] || x.uid === dil[2]);
+    if (!it) return chyba('Položka nenalezena.', 404);
+    if (it.status !== 'active') return chyba('Položka je stornovaná.', 409);
+    const op = p.telo?.uid;
+    if (op && DELENI.has(String(op))) return ok({ bill: tvar(u), duplicate: true });
+    const n = Number(p.telo?.parts);
+    if (!Number.isInteger(n) || n < 2) return chyba('Zadej, na kolik dílů položku rozdělit (2 a víc).');
+    const roz = rozdelRadekNaDily(it.qty, hrubaHalere({ unitPrice: it.unitPrice, qty: it.qty, modifiers: it.modifiers, lineAmount: it.lineAmount }), n);
+    if (!roz.ok) return chyba(roz.error);
+    const pos = u.items.indexOf(it);
+    const dily = roz.dily.map((d, i) => i === 0 ? it : { ...it, id: dalsiItem++, uid: `50000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}` });
+    roz.dily.forEach((d, i) => Object.assign(dily[i], { qty: d.qty, lineAmount: naKoruny(d.castkaH), partNo: i + 1, partCount: n }));
+    u.items.splice(pos, 1, ...dily);
+    if (op) DELENI.add(String(op));
+    return ok({ bill: tvar(u), duplicate: false });
   }
   const m = r.match(/^\/bills\/([^/]+)(?:\/([a-z]+))?(?:\/([^/]+))?$/);
   if (m) {

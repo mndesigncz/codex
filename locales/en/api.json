@@ -319,5 +319,12 @@
   "Cena volné položky musí být od 0 do 100 000.": "The price of a custom item must be between 0 and 100,000.",
   "Pro novou položku není v menu žádná kategorie.": "There is no category in the menu for the new item.",
   "Terminál nemá žádné menu. Založ menu v klientské sekci.": "The Terminal has no menu. Create a menu in the client section.",
-  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "The Storyous register is not connected. Connect it in Settings."
+  "Pokladna Storyous není připojená. Připoj ji v Nastavení.": "The Storyous register is not connected. Connect it in Settings.",
+  "Díl rozdělené položky nejde měnit po kusech. Odeber ho, nebo ho rozděl dál.": "A split part can't be changed by pieces. Remove it or split it further.",
+  "Díl rozdělené položky jde přesunout jen celý.": "A split part can only be moved whole.",
+  "Zadej, na kolik dílů položku rozdělit (2 a víc).": "Enter how many parts to split the item into (2 or more).",
+  "Položka nemá množství.": "The item has no quantity.",
+  "Částka je na tolik dílů příliš malá.": "The amount is too small for that many parts.",
+  "Množství je na tolik dílů příliš malé.": "The quantity is too small for that many parts.",
+  "Rozdělit jde na 2 až 20 dílů.": "You can split into 2 to 20 parts."
 }
