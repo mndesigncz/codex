@@ -25,3 +25,9 @@ export function cisloBarvy(poradi: number, token?: string | null): number | null
   if (token && token in TOKEN_NA_KATEGORII) return TOKEN_NA_KATEGORII[token];
   return (((poradi % 6) + 6) % 6) + 1;
 }
+
+/** Ikona způsobu platby (F7). */
+export const IKONA_METODY: Record<string, string> = { cash: 'coins', qr: 'qr', voucher: 'tag', transfer: 'send', other: 'more' };
+
+/** Bankovky na dlaždicích „Přijato od hosta" (CZK); jiná měna dostane jen „Přesně" a klávesnici. */
+export const BANKOVKY_CZK = [100, 200, 500, 1000, 2000, 5000] as const;

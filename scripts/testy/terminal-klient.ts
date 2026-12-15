@@ -4,7 +4,7 @@ import {
   aplikuj, aplikujVsechny, novaOperace, telaOperace, rozdelNaDavky, zpracujDavku, zaradDoFronty, novyPrazdnyUcet, prepocti,
   najdiSlucitelnyRadek, slozPolozku, chybiVeVyberu, cenaVyberu, potrebujeVyber, dlazdice, sekceKProdeji, stavyStolu, uctyBezStolu,
   rychleCastky, klavesnice, castkaZTextu, zakladZeSpayd, spaydProUcet, variabilniSymbol, minutOd, trvani, novyUuid, vyberKPresunu,
-  aktivniPolozky, pocetKusu, nazevUctu, eetZnacka, type TEet, type TKatalog, type TStul, type UctyPodleUid, type TPolozkaMenu,
+  aktivniPolozky, pocetKusu, nazevUctu, eetZnacka, chodyUctu, kOdeslani, uidDilu, sha1Hex, type TEet, type TKatalog, type TStul, type UctyPodleUid, type TPolozkaMenu,
 } from '../../lib/terminalKlient.ts';
 import { sestavSpayd } from '../../lib/spayd.ts';
 
@@ -186,5 +186,26 @@ export default function ({ eq, ok }: Testy) {
     const z = zpracujDavku(poslane, [{ index: 0, ok: false, status: 403, error: 'Tohle smí jen vedoucí.', code: 'needs_approval', akce: 'sleva' }]);
     eq('schválení: odmítnutí needs_approval nese akci a kód, fronta ho nezahodí potichu', [z.odmitnute.length, z.odmitnute[0]?.code, z.odmitnute[0]?.akce, z.znovu.length], [1, 'needs_approval', 'sleva', 0]);
     eq('schválení: token jde s operací jako pole `schvaleni`', telaOperace({ ...poslane[0], schvaleni: 'tok' }).schvaleni, 'tok');
+  }
+
+  // Kolo 3 (tablet): chody, odeslání, rozdělení položky na díly, uid dílu jako na serveru.
+  {
+    const uid = '00000000-0000-4000-8000-0000000000e1';
+    const Kt = { ...K, teamId: 7 };
+    let u: UctyPodleUid = aplikuj({}, op('bill.open', { uid, guests: 3 }), Kt);
+    u = aplikuj(u, op('item.add', { uid: '00000000-0000-4000-8000-0000000000e2', billUid: uid, menuItemId: 104 }), Kt);
+    u = aplikuj(u, op('item.add', { uid: '00000000-0000-4000-8000-0000000000e3', billUid: uid, menuItemId: 201, course: '2' }), Kt);
+    eq('chody: položka bez chodu je v 1., druhá ve 2.', chodyUctu(u[uid]).map(c => [c.chod, c.polozky.length, c.kOdeslani]), [['1', 1, 1], ['2', 1, 1]]);
+    eq('hosté: bill.open nese počet hostů', u[uid].guests, 3);
+    const poslano = aplikuj(u, op('bill.send', { billUid: uid }), Kt);
+    eq('odeslání bez chodu pošle 1. chod, 2. čeká', chodyUctu(poslano[uid]).map(c => c.odeslano), [true, false]);
+    eq('odeslání: k odeslání zbývá 1', kOdeslani(poslano[uid]), 1);
+    const dily = aplikuj(u, op('item.divide', { uid: '00000000-0000-4000-8000-0000000000e4', billUid: uid, itemUid: '00000000-0000-4000-8000-0000000000e2', parts: 3 }), Kt);
+    const radky = aktivniPolozky(dily[uid]).filter(i => i.menuItemId === 104);
+    eq('rozdělení 70 Kč na 3: haléře, zbytek na prvním dílu', radky.map(r => r.lineTotal), [23.34, 23.33, 23.33]);
+    eq('rozdělení: součet účtu se nemění', dily[uid].summary.total, u[uid].summary.total);
+    eq('rozdělení: uid dílu jako na serveru (SHA-1, tvar UUID v5)', radky[1].uid, uidDilu(7, '00000000-0000-4000-8000-0000000000e4', '00000000-0000-4000-8000-0000000000e2', 1));
+    ok('rozdělení: uid dílu je UUID v5', /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(radky[1].uid));
+    eq('SHA-1 sedí s known-answer („abc“)', sha1Hex('abc'), 'a9993e364706816aba3e25717850c26c9cd0d89d');
   }
 }
