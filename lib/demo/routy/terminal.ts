@@ -46,8 +46,8 @@ const STOLY_VSE: DStul[] = [
   stulD(4, 'Stůl 4', 4, 1, 'square', 66, 20, 14, 21), stulD(5, 'Stůl 5', 2, 1, 'round', 87, 20, 10, 15),
   stulD(6, 'Stůl 6', 2, 1, 'round', 10, 52, 10, 15), stulD(7, 'Stůl 7', 2, 1, 'square', 27, 52, 11, 16), stulD(8, 'Stůl 8', 8, 1, 'rect', 52, 52, 28, 18),
   stulD(9, 'Stůl 9', 4, 1, 'rect', 82, 52, 16, 16), stulD(10, 'Stůl 10', 2, 1, 'round', 10, 83, 10, 15), stulD(11, 'Stůl 11', 4, 1, 'square', 27, 83, 14, 21),
-  stulD(12, 'B1', 1, 1, 'round', 52, 84, 7, 11), stulD(13, 'B2', 1, 1, 'round', 63, 84, 7, 11), stulD(14, 'B3', 1, 1, 'round', 74, 84, 7, 11),
-  stulD(15, 'B4', 1, 1, 'round', 85, 84, 7, 11),
+  stulD(12, 'B1', 1, 1, 'round', 48, 84, 7, 11), stulD(13, 'B2', 1, 1, 'round', 62, 84, 7, 11), stulD(14, 'B3', 1, 1, 'round', 76, 84, 7, 11),
+  stulD(15, 'B4', 1, 1, 'round', 90, 84, 7, 11),
   stulD(21, 'Z1', 4, 2, 'square', 22, 30, 14, 21), stulD(22, 'Z2', 4, 2, 'square', 50, 30, 14, 21, 15), stulD(23, 'Z3', 6, 2, 'rect', 36, 72, 28, 16),
   stulD(31, 'Salonek', 10, 3, 'rect', 50, 50, 44, 26),
 ];

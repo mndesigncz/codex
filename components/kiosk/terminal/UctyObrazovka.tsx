@@ -34,7 +34,7 @@ export default function UctyObrazovka({ snap, onUcet }: { snap: TerminalSnap; on
             return (
               <li key={b.uid}>
                 <button type="button" onClick={() => onUcet(b.uid)}
-                  className="card w-full min-h-[132px] p-4 text-left flex flex-col gap-1 transition active:scale-[0.98] hover:bg-black/[0.02]">
+                  className="card w-full h-full min-h-[132px] p-4 justify-start text-left flex flex-col gap-1 transition active:scale-[0.98] hover:bg-black/[0.02]">
                   <span className="flex items-start justify-between gap-2">
                     <span className="t-card truncate">{nazevUctu(b, t('Rychlý účet'))}</span>
                     {b.name && b.tableName && <span className="text-sm text-black/60 truncate">{b.tableName}</span>}

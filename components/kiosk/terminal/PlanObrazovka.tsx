@@ -70,12 +70,12 @@ export default function PlanObrazovka({ snap, stoly, mistnost, onMistnost, onStu
         <div className="flex-1" />
         <EetZnacka eet={snap.stav?.eet} />
         {chtejiPlatit.slice(0, 2).map(s => (
-          <button key={`p${s.stul.id}`} type="button" onClick={() => onStul(s)} className="chip chip-ok min-h-11 !px-3.5 !text-[15px] gap-2">
+          <button key={`p${s.stul.id}`} type="button" onClick={() => onStul(s)} className="chip chip-ok !h-11 !px-3.5 !text-[15px] gap-2">
             <Icon name="receipt" size={16} />{t('{stul} chce platit', { stul: s.stul.name })}
           </button>
         ))}
         {neodeslano.slice(0, 2).map(s => (
-          <button key={`o${s.stul.id}`} type="button" onClick={() => onStul(s)} className="chip chip-wait min-h-11 !px-3.5 !text-[15px] gap-2">
+          <button key={`o${s.stul.id}`} type="button" onClick={() => onStul(s)} className="chip chip-wait !h-11 !px-3.5 !text-[15px] gap-2">
             <Icon name="send" size={16} />{t('{stul} · neodesláno', { stul: s.stul.name })}
           </button>
         ))}
@@ -189,7 +189,7 @@ function Planek({ stoly, now, onStul, minuty, rezerva }: { stoly: StavStolu[]; n
               style={{ left: `${s.stul.mapX}%`, top: `${s.stul.mapY}%`, width: `${w}%`, height: `${h}%`, minWidth: 92, minHeight: 92, transform: 'translate(-50%, -50%)' }}>
               <span aria-hidden className={`absolute inset-0 ${tvar === 'round' ? 'rounded-full' : 'rounded-[var(--r-lg)]'} ${plocha}`} style={{ transform: s.stul.rot ? `rotate(${s.stul.rot}deg)` : undefined }} />
               <span aria-hidden className="absolute -top-2.5 -left-2 min-w-8 h-8 px-2 rounded-full bg-[#16181A] text-white text-sm font-bold grid place-items-center max-w-[80%] truncate">{kratkyNazev(s.stul.name)}</span>
-              {s.obsluha && obsazeny && (
+              {s.obsluha && obsazeny && w >= 9 && (
                 <span aria-hidden className="absolute -top-2.5 -right-2 h-8 w-8 rounded-full bg-[var(--bg)] border border-[var(--surface-line)] text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>
               )}
               <span className="relative flex flex-col items-center px-2 leading-tight">

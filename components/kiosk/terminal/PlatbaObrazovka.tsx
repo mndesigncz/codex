@@ -76,7 +76,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
 
   if (!bill) return null;
 
-  const zmenMetodu = (m: MetodaPlatby) => { setMetoda(m); setCastkaText(null); setPrijatoText(null); setCil('castka'); setChyba(''); };
+  const zmenMetodu = (m: MetodaPlatby) => { setMetoda(m); setPrijatoText(null); setCil('castka'); setChyba(''); };
   const nastavCastku = (n: number) => { setCastkaText(String(naKoruny(naHalere(n))).replace('.', ',')); setCil('castka'); };
   const klic = (k: string) => {
     if (cil === 'prijato') { setPrijatoText(c => klavesnice(c ?? '', k)); return; }
@@ -113,7 +113,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
       <header className="flex items-center gap-3 flex-wrap">
         <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Zpět na účet')}</Button>
         <h2 className="text-[26px] font-bold tracking-tight truncate">{t('Platba · {ucet}', { ucet: nazevUctu(bill, t('Rychlý účet')) })}</h2>
-        {bill.guests != null && <span className="chip chip-muted min-h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="users" size={16} />{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: bill.guests })}</span>}
+        {bill.guests != null && <span className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="users" size={16} />{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: bill.guests })}</span>}
       </header>
 
       <div className="flex-1 min-h-0 grid gap-3 grid-cols-[minmax(0,1fr)_300px] min-[1000px]:grid-cols-[minmax(0,1fr)_380px]">

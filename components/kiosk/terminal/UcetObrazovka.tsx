@@ -178,12 +178,12 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
       <header className="flex items-center gap-2 flex-wrap">
         <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
         <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{titul}</h2>
-        <button type="button" onClick={() => setHoste(true)} className="chip chip-muted min-h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
+        <button type="button" onClick={() => setHoste(true)} className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
           <Icon name="users" size={16} />{pocetHostu != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: pocetHostu }) : t('Hosté')}
         </button>
-        {obsazeno && <span className="chip chip-muted min-h-11 !px-3.5 !text-[15px] gap-1.5 tabular-nums"><Icon name="clock" size={16} />{minuty(minutOd(bill.openedAt, now))}</span>}
-        {(bill.waiterName || bill.openedByName) && <span className="chip chip-muted min-h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="user" size={16} />{bill.waiterName ?? bill.openedByName}</span>}
-        {bill.customerId != null && <span className="chip chip-ok min-h-11 !px-3.5 !text-[15px]">{t('Host s kartou')}</span>}
+        {obsazeno && <span className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5 tabular-nums"><Icon name="clock" size={16} />{minuty(minutOd(bill.openedAt, now))}</span>}
+        {(bill.waiterName || bill.openedByName) && <span className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="user" size={16} />{bill.waiterName ?? bill.openedByName}</span>}
+        {bill.customerId != null && <span className="chip chip-ok !h-11 !px-3.5 !text-[15px]">{t('Host s kartou')}</span>}
         <div className="flex-1" />
         <EetZnacka eet={snap.stav?.eet} />
         <Button variant="secondary" icon="search" aria-pressed={hledam} onClick={() => { setHledam(h => !h); setDotaz(''); }}>{t('Hledat')}</Button>
