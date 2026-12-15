@@ -40,7 +40,7 @@ const MED = { id: 1, name: 'Med', price: 15 }, MLEKO = { id: 2, name: 'Mléko', 
 const SKUPINA_DOPLNKY = { id: 1, name: 'Doplňky', min: 0, max: 2, modifiers: [MED, MLEKO] };
 /** Skupiny příplatků podniku (správa v editoru menu); `SKUPINA_DOPLNKY` je jejich první, ať ji dlaždice dál sdílejí. */
 const MLEKO_VOLBA = { id: 2, name: 'Mléko', min: 1, max: 1, modifiers: [{ id: 3, name: 'Kravské', price: 0 }, { id: 4, name: 'Ovesné', price: 10 }, { id: 5, name: 'Sójové', price: 10 }] };
-const DRUH_CAJE = { id: 3, name: 'Druh čaje', min: 1, max: 1, modifiers: [{ id: 6, name: 'Sencha', price: 0 }, { id: 7, name: 'Genmaicha', price: 10 }, { id: 8, name: 'Gyokuro', price: 35 }] };
+const DRUH_CAJE = { id: 3, name: 'Druh čaje', min: 1, max: 1, modifiers: [{ id: 6, name: 'Zelený', price: 0 }, { id: 7, name: 'Pražený', price: 10 }, { id: 8, name: 'Prémiový', price: 35 }] };
 const SLADIDLO = { id: 4, name: 'Sladidlo', min: 0, max: 1, modifiers: [{ id: 9, name: 'Med', price: 15 }, { id: 10, name: 'Agáve', price: 15 }] };
 const SKUPINY: { id: number; name: string; min: number; max: number; modifiers: { id: number; name: string; price: number }[] }[] = [SKUPINA_DOPLNKY, MLEKO_VOLBA, DRUH_CAJE, SLADIDLO];
 let dalsiSkupina = 5, dalsiPriplatek = 11, dalsiVarianta = 9;
@@ -80,7 +80,7 @@ const KATALOG = {
       polozka(102, 'Chai latte', 95, { priceFrom: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(103, 'Černý čaj', 90, { priceFrom: true, variants: [{ id: 5, name: 'Malá konvička', price: 90, productId: 'm:103:v5' }, { id: 6, name: 'Velká konvička', price: 160, productId: 'm:103:v6' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(104, 'Bylinný čaj', 70, { modifierGroups: [SKUPINA_DOPLNKY] }),
-      polozka(105, 'Matcha latte', 110, { priceFrom: true, variants: [{ id: 7, name: 'Malá', price: 110, productId: 'm:105:v7' }, { id: 8, name: 'Velká', price: 140, productId: 'm:105:v8' }], modifierGroups: [MLEKO_VOLBA, SLADIDLO] }),
+      polozka(105, 'Horká čokoláda', 110, { priceFrom: true, variants: [{ id: 7, name: 'Malá', price: 110, productId: 'm:105:v7' }, { id: 8, name: 'Velká', price: 140, productId: 'm:105:v8' }], modifierGroups: [MLEKO_VOLBA, SLADIDLO] }),
       polozka(106, 'Japonský čaj', 95, { priceFrom: true, variantsAsTiles: true, variants: [{ id: 9, name: 'Konvička 0,5 l', price: 95, productId: 'm:106:v9' }, { id: 10, name: 'Konvička 1 l', price: 170, productId: 'm:106:v10' }], modifierGroups: [DRUH_CAJE] }),
     ] },
     { id: 2, title: 'Káva', position: 1, items: [
