@@ -26,7 +26,7 @@ export const cistaSazbaDph = (raw: unknown): number | null => {
 
 export interface RozsireniPolozky {
   onTerminal?: unknown; onMenu?: unknown; color?: unknown; vatRate?: unknown;
-  variants?: unknown; modifierGroupIds?: unknown;
+  variants?: unknown; modifierGroupIds?: unknown; variantsAsTiles?: unknown;
 }
 
 /** Zda požadavek sahá do cen variant (pak je potřeba menu.ceny). */
@@ -57,6 +57,7 @@ export async function ulozRozsireniPolozky(teamId: number, itemId: number, it: R
   if (ma('onMenu') && typeof it.onMenu === 'boolean') await sql`UPDATE menu_items SET on_menu = ${it.onMenu} WHERE id = ${itemId}`;
   if (ma('color')) await sql`UPDATE menu_items SET color = ${cistaBarva(it.color)} WHERE id = ${itemId}`;
   if (ma('vatRate')) await sql`UPDATE menu_items SET vat_rate = ${cistaSazbaDph(it.vatRate)} WHERE id = ${itemId}`;
+  if (ma('variantsAsTiles') && typeof it.variantsAsTiles === 'boolean') await sql`UPDATE menu_items SET variants_as_tiles = ${it.variantsAsTiles} WHERE id = ${itemId}`;
 
   if (Array.isArray(it.variants)) {
     const stare = await sql`SELECT id FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ${itemId}` as any[];
@@ -87,8 +88,11 @@ export async function ulozRozsireniPolozky(teamId: number, itemId: number, it: R
       ? (await sql`SELECT id FROM menu_modifier_groups WHERE team_id = ${teamId} AND id = ANY(${chci})` as any[]).map(r => Number(r.id))
       : [];
     await sql`DELETE FROM menu_item_modifier_groups WHERE team_id = ${teamId} AND item_id = ${itemId}`;
-    for (const g of platne) {
-      await sql`INSERT INTO menu_item_modifier_groups (team_id, item_id, group_id) VALUES (${teamId}, ${itemId}, ${g}) ON CONFLICT DO NOTHING`;
+    // Pořadí skupin u položky = pořadí v požadavku (jednotlivé „rozměry“ výběru jdou za sebou).
+    const poradi = chci.filter(g => platne.includes(g));
+    let pos = 0;
+    for (const g of poradi) {
+      await sql`INSERT INTO menu_item_modifier_groups (team_id, item_id, group_id, position) VALUES (${teamId}, ${itemId}, ${g}, ${pos++}) ON CONFLICT DO NOTHING`;
     }
   }
 }
@@ -160,7 +164,7 @@ export async function nactiSkupiny(teamId: number, id?: number) {
 
 /** Rozšíření položky tak, jak ho čte editor menu (a vrací `GET /api/menu`). */
 export interface RozsireniVystup {
-  onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null;
+  onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null; variantsAsTiles: boolean;
   variants: { id: number; name: string; price: number }[]; modifierGroupIds: number[];
 }
 
@@ -173,18 +177,18 @@ export async function nactiRozsireni(teamId: number, itemIds: number[]): Promise
   const ids = Array.from(new Set(itemIds.filter(n => Number.isInteger(n) && n > 0)));
   if (!ids.length) return out;
   try {
-    const radky = await sql`SELECT id, on_terminal, on_menu, color, vat_rate FROM menu_items WHERE id = ANY(${ids})` as any[];
+    const radky = await sql`SELECT id, on_terminal, on_menu, color, vat_rate, variants_as_tiles FROM menu_items WHERE id = ANY(${ids})` as any[];
     for (const r of radky) {
       out.set(Number(r.id), {
         onTerminal: r.on_terminal !== false, onMenu: r.on_menu !== false, color: r.color ?? null,
-        vatRate: r.vat_rate == null ? null : Number(r.vat_rate), variants: [], modifierGroupIds: [],
+        vatRate: r.vat_rate == null ? null : Number(r.vat_rate), variantsAsTiles: r.variants_as_tiles === true, variants: [], modifierGroupIds: [],
       });
     }
     const varianty = await sql`
       SELECT id, item_id, name, price FROM menu_item_variants WHERE team_id = ${teamId} AND item_id = ANY(${ids}) ORDER BY position, id` as any[];
     for (const v of varianty) out.get(Number(v.item_id))?.variants.push({ id: Number(v.id), name: String(v.name), price: cenaZDb(v.price) ?? 0 });
     const skupiny = await sql`
-      SELECT item_id, group_id FROM menu_item_modifier_groups WHERE team_id = ${teamId} AND item_id = ANY(${ids}) ORDER BY group_id` as any[];
+      SELECT item_id, group_id FROM menu_item_modifier_groups WHERE team_id = ${teamId} AND item_id = ANY(${ids}) ORDER BY position, group_id` as any[];
     for (const s of skupiny) out.get(Number(s.item_id))?.modifierGroupIds.push(Number(s.group_id));
   } catch {
     return new Map();

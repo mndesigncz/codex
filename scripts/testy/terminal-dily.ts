@@ -1,7 +1,7 @@
 // Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
 import type { Testy } from './_testy.ts';
 import { rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
-import { uidDiluRadku } from '../../lib/terminalPravidla.ts';
+import { uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
 export default function ({ eq, ok }: Testy) {
   const r3 = rozdelRadekNaDily(1, 12000, 3);
@@ -28,4 +28,19 @@ export default function ({ eq, ok }: Testy) {
   const u1 = uidDiluRadku(1, 'a', 'b', 1), u2 = uidDiluRadku(1, 'a', 'b', 2);
   ok('uid dílů: stabilní a různé podle pořadí i podniku', u1 === uidDiluRadku(1, 'a', 'b', 1) && u1 !== u2 && u1 !== uidDiluRadku(2, 'a', 'b', 1));
   eq('naHalere zůstává', naHalere(33.34), 3334);
+
+  // F2: cena „od“ včetně povinných výběrů, povinná volba min 1 / max 1.
+  eq('od: bez variant a výběrů je to základní cena', cenaOd(85, [], []), 85);
+  eq('od: nejlevnější varianta', cenaOd(150, [{ price: 110 }, { price: 140 }], []), 110);
+  const mleko = { min: 1, modifiers: [{ price: 10 }, { price: 0 }, { price: 10 }] };
+  eq('od: povinná volba přičte nejlevnější možnost', cenaOd(110, [{ price: 110 }], [mleko]), 110);
+  eq('od: povinná volba s příplatkem u všech možností', cenaOd(95, [], [{ min: 1, modifiers: [{ price: 10 }, { price: 35 }] }]), 105);
+  eq('od: min 2 přičte dvě nejlevnější', cenaOd(50, [], [{ min: 2, modifiers: [{ price: 5 }, { price: 1 }, { price: 3 }] }]), 54);
+  eq('od: nepovinná skupina cenu nemění', cenaOd(50, [], [{ min: 0, modifiers: [{ price: 15 }] }]), 50);
+  eq('od: haléře bez plovoucí čárky', cenaOd(0.1, [], [{ min: 1, modifiers: [{ price: 0.2 }] }]), 0.3);
+  const volba = [{ id: 1, min: 1, max: 1 }];
+  eq('povinná volba: bez výběru chyba', zkontrolujPriplatky(volba, new Map(), false) != null, true);
+  eq('povinná volba: jedna možnost projde', zkontrolujPriplatky(volba, new Map([[1, 1]]), false), null);
+  eq('povinná volba: dvě možnosti jsou moc', zkontrolujPriplatky(volba, new Map([[1, 2]]), false) != null, true);
+  eq('povinná volba: host ji nevybírá', zkontrolujPriplatky(volba, new Map(), true), null);
 }

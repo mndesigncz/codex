@@ -4,6 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily } from '@/lib/terminalUcet';
+import { cenaOd, zkontrolujPriplatky } from '@/lib/terminalPravidla';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -38,8 +39,11 @@ const STOLY = [
 const MED = { id: 1, name: 'Med', price: 15 }, MLEKO = { id: 2, name: 'Mléko', price: 10 };
 const SKUPINA_DOPLNKY = { id: 1, name: 'Doplňky', min: 0, max: 2, modifiers: [MED, MLEKO] };
 /** Skupiny příplatků podniku (správa v editoru menu); `SKUPINA_DOPLNKY` je jejich první, ať ji dlaždice dál sdílejí. */
-const SKUPINY: { id: number; name: string; min: number; max: number; modifiers: { id: number; name: string; price: number }[] }[] = [SKUPINA_DOPLNKY];
-let dalsiSkupina = 2, dalsiPriplatek = 3, dalsiVarianta = 7;
+const MLEKO_VOLBA = { id: 2, name: 'Mléko', min: 1, max: 1, modifiers: [{ id: 3, name: 'Kravské', price: 0 }, { id: 4, name: 'Ovesné', price: 10 }, { id: 5, name: 'Sójové', price: 10 }] };
+const DRUH_CAJE = { id: 3, name: 'Druh čaje', min: 1, max: 1, modifiers: [{ id: 6, name: 'Sencha', price: 0 }, { id: 7, name: 'Genmaicha', price: 10 }, { id: 8, name: 'Gyokuro', price: 35 }] };
+const SLADIDLO = { id: 4, name: 'Sladidlo', min: 0, max: 1, modifiers: [{ id: 9, name: 'Med', price: 15 }, { id: 10, name: 'Agáve', price: 15 }] };
+const SKUPINY: { id: number; name: string; min: number; max: number; modifiers: { id: number; name: string; price: number }[] }[] = [SKUPINA_DOPLNKY, MLEKO_VOLBA, DRUH_CAJE, SLADIDLO];
+let dalsiSkupina = 5, dalsiPriplatek = 11, dalsiVarianta = 9;
 const cisloOd0 = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
 const skupinaVystup = (g: (typeof SKUPINY)[number]) => ({
   ...g, boardId: 1, itemIds: vsechnyPolozky().filter(i => i.modifierGroups.some((x: any) => x.id === g.id)).map(i => i.id),
@@ -59,8 +63,15 @@ function ulozSkupinu(g: (typeof SKUPINY)[number], t: any) {
 
 const polozka = (id: number, name: string, price: number, extra: Record<string, unknown> = {}) => ({
   id, name, price, priceFrom: false, description: null as string | null, soldOut: false, onTerminal: true, onMenu: true, color: null as string | null,
-  vatRate: null as number | null, productId: `m:${id}`, variants: [] as any[], modifierGroups: [] as any[], ...extra,
+  vatRate: null as number | null, productId: `m:${id}`, variants: [] as any[], modifierGroups: [] as any[], variantsAsTiles: false,
+  fromPrice: price, needsChoice: false, favorite: false, imageUrl: null as string | null, ...extra,
 });
+/** Dopočítá `fromPrice`, `needsChoice` a `required` jako server (nactiKatalog). */
+function obnov(it: any) {
+  for (const g of it.modifierGroups) g.required = g.min >= 1;
+  it.fromPrice = cenaOd(it.variants.length ? Math.min(...it.variants.map((v: any) => v.price)) : it.price, it.variants, it.modifierGroups);
+  it.needsChoice = it.variants.length > 0 || it.modifierGroups.some((g: any) => g.required);
+}
 const KATALOG = {
   boardId: 1, boardName: 'Menu', currency: 'CZK', canAddToMenu: true,
   sections: [
@@ -69,6 +80,8 @@ const KATALOG = {
       polozka(102, 'Chai latte', 95, { priceFrom: true, variants: [{ id: 3, name: 'Malá', price: 95, productId: 'm:102:v3' }, { id: 4, name: 'Velká', price: 125, productId: 'm:102:v4' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(103, 'Černý čaj', 90, { priceFrom: true, variants: [{ id: 5, name: 'Malá konvička', price: 90, productId: 'm:103:v5' }, { id: 6, name: 'Velká konvička', price: 160, productId: 'm:103:v6' }], modifierGroups: [SKUPINA_DOPLNKY] }),
       polozka(104, 'Bylinný čaj', 70, { modifierGroups: [SKUPINA_DOPLNKY] }),
+      polozka(105, 'Matcha latte', 110, { priceFrom: true, variants: [{ id: 7, name: 'Malá', price: 110, productId: 'm:105:v7' }, { id: 8, name: 'Velká', price: 140, productId: 'm:105:v8' }], modifierGroups: [MLEKO_VOLBA, SLADIDLO] }),
+      polozka(106, 'Japonský čaj', 95, { priceFrom: true, variantsAsTiles: true, variants: [{ id: 9, name: 'Konvička 0,5 l', price: 95, productId: 'm:106:v9' }, { id: 10, name: 'Konvička 1 l', price: 170, productId: 'm:106:v10' }], modifierGroups: [DRUH_CAJE] }),
     ] },
     { id: 2, title: 'Káva', position: 1, items: [
       polozka(201, 'Espresso', 55), polozka(202, 'Cappuccino', 75, { modifierGroups: [SKUPINA_DOPLNKY] }), polozka(203, 'Flat white', 80, { soldOut: true }),
@@ -88,6 +101,7 @@ const STORYOUS_CHYBI: { name: string; category: string | null; price: number }[]
   { name: 'Cola 0,33 l', category: 'Nápoje', price: 55 }, { name: 'Sprite 0,33 l', category: 'Nápoje', price: 55 }, { name: 'Vánoční punč', category: 'Nápoje', price: 75 },
 ];
 const vsechnyPolozky = () => KATALOG.sections.flatMap(s => s.items);
+vsechnyPolozky().forEach(obnov);
 
 let dalsiMenu = 601, dalsiBill = 4, dalsiItem = 20, dalsiCislo = 41, dalsiPohyb = 3;
 const minuty = (n: number) => new Date(Date.now() - n * 60000).toISOString();
@@ -192,7 +206,13 @@ function pridej(u: DUcet, t: any) {
   if (it.variants.length && !v) return chyba('Vyber velikost.');
   if (t?.uid && u.items.some(p => p.uid === t.uid)) return null;
   const skup: any[] = it.modifierGroups;
-  const mods = ((t?.modifierIds as number[]) ?? []).map(id => skup.flatMap(g => g.modifiers).find((m: any) => m.id === Number(id))).filter(Boolean);
+  const ids = ((t?.modifierIds as number[]) ?? []).map(Number);
+  const mods = ids.map(id => skup.flatMap(g => g.modifiers).find((m: any) => m.id === id));
+  if (mods.some(m => !m)) return chyba('Příplatek k téhle položce nepatří.');
+  const poSkupine = new Map<number, number>();
+  for (const id of ids) { const g = skup.find(x => x.modifiers.some((m: any) => m.id === id)); if (g) poSkupine.set(g.id, (poSkupine.get(g.id) ?? 0) + 1); }
+  const chybaPriplatku = zkontrolujPriplatky(skup.map(g => ({ id: g.id, min: g.min, max: g.max })), poSkupine, false);
+  if (chybaPriplatku) return chyba(chybaPriplatku.error);
   u.items.push({
     id: dalsiItem++, uid: t?.uid ?? `20000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, menuItemId: it.id, variantId: v ? v.id : null, productId: v ? v.productId : it.productId,
     name: v ? `${it.name} – ${v.name}` : it.name, unitPrice: v ? v.price : it.price, qty: Math.max(0.001, Number(t?.qty) || 1), modifiers: mods.map((m: any) => ({ id: m.id, name: m.name, price: m.price })),
@@ -290,6 +310,7 @@ export const terminal: Obsluha = (p, k) => {
       if (p.telo?.variantId != null) { const v = it.variants.find((x: any) => x.id === Number(p.telo.variantId)); if (v) v.price = Number(p.telo.price); }
       else it.price = Number(p.telo.price);
       if (it.variants.length) it.price = Math.min(...it.variants.map((v: any) => v.price));
+      obnov(it);
     }
     if (p.telo?.soldOut !== undefined) it.soldOut = p.telo.soldOut === true;
     return ok({ item: it });
@@ -310,7 +331,10 @@ export const terminal: Obsluha = (p, k) => {
       it.priceFrom = it.variants.length > 0;
       if (it.variants.length) it.price = Math.min(...it.variants.map((v: any) => v.price));
     }
-    if (Array.isArray(t.modifierGroupIds)) it.modifierGroups = SKUPINY.filter(g => (t.modifierGroupIds as unknown[]).map(Number).includes(g.id));
+    if (typeof t.variantsAsTiles === 'boolean') it.variantsAsTiles = t.variantsAsTiles;
+    // Pořadí skupin u položky = pořadí v požadavku.
+    if (Array.isArray(t.modifierGroupIds)) it.modifierGroups = (t.modifierGroupIds as unknown[]).map(Number).map(id => SKUPINY.find(g => g.id === id)).filter(Boolean).slice(0, 8) as any[];
+    obnov(it);
     return ok({ item: it });
   }
   if (r === '/modifier-groups') {
@@ -318,7 +342,7 @@ export const terminal: Obsluha = (p, k) => {
     if (metoda === 'POST') {
       if (!String(p.telo?.name ?? '').trim()) return chyba('Zadej název skupiny.');
       const g = { id: dalsiSkupina++, name: '', min: 0, max: 1, modifiers: [] as any[] };
-      ulozSkupinu(g, p.telo); SKUPINY.push(g);
+      ulozSkupinu(g, p.telo); SKUPINY.push(g); vsechnyPolozky().forEach(obnov);
       return ok({ group: skupinaVystup(g) }, 201);
     }
   }
@@ -326,10 +350,10 @@ export const terminal: Obsluha = (p, k) => {
   if (skup) {
     const g = SKUPINY.find(x => x.id === Number(skup[1]));
     if (!g) return chyba('Skupina příplatků nenalezena.', 404);
-    if (metoda === 'PUT') { ulozSkupinu(g, p.telo); return ok({ group: skupinaVystup(g) }); }
+    if (metoda === 'PUT') { ulozSkupinu(g, p.telo); vsechnyPolozky().forEach(obnov); return ok({ group: skupinaVystup(g) }); }
     if (metoda === 'DELETE') {
       SKUPINY.splice(SKUPINY.indexOf(g), 1);
-      for (const i of vsechnyPolozky()) i.modifierGroups = i.modifierGroups.filter((x: any) => x.id !== g.id);
+      for (const i of vsechnyPolozky()) { i.modifierGroups = i.modifierGroups.filter((x: any) => x.id !== g.id); obnov(i); }
       return ok({ ok: true });
     }
   }

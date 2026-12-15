@@ -255,6 +255,13 @@ Díl nese `lineAmount` (pevná hrubá částka v Kč před slevou; `radekHalere`
 Díly jdou dál **přesunout / rozdělit na jiné účty** přes `move` / `split` (jen celé; díl po kusech nejde, `qty` u dílu se nemění, jinak 400), dělit se dají znovu, platí se zvlášť. Odpis skladu zůstává poměrný: `pos_bill_items.amount` = množství dílu (součet = původní množství). Sleva na položku se počítá z částky dílu.
 Dávka: operace `item.divide { billUid|billId, itemUid|itemId, parts, uid? }`. DDL: `terminal_bill_items.line_amount NUMERIC(12,2)`, `part_no`, `part_count`.
 
+### Kolo 3 — F2: víc rozměrů výběru, „od“ ceny, varianty jako dlaždice
+
+Víc rozměrů výběru (velikost × druh čaje × mléko …) = **varianty (velikost) + libovolně mnoho skupin příplatků** (`menu_modifier_groups`, `min`/`max`). Skupina s `min = 1`, `max = 1` je **povinná volba jedné možnosti**; server ji vynucuje při přidání položky (`Chybí povinný výběr (příplatek).`, nejvýš `max`; host z aplikace povinné skupiny nevybírá).
+Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, pořadí = pořadí `modifierGroupIds` v `PUT /api/terminal/catalog/items/<id>` (i v `PUT /api/menu`); katalog je vrací v tom pořadí.
+`GET /api/terminal/catalog`, položka: nově `fromPrice` (nejnižší možná cena včetně povinných výběrů: nejlevnější varianta + `min` nejlevnějších příplatků z každé povinné skupiny; čistá funkce `cenaOd`), `needsChoice` (varianta nebo povinná skupina → před přidáním se musí vybírat), `variantsAsTiles` (varianty zobrazit jako samostatné dlaždice; nastaví `PUT .../catalog/items/<id>` `{ variantsAsTiles }`), a u každé skupiny `required` (`min ≥ 1`). `price` a `priceFrom` zůstávají beze změny (zpětná kompatibilita). Dlaždice ukáže „od `fromPrice`“, když `needsChoice` a `fromPrice` je vyšší než cena jedné možnosti, resp. vždy při `priceFrom`.
+Řádek účtu u víc výběrů nese všechny zvolené příplatky v `modifiers` (`item add`: `variantId?`, `modifierIds: [...]`). DDL: `menu_items.variants_as_tiles`, `menu_item_modifier_groups.position`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

@@ -1617,6 +1617,9 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_team_uid ON terminal_cash_moves (team_id, uid)`);
     await ddl(sql`DROP INDEX IF EXISTS terminal_cash_moves_uid`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
+    // F2: pořadí skupin výběru u položky (víc rozměrů výběru) a varianty jako samostatné dlaždice.
+    await ddl(sql`ALTER TABLE menu_item_modifier_groups ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variants_as_tiles BOOLEAN NOT NULL DEFAULT FALSE`);
     // F1: díl rozdělené položky nese pevnou hrubou částku (haléře, zbytek na prvním dílu) a pořadí dílu.
     await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS line_amount NUMERIC(12,2)`);
     await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS part_no INTEGER`);

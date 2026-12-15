@@ -257,6 +257,22 @@ export function vyberVariantu(host: boolean, variantId: number | null | undefine
   return idVariant.includes(Number(variantId)) ? { ok: true, variantaId: Number(variantId) } : { ok: false, error: 'Taková velikost u položky není.', status: 400 };
 }
 
+/**
+ * Cena „od“ pro dlaždici: nejlevnější varianta (nebo základní cena) + nejlevnější možný povinný výběr
+ * (skupiny s `min` > 0: `min` nejlevnějších příplatků z každé). Částky v Kč, počítá se v haléřích.
+ */
+export function cenaOd(zaklad: number, varianty: { price: number }[], skupiny: { min: number; modifiers: { price: number }[] }[]): number {
+  const h = (kc: number) => Math.round((Number(kc) + Number.EPSILON) * 100);
+  let c = varianty.length ? Math.min(...varianty.map(v => h(v.price))) : h(zaklad);
+  for (const g of skupiny) {
+    const kolik = Math.max(0, Math.floor(Number(g.min) || 0));
+    if (!kolik) continue;
+    const ceny = g.modifiers.map(m => h(m.price)).sort((a, b) => a - b).slice(0, kolik);
+    c += ceny.reduce((s, x) => s + x, 0);
+  }
+  return c / 100;
+}
+
 /** Počty vybraných příplatků proti skupinám; host povinný výběr (min) nesplňuje, takže se u něj nevyžaduje. */
 export function zkontrolujPriplatky(skupiny: { id: number; min: number; max: number }[], poSkupine: ReadonlyMap<number, number>, host: boolean): { error: string } | null {
   for (const g of skupiny) {
