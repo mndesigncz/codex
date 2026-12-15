@@ -1653,6 +1653,14 @@ export const KATALOG: Opravneni[] = [
   ]
  },
  {
+  "id": "terminal.stanice",
+  "oblast": "Pokladna",
+  "nazev": "Obrazovka stanice (bar, kuchyň)",
+  "popis": "Vidět frontu bonů své stanice a odškrtávat hotové (obrazovka stanice na tabletu).",
+  "citlivost": "nízká",
+  "vyzaduje": []
+ },
+ {
   "id": "terminal.presun",
   "oblast": "Pokladna",
   "nazev": "Přesun a rozdělení účtu",
@@ -1925,6 +1933,7 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "terminal.presun",
    "terminal.prodavat",
    "terminal.sleva",
+   "terminal.stanice",
    "terminal.storno",
    "tresty.sazebnik",
    "tresty.udelit",
@@ -2067,6 +2076,7 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "terminal.presun",
    "terminal.prodavat",
    "terminal.sleva",
+   "terminal.stanice",
    "terminal.storno",
    "tresty.sazebnik",
    "tresty.udelit",
@@ -2128,6 +2138,7 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "terminal.presun",
    "terminal.prodavat",
    "terminal.sleva",
+   "terminal.stanice",
    "uzaverky.mazat_vlastni",
    "uzaverky.predavka",
    "uzaverky.vytvorit",
@@ -2288,6 +2299,7 @@ export const SYSTEMOVE_ROLE: SystemovaRole[] = [
    "terminal.pokladna",
    "terminal.presun",
    "terminal.prodavat",
+   "terminal.stanice",
    "ukoly.plnit",
    "ukoly.zobrazit_tym",
    "uzaverky.predavka",

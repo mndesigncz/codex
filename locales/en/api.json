@@ -326,5 +326,15 @@
   "Položka nemá množství.": "The item has no quantity.",
   "Částka je na tolik dílů příliš malá.": "The amount is too small for that many parts.",
   "Množství je na tolik dílů příliš malé.": "The quantity is too small for that many parts.",
-  "Rozdělit jde na 2 až 20 dílů.": "You can split into 2 to 20 parts."
+  "Rozdělit jde na 2 až 20 dílů.": "You can split into 2 to 20 parts.",
+  "Neznámý chod. Použij 1, 2, 3 nebo s sebou.": "Unknown course. Use 1, 2, 3 or takeaway.",
+  "Položka už byla odeslána na stanici, chod nejde změnit.": "The item was already sent to the station, the course can't be changed.",
+  "Není nastavená žádná stanice. Přidej bar nebo kuchyň v nastavení Terminálu.": "No station is set up. Add a bar or kitchen in the Terminal settings.",
+  "Stanice musí být seznam.": "Stations must be a list.",
+  "Stanice musí mít název.": "A station needs a name.",
+  "Dvě stanice nemůžou mít stejný název.": "Two stations can't have the same name.",
+  "Přiřazení sekcí musí být objekt.": "The section assignment must be an object.",
+  "Stanice nenalezena.": "Station not found.",
+  "Bon nenalezen.": "Ticket not found.",
+  "Chybí stav bonu (done).": "The ticket status (done) is missing."
 }

@@ -4,7 +4,7 @@
 
 import { ok, chyba, type Obsluha } from '../typy';
 import { souhrnUctu, spocitejUhradu, radekCelkem, vratit, presunPolozky, naHalere, naKoruny, hrubaHalere, rozdelRadekNaDily, spropitneZPrijate } from '@/lib/terminalUcet';
-import { cenaOd, zkontrolujPriplatky } from '@/lib/terminalPravidla';
+import { cenaOd, zkontrolujPriplatky, vychoziDruhStanice, chodyKOdeslani, overChod } from '@/lib/terminalPravidla';
 import { demoCertifikatNahran, demoEetRozhodnuti, zaregistrujNastaveniEet } from './eet';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
@@ -17,7 +17,7 @@ interface DPolozka {
   id: number; uid: string; menuItemId: number; variantId: number | null; productId: string; name: string; unitPrice: number; qty: number;
   modifiers: { id: number; name: string; price: number }[]; note: string | null; vatRate: number | null; discountPct: number | null;
   status: 'active' | 'void'; voidReason: string | null; source: string; addedAt: string; sentAt: string | null;
-  lineAmount?: number | null; partNo?: number | null; partCount?: number | null;
+  lineAmount?: number | null; partNo?: number | null; partCount?: number | null; course?: string | null;
 }
 interface DUcet {
   id: number; uid: string; tableId: number | null; name: string | null; status: 'open' | 'paid' | 'void'; number: number | null;
@@ -121,7 +121,30 @@ const UCTY: DUcet[] = [
     items: [mk(6, 201, 'Espresso', 55, 2)] },
 ];
 
-const tvarPolozky = (p: DPolozka) => ({ ...p, lineAmount: p.lineAmount ?? null, partNo: p.partNo ?? null, partCount: p.partCount ?? null, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, lineAmount: p.lineAmount }) });
+interface DBon { id: number; billId: number; stationId: number; course: string; sentAt: string; doneAt: string | null; itemIds: number[] }
+const STANICE = [{ id: 1, name: 'Bar', kind: 'bar', position: 0, active: true }, { id: 2, name: 'Kuchyň', kind: 'kitchen', position: 1, active: true }];
+/** Přiřazení sekcí ke stanici (null = výchozí podle názvu, v ukázce Jídlo → Kuchyň, ostatní → Bar). */
+const SEKCE_STANICE: Record<number, number | null> = { 1: null, 2: null, 3: null, 4: null, 5: null };
+const vychoziStanice = (title: string) => (vychoziDruhStanice(title) === 'kitchen' ? STANICE.find(s => s.kind === 'kitchen') : STANICE.find(s => s.kind === 'bar')) ?? STANICE[0];
+const stanicePolozky = (menuItemId: number) => {
+  const sec = KATALOG.sections.find(s => s.items.some(i => i.id === menuItemId));
+  const nast = sec ? SEKCE_STANICE[sec.id] : null;
+  return STANICE.find(s => s.id === nast && s.active) ?? (sec ? vychoziStanice(sec.title) : STANICE[0]);
+};
+const sekceStanic = () => KATALOG.sections.map(s => ({ id: s.id, title: s.title, boardId: 1, stationId: SEKCE_STANICE[s.id] ?? null, effectiveStationId: (STANICE.find(x => x.id === SEKCE_STANICE[s.id] && x.active) ?? vychoziStanice(s.title)).id }));
+let dalsiBon = 4;
+const BONY: DBon[] = [];
+const bonPolozky = (id: number) => { for (let i = BONY.length - 1; i >= 0; i--) if (BONY[i].itemIds.includes(id)) return BONY[i]; return null; };
+const tvarBonu = (b: DBon) => {
+  const u = UCTY.find(x => x.id === b.billId);
+  const items = (u?.items ?? []).filter(i => b.itemIds.includes(i.id));
+  return {
+    id: b.id, billId: b.billId, billName: u?.name ?? null, tableId: u?.tableId ?? null, tableName: u ? stul(u) : null, waiter: 'Barbora', stationId: b.stationId, course: b.course,
+    sentAt: b.sentAt, doneAt: b.doneAt, doneBy: b.doneAt ? 'Jana' : null, cancelled: items.length > 0 && items.every(i => i.status === 'void'),
+    items: items.map(i => ({ id: i.id, itemId: i.id, name: i.name, qty: i.qty, modifiers: i.modifiers, note: i.note, voided: i.status === 'void' })),
+  };
+};
+const tvarPolozky = (p: DPolozka) => ({ ...p, course: p.course ?? null, bon: (() => { const b = p.sentAt ? bonPolozky(p.id) : null; return b ? { id: b.id, stationId: b.stationId, stationName: STANICE.find(s => s.id === b.stationId)?.name ?? null, done: b.doneAt != null } : null; })(), lineAmount: p.lineAmount ?? null, partNo: p.partNo ?? null, partCount: p.partCount ?? null, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, lineAmount: p.lineAmount }) });
 const souhrn = (u: DUcet) => souhrnUctu({
   radky: u.items.map(p => ({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate, lineAmount: p.lineAmount })),
   sleva: { pct: u.discountPct, castka: u.discountAmount },
@@ -141,6 +164,14 @@ const tvar = (u: DUcet) => {
 };
 const DELENI = new Set<string>();
 const najdi = (ref: string) => UCTY.find(u => String(u.id) === ref || u.uid === ref);
+// Ukázkové bony: účet na Podiu je odeslaný (bar čeká, kuchyně už jeden bon odbavila).
+{
+  const u2 = UCTY[1];
+  for (const i of u2.items) i.sentAt = minuty(i.id === 5 ? 14 : 9);
+  BONY.push({ id: 1, billId: 2, stationId: 1, course: '1', sentAt: minuty(9), doneAt: null, itemIds: [3, 4] });
+  BONY.push({ id: 2, billId: 2, stationId: 2, course: '1', sentAt: minuty(14), doneAt: minuty(6), itemIds: [5] });
+  UCTY[0].items[1].course = '2';
+}
 const stavUctu = (u: DUcet) => ({
   id: u.id, uid: u.uid, tableId: u.tableId, tableName: stul(u), name: u.name, openedAt: u.openedAt, openedByName: 'Barbora', total: souhrn(u).total,
   items: u.items.filter(p => p.status === 'active').length, guestItems: u.items.filter(p => p.status === 'active' && p.source === 'guest').length, customerId: u.customerId,
@@ -192,7 +223,7 @@ function pridejVolnou(u: DUcet, t: any) {
   u.items.push({
     id: dalsiItem++, uid: t?.uid ?? `20000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, menuItemId: menuItemId as any, variantId: null, productId,
     name, unitPrice: Math.round(price * 100) / 100, qty: Math.max(0.001, Number(t?.qty) || 1), modifiers: [],
-    note: t?.note ? String(t.note).slice(0, 200) : null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null,
+    note: t?.note ? String(t.note).slice(0, 200) : null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null, course: overChod(t?.course).ok ? ((overChod(t?.course) as any).chod ?? null) : null,
   });
   return null;
 }
@@ -216,7 +247,7 @@ function pridej(u: DUcet, t: any) {
   u.items.push({
     id: dalsiItem++, uid: t?.uid ?? `20000000-0000-4000-8000-${String(dalsiItem).padStart(12, '0')}`, menuItemId: it.id, variantId: v ? v.id : null, productId: v ? v.productId : it.productId,
     name: v ? `${it.name} – ${v.name}` : it.name, unitPrice: v ? v.price : it.price, qty: Math.max(0.001, Number(t?.qty) || 1), modifiers: mods.map((m: any) => ({ id: m.id, name: m.name, price: m.price })),
-    note: t?.note ? String(t.note).slice(0, 200) : null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null,
+    note: t?.note ? String(t.note).slice(0, 200) : null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: new Date().toISOString(), sentAt: null, course: overChod(t?.course).ok ? ((overChod(t?.course) as any).chod ?? null) : null,
   });
   return null;
 }
@@ -294,10 +325,57 @@ export const terminal: Obsluha = (p, k) => {
       teamId: 1,
       tables: STOLY.map(t => { const u = otevrene.filter(x => x.tableId === t.id); return { ...t, bills: u.length, total: naKoruny(u.reduce((a, x) => a + naHalere(souhrn(x).total), 0)), since: u[0]?.openedAt ?? null }; }),
       bills: otevrene.map(stavUctu), enabled: SETTINGS.zdroj === 'terminal', zdroj: SETTINGS.zdroj,
+      stations: STANICE.filter(s => s.active).map(s => ({ id: s.id, name: s.name, kind: s.kind })),
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
       settings: { teamName: 'Kavárna U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter },
-      can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true },
+      can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true, station: true },
     });
+  }
+  // F4: stanice, odeslání na stanice (bony), fronta bonů pro obrazovku stanice.
+  if (r === '/stations') {
+    if (metoda === 'GET') return ok({ stations: STANICE, sections: sekceStanic() });
+    if (metoda === 'PUT') {
+      const t = p.telo ?? {};
+      if (Array.isArray(t.stations)) {
+        const nazvy = t.stations.map((x: any) => String(x?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40));
+        if (nazvy.some((n: string) => !n)) return chyba('Stanice musí mít název.');
+        if (new Set(nazvy.map((n: string) => n.toLowerCase())).size !== nazvy.length) return chyba('Dvě stanice nemůžou mít stejný název.');
+        const nove = t.stations.slice(0, 12).map((x: any, i: number) => {
+          const stary = STANICE.find(s => s.id === Number(x?.id));
+          return { id: stary ? stary.id : Math.max(0, ...STANICE.map(s => s.id), 0) + 1 + i, name: nazvy[i], kind: x?.kind === 'bar' || x?.kind === 'kitchen' ? x.kind : (stary?.kind ?? null), position: i, active: x?.active !== false };
+        });
+        STANICE.splice(0, STANICE.length, ...nove);
+      }
+      if (t.sections && typeof t.sections === 'object') {
+        for (const [k, v] of Object.entries(t.sections as Record<string, unknown>)) {
+          const sid = Number(k); const st = v == null || v === '' ? null : Number(v);
+          if (st != null && !STANICE.some(s => s.id === st && s.active)) return chyba('Stanice nenalezena.');
+          if (sid in SEKCE_STANICE) SEKCE_STANICE[sid] = st;
+        }
+      }
+      return ok({ stations: STANICE, sections: sekceStanic() });
+    }
+  }
+  const stBony = r.match(/^\/station\/(\d+)\/bons$/);
+  if (stBony && metoda === 'GET') {
+    const st = STANICE.find(s => s.id === Number(stBony[1]));
+    if (!st) return chyba('Stanice nenalezena.', 404);
+    const status = p.q.get('status') === 'done' || p.q.get('status') === 'all' ? p.q.get('status') : 'pending';
+    const since = p.q.get('since') ? new Date(String(p.q.get('since'))).getTime() : null;
+    const bons = BONY.filter(b => b.stationId === st.id)
+      .filter(b => status === 'all' || (status === 'pending' ? b.doneAt == null : b.doneAt != null))
+      .filter(b => since == null || Math.max(new Date(b.sentAt).getTime(), b.doneAt ? new Date(b.doneAt).getTime() : 0) > since)
+      .map(tvarBonu).filter(b => status !== 'pending' || !b.cancelled);
+    return ok({ station: st, bons, serverTime: new Date().toISOString(), pending: BONY.filter(b => b.stationId === st.id && b.doneAt == null).length });
+  }
+  const bonRoute = r.match(/^\/bons\/(\d+)$/);
+  if (bonRoute && metoda === 'PATCH') {
+    const b = BONY.find(x => x.id === Number(bonRoute[1]));
+    if (!b) return chyba('Bon nenalezen.', 404);
+    if (typeof p.telo?.done !== 'boolean') return chyba('Chybí stav bonu (done).');
+    b.doneAt = p.telo.done ? (b.doneAt ?? new Date().toISOString()) : null;
+    k.hlas('terminal-bon', { bon: b.id, done: p.telo.done });
+    return ok({ bon: tvarBonu(b) });
   }
   if (r === '/catalog' && metoda === 'GET') return ok({ ...KATALOG, canAddToMenu: true });
   // Doplnění menu ze Storyous (S8): ukázka má připojenou kasu se třemi produkty, které v menu chybí.
@@ -430,6 +508,7 @@ export const terminal: Obsluha = (p, k) => {
         case 'item.add': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/items`, telo: o };
         case 'item.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}/items/${polozka}`, telo: o };
         case 'item.divide': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/items/${polozka}/divide`, telo: o };
+        case 'bill.send': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/send`, telo: o };
         case 'bill.update': return { metoda: 'PATCH', cesta: `/api/terminal/bills/${b}`, telo: o };
         case 'bill.move': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/move`, telo: o };
         case 'bill.split': return { metoda: 'POST', cesta: `/api/terminal/bills/${b}/split`, telo: o };
@@ -546,6 +625,12 @@ export const terminal: Obsluha = (p, k) => {
           it.qty = q;
         }
         if (p.telo?.note !== undefined) it.note = p.telo.note ? String(p.telo.note) : null;
+        if (p.telo?.course !== undefined) {
+          const c = overChod(p.telo.course);
+          if (!c.ok) return chyba(c.error);
+          if (it.sentAt) return chyba('Položka už byla odeslána na stanici, chod nejde změnit.', 409);
+          it.course = c.chod;
+        }
         if (p.telo?.discountPct !== undefined) it.discountPct = p.telo.discountPct == null ? null : Number(p.telo.discountPct);
       }
       return ok({ bill: tvar(u) });
@@ -572,6 +657,22 @@ export const terminal: Obsluha = (p, k) => {
       }
       if (akce === 'move' && !u.items.some(i => i.status === 'active')) u.status = 'void';
       return ok({ from: tvar(u), to: tvar(cil), duplicate: false });
+    }
+    if (akce === 'send' && metoda === 'POST') {
+      if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
+      const ch = chodyKOdeslani(p.telo?.course);
+      if (!ch.ok) return chyba(ch.error);
+      const k_odeslani = u.items.filter(i => i.status === 'active' && !i.sentAt && ch.chody.includes((i.course ?? '1') as any));
+      const bons: DBon[] = [];
+      for (const i of k_odeslani) {
+        i.sentAt = new Date().toISOString();
+        const sid = stanicePolozky(i.menuItemId).id; const chod = i.course ?? '1';
+        let b = bons.find(x => x.stationId === sid && x.course === chod);
+        if (!b) { b = { id: dalsiBon++, billId: u.id, stationId: sid, course: chod, sentAt: i.sentAt, doneAt: null, itemIds: [] }; bons.push(b); BONY.push(b); }
+        b.itemIds.push(i.id);
+      }
+      if (bons.length) k.hlas('terminal-bon', { bill: u.id });
+      return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent: k_odeslani.length });
     }
     if (akce === 'pay' && metoda === 'POST') {
       if (u.status !== 'open' && u.status !== 'paid') return chyba('Účet už není otevřený.', 409);

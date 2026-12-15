@@ -41,6 +41,47 @@ export function uidDiluRadku(teamId: number, opUid: string, zdrojUid: string, ci
   return uidZTextu(`mgr-divide-line|${teamId}|${opUid}|${zdrojUid}|${cislo}`);
 }
 
+// ---- chody a stanice (F4) -----------------------------------------------------------------
+
+export type Chod = '1' | '2' | '3' | 'takeaway';
+export const CHODY: readonly Chod[] = ['1', '2', '3', 'takeaway'];
+
+/** Chod řádku z těla požadavku: `null`/prázdné = bez chodu (platí jako 1.), jinak 1, 2, 3 nebo „s sebou“ (`takeaway`). */
+export function overChod(raw: unknown): { ok: true; chod: Chod | null } | { ok: false; error: string } {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, chod: null };
+  const t = String(raw).trim().toLowerCase();
+  if (t === 'takeaway' || t === 's sebou') return { ok: true, chod: 'takeaway' };
+  if (t === '1' || t === '2' || t === '3') return { ok: true, chod: t };
+  return { ok: false, error: 'Neznámý chod. Použij 1, 2, 3 nebo s sebou.' };
+}
+
+/**
+ * Které chody odeslat: bez volby všechno, co se podává hned (1. chod, bez chodu, „s sebou“); `2` / `3` pošle čekající chod
+ * později; `all` pošle vše naráz. Chod `null` se v databázi bere jako „1“.
+ */
+export function chodyKOdeslani(raw: unknown): { ok: true; chody: Chod[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === '') return { ok: true, chody: ['1', 'takeaway'] };
+  if (String(raw).toLowerCase() === 'all') return { ok: true, chody: ['1', '2', '3', 'takeaway'] };
+  const c = overChod(raw);
+  if (!c.ok) return c;
+  return { ok: true, chody: c.chod ? [c.chod] : ['1', 'takeaway'] };
+}
+
+const KUCHYN_SLOVA = ['jidl', 'kuchy', 'snidan', 'polev', 'hlavni', 'predkrm', 'dezert', 'dort', 'zakusk', 'burger', 'pizz', 'testovin', 'salat', 'svacin', 'obed', 'toast', 'sendvic', 'baget', 'sladk', 'slan', 'menu dne', 'koláč', 'kolac', 'pecivo', 'vegan'];
+/** Výchozí stanice sekce menu podle názvu: jídlo → kuchyň, ostatní (nápoje, čaje, káva, alkohol …) → bar. */
+export function vychoziDruhStanice(nazevSekce: string): 'kitchen' | 'bar' {
+  const t = String(nazevSekce ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return KUCHYN_SLOVA.some(w => t.includes(w)) ? 'kitchen' : 'bar';
+}
+
+/** Která stanice dostane položky z které sekce: nastavená, jinak výchozí podle názvu (jídlo → kuchyň, jinak bar), jinak první stanice. */
+export function ucinnaStanice(sekce: { title: string; stationId: number | null }, st: { id: number; kind: string | null; active: boolean }[]): number | null {
+  const aktivni = st.filter(s => s.active);
+  if (sekce.stationId != null && aktivni.some(s => s.id === sekce.stationId)) return sekce.stationId;
+  const druh = vychoziDruhStanice(sekce.title);
+  return (aktivni.find(s => s.kind === druh) ?? aktivni[0] ?? null)?.id ?? null;
+}
+
 /** Uid nového účtu, který vznikl přesunem na stůl (cíl bez uid od klienta), odvozené z operace. */
 export function uidNovehoUctuZOperace(teamId: number, opUid: string): string {
   return uidZTextu(`mgr-split-bill|${teamId}|${opUid}`);

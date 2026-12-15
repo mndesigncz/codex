@@ -326,5 +326,15 @@
   "Položka nemá množství.": "Položka nemá množstvo.",
   "Částka je na tolik dílů příliš malá.": "Suma je na toľko dielov príliš malá.",
   "Množství je na tolik dílů příliš malé.": "Množstvo je na toľko dielov príliš malé.",
-  "Rozdělit jde na 2 až 20 dílů.": "Rozdeliť sa dá na 2 až 20 dielov."
+  "Rozdělit jde na 2 až 20 dílů.": "Rozdeliť sa dá na 2 až 20 dielov.",
+  "Neznámý chod. Použij 1, 2, 3 nebo s sebou.": "Neznámy chod. Použi 1, 2, 3 alebo so sebou.",
+  "Položka už byla odeslána na stanici, chod nejde změnit.": "Položka už bola odoslaná na stanicu, chod sa nedá zmeniť.",
+  "Není nastavená žádná stanice. Přidej bar nebo kuchyň v nastavení Terminálu.": "Nie je nastavená žiadna stanica. Pridaj bar alebo kuchyňu v nastaveniach Terminálu.",
+  "Stanice musí být seznam.": "Stanice musia byť zoznam.",
+  "Stanice musí mít název.": "Stanica musí mať názov.",
+  "Dvě stanice nemůžou mít stejný název.": "Dve stanice nemôžu mať rovnaký názov.",
+  "Přiřazení sekcí musí být objekt.": "Priradenie sekcií musí byť objekt.",
+  "Stanice nenalezena.": "Stanica sa nenašla.",
+  "Bon nenalezen.": "Bon sa nenašiel.",
+  "Chybí stav bonu (done).": "Chýba stav bonu (done)."
 }

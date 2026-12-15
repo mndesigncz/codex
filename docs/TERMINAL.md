@@ -270,6 +270,23 @@ Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, po�
 - **EET**: `celk_trzba` zůstává bez dýška (`bill.total`), viz EET 2.0 a `docs/EET2.md`; dýško se do evidence tržby nikdy nepřičítá.
 - Dávka: `bill.pay` smí nést `received`.
 
+### Kolo 3 — F4: bony, chody a stanice (KDS)
+
+**Datový model.** `terminal_stations (id, team_id, name, kind 'bar'|'kitchen'|null, position, active)` — výchozí „Bar“ a „Kuchyň“ se založí při prvním čtení (`GET /stations`, `GET /state`). Přiřazení sekce menu → stanice: `menu_sections.terminal_station_id` (NULL = výchozí podle názvu sekce: jídlo, dezert, polévka, hlavní … → kuchyň, ostatní → bar; čistá funkce `vychoziDruhStanice`); nevypnutá nastavená stanice vyhrává (`ucinnaStanice`). Položka bez položky v menu (volná) jde na první stanici.
+`terminal_bill_items.course TEXT` (`'1' | '2' | '3' | 'takeaway'`, `null` = bez chodu = 1.), `sent_at` (už existoval) = kdy se položka odeslala. `terminal_bons (id, bill_id, station_id, course, sent_at, sent_by, done_at, done_by)` a `terminal_bon_items (bon_id, item_id, name, qty, modifiers, note, voided)` (kopie řádku v okamžiku odeslání).
+
+| Požadavek | Tělo → odpověď |
+|---|---|
+| `POST /api/terminal/bills/<id>/items` | navíc `course?` (`1`/`2`/`3`/`takeaway`); `PATCH .../items/<itemId>` `{ course }` změní chod (jen neodeslané položce, jinak 409). Chod na řádku účtu: `items[].course`. |
+| `POST /api/terminal/bills/<id>/send` | `{ course? }` → `{ bill, bons, sent }` (`terminal.prodavat`). Bez `course` se pošle 1. chod + položky bez chodu + „s sebou“; `2` / `3` pošle čekající chod později; `all` vše. Vznikne **jeden bon na stanici a chod**. Jeden SQL příkaz (odeslání je atomické a idempotentní: odeslaná položka se podruhé neodešle, opakování vrátí `sent: 0`). Dávka: `bill.send { billUid|billId, course? }`. |
+| `GET /api/terminal/bills/<id>` | položka nese `sentAt` a `bon: { id, stationId, stationName, done } \| null` (stav „odesláno / hotovo“). Snížení množství odeslané položky se na bonu neprojeví (bon je kopie), storno položky ano (`voided`). |
+| `GET /api/terminal/stations` | `{ stations: [{ id, name, kind, position, active }], sections: [{ id, title, boardId, stationId, effectiveStationId }] }` (`terminal.prodavat` nebo `terminal.stanice`). |
+| `PUT /api/terminal/stations` | `{ stations?: [{ id?, name, kind?, active? }] (pořadí = pořadí v poli, nepřišlé stanice se smažou, nebo vypnou, mají-li bony), sections?: { "<sectionId>": stationId \| null } }` → jako GET (`terminal.nastavit`, tarif Pro). |
+| `GET /api/terminal/station/<id>/bons?status=pending\|done\|all&since=<ISO>` | **Obrazovka stanice (KDS)**, `terminal.stanice`: `{ station, bons: [{ id, billId, billName, tableId, tableName, waiter, stationId, course, sentAt, doneAt, doneBy, cancelled, items: [{ id, itemId, name, qty, modifiers, note, voided }] }], serverTime, pending }`. `pending` (výchozí) = nehotové (bony se všemi položkami stornovanými, `cancelled`, v něm nejsou), `done` = hotové za posledních 8 h, `all`. **Polling:** další dotaz s `since = serverTime` vrátí jen bony, které vznikly nebo se změnily (odškrtnutí / vrácení). Bony starší než 3 dny se nevrací. |
+| `PATCH /api/terminal/bons/<id>` | `{ done: boolean }` → `{ bon }`, `terminal.stanice`; `done: false` vrátí bon do fronty, opakování nic nemění. |
+
+`GET /api/terminal/state` navíc nese `stations: [{ id, name, kind }]` (aktivní) a `can.station`. **Oprávnění `terminal.stanice`** („Obrazovka stanice (bar, kuchyň)“): je v bílé listině kiosku (`KIOSK_BILA_LISTINA`), v systémových rolích Majitel / Vedení, Provozní, Barista a Kiosk. Tisk bonu zatím není (jen obrazovka).
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

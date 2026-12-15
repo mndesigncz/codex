@@ -17,7 +17,7 @@ import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka
 import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
-  overMnozstvi, overVolnou, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidDiluRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
+  overMnozstvi, overVolnou, overChod, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidDiluRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
 } from './terminalPravidla';
 import {
   radekHalere, hrubaHalere, rozdelRadekNaDily, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
@@ -100,6 +100,10 @@ export interface PolozkaUctu {
   lineAmount: number | null;
   /** Díl rozdělené položky: pořadí (od 1) a počet dílů při posledním rozdělení; jinak `null`. */
   partNo: number | null; partCount: number | null;
+  /** Chod (F4): `'1' | '2' | '3' | 'takeaway'`, `null` = bez chodu (platí jako 1.). */
+  course: string | null;
+  /** Stav na stanici (jen `GET účtu`): bon, na který byla položka odeslána; `done` = stanice odškrtla hotovo. */
+  bon: { id: number; stationId: number; stationName: string | null; done: boolean } | null;
 }
 
 export interface UcetTvar {
@@ -139,6 +143,7 @@ function mapPolozka(r: any): PolozkaUctu {
     addedAt: iso(r.added_at), sentAt: iso(r.sent_at), lineTotal: 0,
     lineAmount: r.line_amount != null ? Number(r.line_amount) : null,
     partNo: r.part_no != null ? Number(r.part_no) : null, partCount: r.part_count != null ? Number(r.part_count) : null,
+    course: r.course ? String(r.course) : null, bon: null,
   };
   p.lineTotal = radekCelkem(p);
   return p;
@@ -214,6 +219,22 @@ export async function nactiUcet(teamId: number, ref: Ref, n?: NastaveniTerminalu
   const tvar = tvarUctu(b, await polozkyUctu(teamId, Number(b.id)), n ?? await nastaveniTerminalu(teamId));
   // Zaplacený / vrácený účet nese stav evidence v EET (z fronty); u vráceného je to stav vratky.
   if (tvar.status !== 'open') tvar.eet = await eetStavUctu(teamId, tvar.uid, tvar.status === 'void');
+  const odeslane = tvar.items.filter(i => i.sentAt).map(i => i.id);
+  if (odeslane.length) {
+    // Stav položek na stanicích (F4): poslední bon položky a jestli je odškrtnutý. Chyba čtení bonů účet nikdy nerozbije.
+    try {
+      const bony = await sql`
+        SELECT DISTINCT ON (bi.item_id) bi.item_id, bo.id, bo.station_id, bo.done_at, st.name AS station_name
+        FROM terminal_bon_items bi JOIN terminal_bons bo ON bo.id = bi.bon_id AND bo.team_id = bi.team_id
+        LEFT JOIN terminal_stations st ON st.id = bo.station_id AND st.team_id = bo.team_id
+        WHERE bi.team_id = ${teamId} AND bi.item_id = ANY(${odeslane}::int[]) ORDER BY bi.item_id, bo.id DESC` as any[];
+      const poPolozce = new Map(bony.map(x => [Number(x.item_id), x]));
+      for (const i of tvar.items) {
+        const x = poPolozce.get(i.id);
+        if (x) i.bon = { id: Number(x.id), stationId: Number(x.station_id), stationName: x.station_name ?? null, done: x.done_at != null };
+      }
+    } catch { /* bony ještě nejsou (migrace) */ }
+  }
   return tvar;
 }
 
@@ -338,6 +359,8 @@ async function otevrenyUcet(teamId: number, ref: Ref): Promise<{ ok: true; bill:
 }
 
 export interface PridaniVstup {
+  /** Chod řádku (F4): 1, 2, 3, `takeaway`. */
+  course?: unknown;
   uid?: unknown; menuItemId?: unknown; variantId?: unknown; modifierIds?: unknown; qty?: unknown; note?: unknown;
   source?: 'terminal' | 'guest';
   /** Volná položka (S6): název a cena zadané obsluhou; product_id `x:volna`. */
@@ -405,13 +428,16 @@ export async function pridejPolozku(teamId: number, userId: number | null, ref: 
     p = r.polozka;
   }
   const zdroj = v.source === 'guest' ? 'guest' : 'terminal';
+  const chod = overChod(v.course);
+  if (!chod.ok) return { ok: false, status: 400, error: chod.error };
+  const course = chod.chod;
   // Jeden příkaz: verze účtu se zvedne jen u OTEVŘENÉHO účtu (zámek) a jen potom se vloží položka. Účet zaplacený
   // mezitím položku nepřijme (0 řádků), nic nezůstane viset na zaplaceném účtu.
   const vlozeno = await sql`
     WITH b AS (UPDATE terminal_bills SET version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' RETURNING id)
-    INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, added_by, source)
+    INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, added_by, source, course)
     SELECT ${teamId}::int, b.id, ${uid}::uuid, ${p.menuItemId}::int, ${p.variantId}::int, ${p.productId}::text, ${p.name}::text, ${p.unitPrice}::numeric, ${qty}::numeric,
-           ${JSON.stringify(p.modifiers)}::jsonb, ${text(v.note, 200) || null}::text, ${p.vatRate}::numeric, ${userId}::int, ${zdroj}::text
+           ${JSON.stringify(p.modifiers)}::jsonb, ${text(v.note, 200) || null}::text, ${p.vatRate}::numeric, ${userId}::int, ${zdroj}::text, ${course}::text
     FROM b
     ON CONFLICT (team_id, uid) DO NOTHING RETURNING id` as any[];
   if (!vlozeno.length) {
@@ -423,7 +449,7 @@ export async function pridejPolozku(teamId: number, userId: number | null, ref: 
   return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))!, duplicate: false };
 }
 
-export interface UpravaPolozky { qty?: unknown; note?: unknown; discountPct?: unknown; void?: unknown; reason?: unknown }
+export interface UpravaPolozky { qty?: unknown; note?: unknown; discountPct?: unknown; void?: unknown; reason?: unknown; course?: unknown }
 export interface Prava { storno?: boolean; sleva?: boolean; presun?: boolean }
 
 /**
@@ -463,6 +489,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
       RETURNING id` as any[];
     if (!rows.length) return prohra(pol => pol.status === 'void');
     await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
+    if (r.sent_at) await sql`UPDATE terminal_bon_items SET voided = TRUE WHERE team_id = ${teamId} AND item_id = ${itemId}`.catch(() => undefined);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
@@ -484,6 +511,13 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
   }
   const nastavNote = v.note !== undefined;
   const note = nastavNote ? (text(v.note, 200) || null) : null;
+  let nastavChod = false; let chod: string | null = null;
+  if (v.course !== undefined) {
+    const c = overChod(v.course);
+    if (!c.ok) return { ok: false, status: 400, error: c.error };
+    if (r.sent_at) return { ok: false, status: 409, error: 'Položka už byla odeslána na stanici, chod nejde změnit.' };
+    nastavChod = true; chod = c.chod;
+  }
   let nastavSlevu = false; let sleva: number | null = null;
   if (v.discountPct !== undefined) {
     if (!prava.sleva) return { ok: false, status: 403, error: 'Na slevu nemáš oprávnění.', code: 'needs_approval', akce: 'sleva' };
@@ -491,7 +525,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     if (sleva != null && (!Number.isFinite(sleva) || sleva < 0 || sleva > 100)) return { ok: false, status: 400, error: 'Sleva musí být 0 až 100 %.' };
     nastavSlevu = true;
   }
-  if (druh === 'beze-zmeny' && !nastavNote && !nastavSlevu) return hotovo();
+  if (druh === 'beze-zmeny' && !nastavNote && !nastavSlevu && !nastavChod) return hotovo();
   const nastavQty = druh !== 'beze-zmeny';
 
   // 2) jeden příkaz (zámek účtu + změna řádku); snížení množství k tomu přidá stornovaný řádek s rozdílem
@@ -503,6 +537,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
       u AS (
         UPDATE terminal_bill_items SET qty = ${novaQty}::numeric,
           note = CASE WHEN ${nastavNote}::boolean THEN ${note}::text ELSE note END,
+          course = CASE WHEN ${nastavChod}::boolean THEN ${chod}::text ELSE course END,
           discount_pct = CASE WHEN ${nastavSlevu}::boolean THEN ${sleva}::numeric ELSE discount_pct END
         WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active' AND qty = ${staraQty}::numeric AND EXISTS (SELECT 1 FROM b)
         RETURNING team_id, bill_id, menu_item_id, variant_id, product_id, name, unit_price, modifiers, note, vat_rate, discount_pct, added_by, added_at, source)
@@ -518,6 +553,7 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
       UPDATE terminal_bill_items SET
         qty = CASE WHEN ${nastavQty}::boolean THEN ${novaQty}::numeric ELSE qty END,
         note = CASE WHEN ${nastavNote}::boolean THEN ${note}::text ELSE note END,
+        course = CASE WHEN ${nastavChod}::boolean THEN ${chod}::text ELSE course END,
         discount_pct = CASE WHEN ${nastavSlevu}::boolean THEN ${sleva}::numeric ELSE discount_pct END
       WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active' AND qty = ${staraQty}::numeric AND EXISTS (SELECT 1 FROM b)
       RETURNING id` as any[];
@@ -558,6 +594,7 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
       return UCET_NEOTEVREN;
     }
     await audit(teamId, userId, 'terminal.storno_uctu', 'terminal_bill', id, reason);
+    await sql`UPDATE terminal_bon_items SET voided = TRUE WHERE team_id = ${teamId} AND item_id IN (SELECT id FROM terminal_bill_items WHERE team_id = ${teamId} AND bill_id = ${id})`.catch(() => undefined);
     return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
   }
   const nastavName = v.name !== undefined; const name = nastavName ? (text(v.name, 60) || null) : null;
@@ -728,8 +765,8 @@ export async function presunNaUcet(teamId: number, userId: number, ref: Ref, v: 
       const novyUid = uidRozdelenehoRadku(teamId, op, String(puvodni.uid));
       const zbyva = Math.round((puvodni.qty - m.qty) * 1000) / 1000;
       writes.push(sql`
-        INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, discount_pct, added_by, added_at, source)
-        SELECT team_id, ${cilId}::int, ${novyUid}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${m.qty}::numeric, modifiers, note, vat_rate, discount_pct, added_by, added_at, source
+        INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, discount_pct, added_by, added_at, sent_at, source, course)
+        SELECT team_id, ${cilId}::int, ${novyUid}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${m.qty}::numeric, modifiers, note, vat_rate, discount_pct, added_by, added_at, sent_at, source, course
         FROM terminal_bill_items
         WHERE id = ${m.zdrojId} AND team_id = ${teamId} AND bill_id = ${zdrojId} AND status = 'active'
           AND EXISTS (SELECT 1 FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${op}::uuid AND token = ${token})
@@ -826,9 +863,9 @@ export async function rozdelPolozku(teamId: number, userId: number | null, ref: 
   for (let i = 1; i < n; i++) {
     writes.push(sql`
       INSERT INTO terminal_bill_items (team_id, bill_id, uid, menu_item_id, variant_id, product_id, name, unit_price, qty, modifiers, note, vat_rate, discount_pct,
-                                       added_by, added_at, sent_at, source, line_amount, part_no, part_count)
+                                       added_by, added_at, sent_at, source, line_amount, part_no, part_count, course)
       SELECT team_id, bill_id, ${uidDiluRadku(teamId, opUid, String(r.uid), i)}::uuid, menu_item_id, variant_id, product_id, name, unit_price, ${roz.dily[i].qty}::numeric,
-             modifiers, note, vat_rate, discount_pct, added_by, added_at, sent_at, source, ${naKoruny(roz.dily[i].castkaH)}::numeric, ${i + 1}::int, ${n}::int
+             modifiers, note, vat_rate, discount_pct, added_by, added_at, sent_at, source, ${naKoruny(roz.dily[i].castkaH)}::numeric, ${i + 1}::int, ${n}::int, course
       FROM terminal_bill_items
       WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'active'
         AND EXISTS (SELECT 1 FROM terminal_ops WHERE team_id = ${teamId} AND uid = ${opUid}::uuid AND token = ${token})

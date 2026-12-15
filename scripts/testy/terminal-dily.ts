@@ -1,7 +1,7 @@
 // Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
 import type { Testy } from './_testy.ts';
 import { spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
-import { uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
+import { overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
 export default function ({ eq, ok }: Testy) {
   const r3 = rozdelRadekNaDily(1, 12000, 3);
@@ -56,4 +56,26 @@ export default function ({ eq, ok }: Testy) {
   eq('dýško hotově: hotovost celkem = přijato, vrátit 0', [s.hotoveCelkem, vratit(200, s.hotoveCelkem).zmena], [200, 0]);
   const q = spocitejUhradu({ total: 187.4, method: 'qr', tip: 12.6, rezim: 'nearest' });
   eq('dýško QR: v QR je účet + dýško, účtovaná částka bez dýška', [q.qrCelkem, q.uctovano, q.spropitne], [200, 187.4, 12.6]);
+
+  // F4: chody a stanice.
+  eq('chod: prázdný = bez chodu', overChod(''), { ok: true, chod: null });
+  eq('chod: číslo 2', overChod(2), { ok: true, chod: '2' });
+  eq('chod: s sebou', overChod('s sebou'), { ok: true, chod: 'takeaway' });
+  eq('chod: 4 není chod', overChod(4).ok, false);
+  eq('odeslání: bez volby 1. chod a s sebou', chodyKOdeslani(undefined), { ok: true, chody: ['1', 'takeaway'] });
+  eq('odeslání: čekající 2. chod', chodyKOdeslani(2), { ok: true, chody: ['2'] });
+  eq('odeslání: all', chodyKOdeslani('all'), { ok: true, chody: ['1', '2', '3', 'takeaway'] });
+  eq('odeslání: nesmysl', chodyKOdeslani('x').ok, false);
+  eq('stanice: Jídlo → kuchyň', vychoziDruhStanice('Jídlo'), 'kitchen');
+  eq('stanice: Hlavní chody (s diakritikou) → kuchyň', vychoziDruhStanice('Hlavní chody'), 'kitchen');
+  eq('stanice: Dezerty → kuchyň', vychoziDruhStanice('Dezerty'), 'kitchen');
+  eq('stanice: Čaje → bar', vychoziDruhStanice('Čaje'), 'bar');
+  eq('stanice: Káva → bar', vychoziDruhStanice('Káva'), 'bar');
+  eq('stanice: Nealko → bar', vychoziDruhStanice('Nealko'), 'bar');
+  const st = [{ id: 1, kind: 'bar', active: true }, { id: 2, kind: 'kitchen', active: true }];
+  eq('účinná stanice: nastavená vyhrává', ucinnaStanice({ title: 'Jídlo', stationId: 1 }, st), 1);
+  eq('účinná stanice: výchozí podle názvu', ucinnaStanice({ title: 'Jídlo', stationId: null }, st), 2);
+  eq('účinná stanice: vypnutá nastavená padá na výchozí', ucinnaStanice({ title: 'Čaje', stationId: 9 }, st), 1);
+  eq('účinná stanice: bez kuchyně první aktivní', ucinnaStanice({ title: 'Jídlo', stationId: null }, [{ id: 5, kind: 'bar', active: true }]), 5);
+  eq('účinná stanice: žádná aktivní', ucinnaStanice({ title: 'Jídlo', stationId: null }, [{ id: 5, kind: 'bar', active: false }]), null);
 }

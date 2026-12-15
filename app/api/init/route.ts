@@ -1617,6 +1617,50 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_team_uid ON terminal_cash_moves (team_id, uid)`);
     await ddl(sql`DROP INDEX IF EXISTS terminal_cash_moves_uid`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
+    // F4: stanice (bar, kuchyň), chody a bony. Stanice sekce menu: menu_sections.terminal_station_id (NULL = výchozí podle názvu sekce).
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_stations (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT TRUE
+      )`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_stations_team_name ON terminal_stations (team_id, lower(name))`);
+    await ddl(sql`ALTER TABLE menu_sections ADD COLUMN IF NOT EXISTS terminal_station_id INTEGER`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS course TEXT`);
+    // F5: obsluha účtu (kdo stůl obsluhuje) a počet hostů.
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS waiter_id INTEGER`);
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS guests INTEGER`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bons (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bill_id INTEGER NOT NULL,
+        station_id INTEGER NOT NULL,
+        course TEXT NOT NULL DEFAULT '1',
+        sent_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        sent_by INTEGER,
+        done_at TIMESTAMP,
+        done_by INTEGER
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bons_team_station ON terminal_bons (team_id, station_id, sent_at)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bons_team_bill ON terminal_bons (team_id, bill_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bon_items (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bon_id INTEGER NOT NULL,
+        item_id INTEGER,
+        name TEXT NOT NULL,
+        qty NUMERIC(10,3) NOT NULL DEFAULT 1,
+        modifiers JSONB NOT NULL DEFAULT '[]',
+        note TEXT,
+        voided BOOLEAN NOT NULL DEFAULT FALSE
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_bon ON terminal_bon_items (team_id, bon_id)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_item ON terminal_bon_items (team_id, item_id)`);
     // F2: pořadí skupin výběru u položky (víc rozměrů výběru) a varianty jako samostatné dlaždice.
     await ddl(sql`ALTER TABLE menu_item_modifier_groups ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`);
     await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variants_as_tiles BOOLEAN NOT NULL DEFAULT FALSE`);
