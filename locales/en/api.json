@@ -336,5 +336,11 @@
   "Přiřazení sekcí musí být objekt.": "The section assignment must be an object.",
   "Stanice nenalezena.": "Station not found.",
   "Bon nenalezen.": "Ticket not found.",
-  "Chybí stav bonu (done).": "The ticket status (done) is missing."
+  "Chybí stav bonu (done).": "The ticket status (done) is missing.",
+  "Počet hostů musí být 0 až 99.": "The number of guests must be 0 to 99.",
+  "Obsluha nenalezena.": "Waiter not found.",
+  "Stoly musí být seznam.": "Tables must be a list.",
+  "Některý ze stolů už má jiný otevřený účet.": "One of the tables already has another open bill.",
+  "Místnosti musí být seznam.": "Rooms must be a list.",
+  "Místnost potřebuje jméno.": "A room needs a name."
 }

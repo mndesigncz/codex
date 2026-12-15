@@ -149,7 +149,7 @@ export const TYMOVE_TABULKY = [
   'receipts', 'announcements', 'time_off_requests', 'orders', 'suggestions', 'shift_reviews', 'billing_interest', 'share_links',
   'menu_boards', 'shift_review_items', 'stocktakes', 'suppliers', 'rewards_catalog', 'reward_redemptions', 'wage_adjustments', 'point_awards', 'team_members', 'roles',
   'role_upravy', 'polls', 'audit_log', 'events', 'pos_connections', 'pos_product_map', 'pos_sales', 'pos_processed_bills',
-  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops', 'terminal_stations', 'terminal_bons', 'terminal_bon_items',
+  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops', 'terminal_stations', 'terminal_rooms', 'terminal_bill_tables', 'terminal_bons', 'terminal_bon_items',
   'eet_certificates', 'eet_records',
   'menu_item_variants', 'menu_modifier_groups', 'menu_modifiers', 'menu_item_modifier_groups', 'item_recipes', 'purchase_flags', 'client_profiles', 'client_tables',
   'client_memberships', 'client_reservations', 'client_orders', 'client_coupons', 'client_coupon_claims', 'client_loyalty_ledger',

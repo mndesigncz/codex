@@ -1,6 +1,7 @@
 // Terminál kolo 3 (F1): rozdělení položky na N dílů — množství 1/N, peníze v haléřích, zbytek na prvním dílu.
 import type { Testy } from './_testy.ts';
 import { spropitneZPrijate, spocitejUhradu, vratit, rozdelRadekNaDily, radekHalere, radekCelkem, souhrnUctu, hrubaHalere, naHalere } from '../../lib/terminalUcet.ts';
+import { normalizujStul, formaStolu, mapShapeZFormy, slouceneStoly } from '../../lib/terminalPlan.ts';
 import { overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
 
 export default function ({ eq, ok }: Testy) {
@@ -78,4 +79,18 @@ export default function ({ eq, ok }: Testy) {
   eq('účinná stanice: vypnutá nastavená padá na výchozí', ucinnaStanice({ title: 'Čaje', stationId: 9 }, st), 1);
   eq('účinná stanice: bez kuchyně první aktivní', ucinnaStanice({ title: 'Jídlo', stationId: null }, [{ id: 5, kind: 'bar', active: true }]), 5);
   eq('účinná stanice: žádná aktivní', ucinnaStanice({ title: 'Jídlo', stationId: null }, [{ id: 5, kind: 'bar', active: false }]), null);
+
+  // F5: plán stolů.
+  eq('tvar: nový form vyhrává', formaStolu('square', 'circle', 4), 'square');
+  eq('tvar: starý circle = kulatý', formaStolu(null, 'circle', 4), 'round');
+  eq('tvar: starý rect = obdélník', formaStolu(null, 'rect', 2), 'rect');
+  eq('tvar: bez údaje podle kapacity', [formaStolu(null, null, 2), formaStolu(null, null, 6)], ['round', 'rect']);
+  eq('tvar: pro veřejný půdorys kulatý = circle, jinak rect', [mapShapeZFormy('round'), mapShapeZFormy('square'), mapShapeZFormy('rect')], ['circle', 'rect', 'rect']);
+  const stul1 = normalizujStul({ name: '  Stůl   7 ', seats: 99, roomId: '3', form: 'square', x: 150, y: -5, w: 1, h: 99, rot: -90 });
+  eq('stůl: jméno, kapacita a rozsahy se ořežou', stul1.ok && [stul1.stul.name, stul1.stul.seats, stul1.stul.roomId, stul1.stul.x, stul1.stul.y, stul1.stul.w, stul1.stul.h, stul1.stul.rot], ['Stůl 7', 40, 3, 98, 2, 4, 60, 270]);
+  eq('stůl: nový bez jména nejde', normalizujStul({ seats: 2 }).ok, false);
+  eq('stůl: existující bez jména projde', normalizujStul({ id: 4, seats: 2 }).ok, true);
+  eq('stůl: nesmysl v souřadnicích je null', normalizujStul({ name: 'A', x: 'abc' }).ok && (normalizujStul({ name: 'A', x: 'abc' }) as any).stul.x, null);
+  eq('spojení: duplicity a nesmysly pryč', slouceneStoly([3, '3', 5, 'x', -1, 7]), [3, 5, 7]);
+  eq('spojení: není seznam', slouceneStoly('3'), null);
 }

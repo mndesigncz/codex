@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       sell: true, storno: kdo.prava.storno, discount: kdo.prava.sleva, move: kdo.prava.presun,
       cash: kdo.prava.pokladna, settings: o.has('terminal.nastavit'),
       prices: o.has('menu.ceny'), soldOut: o.has('menu.vyprodano'), editMenu: o.has('menu.upravit'),
-      station: o.has('terminal.stanice'),
+      station: o.has('terminal.stanice'), floorplan: o.has('stoly.upravit'),
     },
   });
 }

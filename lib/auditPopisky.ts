@@ -163,6 +163,8 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'terminal.sleva': 'Sleva v Terminálu',
   'terminal.odeslano': 'Odesláno na stanici v Terminálu',
   'terminal.stanice_nastaveni': 'Nastavení stanic v Terminálu',
+  'terminal.plan_stolu': 'Plán stolů a místností v Terminálu upraven',
+  'terminal.spojeni_stolu': 'Stoly spojeny na jeden účet v Terminálu',
   'terminal.rozdeleni_polozky': 'Položka rozdělena na díly v Terminálu',
   'menu.polozka_pridana': 'Položka přidána do menu z Terminálu',
   'terminal.schvaleni': 'Schválení vedoucím v Terminálu',

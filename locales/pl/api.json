@@ -336,5 +336,11 @@
   "Přiřazení sekcí musí být objekt.": "Przypisanie sekcji musi być obiektem.",
   "Stanice nenalezena.": "Nie znaleziono stanowiska.",
   "Bon nenalezen.": "Nie znaleziono bonu.",
-  "Chybí stav bonu (done).": "Brak stanu bonu (done)."
+  "Chybí stav bonu (done).": "Brak stanu bonu (done).",
+  "Počet hostů musí být 0 až 99.": "Liczba gości musi wynosić od 0 do 99.",
+  "Obsluha nenalezena.": "Nie znaleziono obsługi.",
+  "Stoly musí být seznam.": "Stoły muszą być listą.",
+  "Některý ze stolů už má jiný otevřený účet.": "Któryś ze stolików ma już inny otwarty rachunek.",
+  "Místnosti musí být seznam.": "Sale muszą być listą.",
+  "Místnost potřebuje jméno.": "Sala potrzebuje nazwy."
 }

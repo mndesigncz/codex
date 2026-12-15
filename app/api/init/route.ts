@@ -1630,6 +1630,27 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_stations_team_name ON terminal_stations (team_id, lower(name))`);
     await ddl(sql`ALTER TABLE menu_sections ADD COLUMN IF NOT EXISTS terminal_station_id INTEGER`);
     await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS course TEXT`);
+    // F5: místnosti a plán stolů (tvar stolu `terminal_form` = round|square|rect; `map_shape` zůstává pro veřejný půdorys).
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_rooms (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        plan JSONB
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_rooms_team ON terminal_rooms (team_id, position)`);
+    await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS room_id INTEGER`);
+    await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS terminal_form TEXT`);
+    // Účet na víc stolech (spojené stoly): hlavní stůl je `terminal_bills.table_id`, ostatní tady.
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bill_tables (
+        team_id INTEGER NOT NULL,
+        bill_id INTEGER NOT NULL,
+        table_id INTEGER NOT NULL,
+        PRIMARY KEY (bill_id, table_id)
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bill_tables_team ON terminal_bill_tables (team_id, table_id)`);
     // F5: obsluha účtu (kdo stůl obsluhuje) a počet hostů.
     await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS waiter_id INTEGER`);
     await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS guests INTEGER`);

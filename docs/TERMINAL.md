@@ -287,6 +287,15 @@ Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, po�
 
 `GET /api/terminal/state` navíc nese `stations: [{ id, name, kind }]` (aktivní) a `can.station`. **Oprávnění `terminal.stanice`** („Obrazovka stanice (bar, kuchyň)“): je v bílé listině kiosku (`KIOSK_BILA_LISTINA`), v systémových rolích Majitel / Vedení, Provozní, Barista a Kiosk. Tisk bonu zatím není (jen obrazovka).
 
+### Kolo 3 — F5: místnosti, plán stolů, spojení stolů, hosté a obsluha
+
+**Datový model.** `terminal_rooms (id, team_id, name, position, plan JSONB)` (volitelný vlastní půdorys místnosti, stejný tvar jako `lib/floorplan.ts`); `client_tables` navíc `room_id`, `terminal_form` (`round`|`square`|`rect`; starší `map_shape` `circle`|`rect` zůstává pro veřejný půdorys a hostovské menu, při uložení z editoru Terminálu se přepíše podle tvaru), velikost `map_w`/`map_h`, `map_rot` (0–359), `seats`. `terminal_bill_tables (bill_id, table_id)` = přidružené stoly účtu (spojené stoly); hlavní stůl je `terminal_bills.table_id`. `terminal_bills.guests` (počet hostů 0–99), `terminal_bills.waiter_id` (obsluha účtu = člen podniku; bez něj platí ten, kdo účet otevřel).
+
+- `GET /api/terminal/state`: `rooms: [{ id, name, position }]`; každý stůl nově `roomId`, `form` (`round`|`square`|`rect`) vedle dosavadního `shape` (`circle`|`rect`, **zůstává kvůli dnešnímu tabletu**), `mapW`/`mapH`/`rot`, `seats`. Účet, který obsazuje víc stolů, se počítá u **každého** z nich (`bills`, `total`, `since`). Otevřený účet (`bills[]`) nese `guests`, `waiterId`, `waiterName`, `tableIds`. `can.floorplan` = jednající má `stoly.upravit`.
+- **Účet (`bill`)** navíc: `guests`, `waiterId`, `waiterName`, `tableIds` (hlavní stůl první), `tableNames`.
+- `POST /api/terminal/bills` navíc `guests?`, `waiterId?`. `PATCH /api/terminal/bills/<id>`: `guests` (0–99 nebo `null`), `waiterId` (člen podniku nebo `null`), `tableIds: [..]` = **spojení stolů** (první je hlavní; stoly musí patřit podniku a nesmí mít jiný otevřený účet, jinak 409; prázdné pole stoly odpojí; přesun `tableId` spojení zruší). Audit `terminal.spojeni_stolu`.
+- **Editor plánu**: `GET /api/terminal/floorplan` → `{ rooms: [{ id, name, position, plan }], tables: [{ id, name, seats, roomId, form, mapX, mapY, mapW, mapH, rot, active }] }` (`terminal.prodavat` nebo `stoly.upravit`; i vypnuté stoly). `PUT /api/terminal/floorplan` — **hromadné uložení** (`stoly.upravit`, tarif Pro): `{ rooms?: [{ id?, key?, name, plan? }], tables?: [{ id?, name, seats, roomId?, roomKey?, form, x, y, w, h, rot, active? }] }`. Místnosti se řadí podle pořadí v poli, chybějící se smažou (jejich stoly zůstanou bez místnosti), `key` u nové místnosti dovolí odkázat se na ni ze stolu (`roomKey`). Stoly se **nemažou, jen vypínají** (`active: false`), nový stůl dostane tajný kód pro QR. Souřadnice `x`/`y` jsou středy v % plánu (2–98), `w`/`h` 4–60 %, `rot` 0–359, `seats` 1–40. Odpověď: totéž co GET + `saved: { rooms, tables }`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

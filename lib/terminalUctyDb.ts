@@ -14,6 +14,7 @@ import { cenaZDb } from './cena';
 import { audit } from './audit';
 import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka } from './terminalKatalog';
+import { formaStolu, slouceneStoly, type FormaStolu } from './terminalPlan';
 import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
 import {
@@ -113,6 +114,8 @@ export interface UcetTvar {
   status: 'open' | 'paid' | 'void'; number: number | null; openedAt: string | null; openedBy: number | null; openedByName: string | null;
   paidAt: string | null; note: string | null; customerId: number | null; splitFrom: number | null;
   discountPct: number | null; discountAmount: number | null;
+  /** Počet hostů u účtu (F5), obsluha účtu a spojené stoly (hlavní stůl první). */
+  guests: number | null; waiterId: number | null; waiterName: string | null; tableIds: number[]; tableNames: string[];
   method: string | null; cashAmount: number | null; qrAmount: number | null; tendered: number | null; tip: number; rounding: number; change: number | null;
   receiptToken: string | null;
   items: PolozkaUctu[];
@@ -176,6 +179,9 @@ export function tvarUctu(bill: any, itemRows: any[], n: NastaveniTerminalu): Uce
     paidAt: iso(bill.paid_at), note: bill.note ?? null, customerId: bill.customer_id != null ? Number(bill.customer_id) : null,
     splitFrom: bill.split_from != null ? Number(bill.split_from) : null,
     discountPct: bill.discount_pct != null ? Number(bill.discount_pct) : null, discountAmount: bill.discount_amount != null ? Number(bill.discount_amount) : null,
+    guests: bill.guests != null ? Number(bill.guests) : null, waiterId: bill.waiter_id != null ? Number(bill.waiter_id) : null, waiterName: bill.waiter_name ?? null,
+    tableIds: [...(bill.table_id != null ? [Number(bill.table_id)] : []), ...(Array.isArray(bill.extra_tables) ? bill.extra_tables.map(Number) : [])],
+    tableNames: [...(bill.table_name ? [String(bill.table_name)] : []), ...(Array.isArray(bill.extra_table_names) ? bill.extra_table_names.map(String) : [])],
     method: bill.method ?? null, cashAmount: bill.cash_amount != null ? Number(bill.cash_amount) : null,
     qrAmount: bill.qr_amount != null ? Number(bill.qr_amount) : null, tendered,
     tip: cislo(bill.tip), rounding: cislo(bill.rounding),
@@ -191,7 +197,10 @@ export function tvarUctu(bill: any, itemRows: any[], n: NastaveniTerminalu): Uce
 async function radekUctu(teamId: number, ref: Ref): Promise<any | null> {
   if (ref.id != null && Number.isInteger(Number(ref.id))) {
     const [b] = await sql`
-      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name FROM terminal_bills b
+      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name,
+        (SELECT name FROM users w WHERE w.id = b.waiter_id) AS waiter_name,
+        (SELECT COALESCE(array_agg(bt.table_id ORDER BY bt.table_id), '{}') FROM terminal_bill_tables bt WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_tables,
+        (SELECT COALESCE(array_agg(c2.name ORDER BY c2.id), '{}') FROM terminal_bill_tables bt JOIN client_tables c2 ON c2.id = bt.table_id AND c2.team_id = bt.team_id WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_table_names FROM terminal_bills b
       LEFT JOIN client_tables ct ON ct.id = b.table_id AND ct.team_id = b.team_id
       LEFT JOIN users u ON u.id = b.opened_by
       WHERE b.team_id = ${teamId} AND b.id = ${Number(ref.id)}` as any[];
@@ -199,7 +208,10 @@ async function radekUctu(teamId: number, ref: Ref): Promise<any | null> {
   }
   if (jeUuid(ref.uid)) {
     const [b] = await sql`
-      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name FROM terminal_bills b
+      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name,
+        (SELECT name FROM users w WHERE w.id = b.waiter_id) AS waiter_name,
+        (SELECT COALESCE(array_agg(bt.table_id ORDER BY bt.table_id), '{}') FROM terminal_bill_tables bt WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_tables,
+        (SELECT COALESCE(array_agg(c2.name ORDER BY c2.id), '{}') FROM terminal_bill_tables bt JOIN client_tables c2 ON c2.id = bt.table_id AND c2.team_id = bt.team_id WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_table_names FROM terminal_bills b
       LEFT JOIN client_tables ct ON ct.id = b.table_id AND ct.team_id = b.team_id
       LEFT JOIN users u ON u.id = b.opened_by
       WHERE b.team_id = ${teamId} AND b.uid = ${ref.uid}::uuid` as any[];
@@ -244,7 +256,10 @@ export async function nactiUctyHromadne(teamId: number, ids: number[], n?: Nasta
   const nast = n ?? await nastaveniTerminalu(teamId);
   const [uctyRows, polozkyRows] = await Promise.all([
     sql`
-      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name FROM terminal_bills b
+      SELECT b.*, ct.name AS table_name, u.name AS opened_by_name,
+        (SELECT name FROM users w WHERE w.id = b.waiter_id) AS waiter_name,
+        (SELECT COALESCE(array_agg(bt.table_id ORDER BY bt.table_id), '{}') FROM terminal_bill_tables bt WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_tables,
+        (SELECT COALESCE(array_agg(c2.name ORDER BY c2.id), '{}') FROM terminal_bill_tables bt JOIN client_tables c2 ON c2.id = bt.table_id AND c2.team_id = bt.team_id WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_table_names FROM terminal_bills b
       LEFT JOIN client_tables ct ON ct.id = b.table_id AND ct.team_id = b.team_id
       LEFT JOIN users u ON u.id = b.opened_by
       WHERE b.team_id = ${teamId} AND b.id = ANY(${ids}::int[])` as Promise<any[]>,
@@ -260,21 +275,28 @@ export async function nactiUctyHromadne(teamId: number, ids: number[], n?: Nasta
 
 export interface StavStolu {
   id: number; name: string; seats: number; mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; shape: string | null; rot: number | null;
+  /** Místnost a nový tvar stolu (`round`|`square`|`rect`); `shape` zůstává starý (`circle`|`rect`) pro dnešní tablet. */
+  roomId: number | null; form: FormaStolu;
   bills: number; total: number; since: string | null;
 }
 export interface StavUctu {
   id: number; uid: string; tableId: number | null; tableName: string | null; name: string | null; openedAt: string | null; openedByName: string | null;
   total: number; items: number; guestItems: number; customerId: number | null;
+  guests: number | null; waiterId: number | null; waiterName: string | null; tableIds: number[];
 }
 
 /** Stoly se souhrnem otevřených účtů + seznam otevřených účtů (obrazovka Stoly). */
-export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu[]; bills: StavUctu[] }> {
+export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu[]; bills: StavUctu[]; rooms: { id: number; name: string; position: number }[] }> {
   const n = await nastaveniTerminalu(teamId);
   const tables = await sql`
-    SELECT id, name, seats, map_x, map_y, map_w, map_h, map_shape, map_rot FROM client_tables
+    SELECT id, name, seats, map_x, map_y, map_w, map_h, map_shape, map_rot, room_id, terminal_form FROM client_tables
     WHERE team_id = ${teamId} AND active = TRUE ORDER BY position, id` as any[];
+  const mistnostiRows = await sql`SELECT id, name, position FROM terminal_rooms WHERE team_id = ${teamId} ORDER BY position, id` as any[];
   const bills = await sql`
-    SELECT b.*, ct.name AS table_name, u.name AS opened_by_name FROM terminal_bills b
+    SELECT b.*, ct.name AS table_name, u.name AS opened_by_name,
+        (SELECT name FROM users w WHERE w.id = b.waiter_id) AS waiter_name,
+        (SELECT COALESCE(array_agg(bt.table_id ORDER BY bt.table_id), '{}') FROM terminal_bill_tables bt WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_tables,
+        (SELECT COALESCE(array_agg(c2.name ORDER BY c2.id), '{}') FROM terminal_bill_tables bt JOIN client_tables c2 ON c2.id = bt.table_id AND c2.team_id = bt.team_id WHERE bt.bill_id = b.id AND bt.team_id = b.team_id) AS extra_table_names FROM terminal_bills b
     LEFT JOIN client_tables ct ON ct.id = b.table_id AND ct.team_id = b.team_id
     LEFT JOIN users u ON u.id = b.opened_by
     WHERE b.team_id = ${teamId} AND b.status = 'open' ORDER BY b.opened_at, b.id` as any[];
@@ -296,10 +318,13 @@ export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu
       name: b.name ?? null, openedAt: iso(b.opened_at), openedByName: b.opened_by_name ?? null,
       total: souhrnZ(b, pol, n).total, items: pol.length, guestItems: hostPocet.get(Number(b.id)) ?? 0,
       customerId: b.customer_id != null ? Number(b.customer_id) : null,
+      guests: b.guests != null ? Number(b.guests) : null, waiterId: b.waiter_id != null ? Number(b.waiter_id) : null, waiterName: b.waiter_name ?? null,
+      tableIds: [...(b.table_id != null ? [Number(b.table_id)] : []), ...(Array.isArray(b.extra_tables) ? b.extra_tables.map(Number) : [])],
     };
   });
   const poStolu = new Map<number, StavUctu[]>();
-  for (const u of uctyOut) if (u.tableId != null) (poStolu.get(u.tableId) ?? poStolu.set(u.tableId, []).get(u.tableId)!).push(u);
+  // Spojené stoly: účet obsazuje hlavní i přidružené stoly.
+  for (const u of uctyOut) for (const tid of u.tableIds) (poStolu.get(tid) ?? poStolu.set(tid, []).get(tid)!).push(u);
   return {
     tables: tables.map(t => {
       const u = poStolu.get(Number(t.id)) ?? [];
@@ -308,10 +333,12 @@ export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu
         mapX: t.map_x != null ? Number(t.map_x) : null, mapY: t.map_y != null ? Number(t.map_y) : null,
         mapW: t.map_w != null ? Number(t.map_w) : null, mapH: t.map_h != null ? Number(t.map_h) : null,
         shape: t.map_shape ?? null, rot: t.map_rot != null ? Number(t.map_rot) : null,
+        roomId: t.room_id != null ? Number(t.room_id) : null, form: formaStolu(t.terminal_form, t.map_shape, Number(t.seats) || 0),
         bills: u.length, total: naKoruny(u.reduce((s, x) => s + naHalere(x.total), 0)), since: u.length ? u[0].openedAt : null,
       };
     }),
     bills: uctyOut,
+    rooms: mistnostiRows.map(r => ({ id: Number(r.id), name: String(r.name), position: Number(r.position) || 0 })),
   };
 }
 
@@ -335,15 +362,22 @@ const POLOZKA_ZMENENA: Chyba = { ok: false, status: 409, error: 'Položka se mez
  * Otevře účet (idempotentně podle uid, jedinečného v rámci podniku). Opakované volání se stejným uid vrátí ten samý účet.
  * `interni.splitFrom` nastavuje jen server (rozdělení účtu); z těla požadavku se nikdy nebere.
  */
-export async function otevriUcet(teamId: number, userId: number | null, v: { uid?: unknown; tableId?: unknown; name?: unknown }, interni: { splitFrom?: number | null } = {}): Promise<{ ok: true; bill: UcetTvar; existed: boolean } | Chyba> {
+export async function otevriUcet(teamId: number, userId: number | null, v: { uid?: unknown; tableId?: unknown; name?: unknown; guests?: unknown; waiterId?: unknown }, interni: { splitFrom?: number | null } = {}): Promise<{ ok: true; bill: UcetTvar; existed: boolean } | Chyba> {
   const uid = jeUuid(v.uid) ? v.uid : null;
   if (!uid) return { ok: false, status: 400, error: 'Chybí identifikátor účtu (uid).' };
   const tableId = v.tableId == null || v.tableId === '' ? null : Number(v.tableId);
   if (tableId != null && (!Number.isInteger(tableId) || !(await stulPatriPodniku(teamId, tableId)))) return { ok: false, status: 404, error: 'Stůl nenalezen.' };
   const jmeno = text(v.name, 60) || null;
+  const hoste = v.guests == null || v.guests === '' ? null : Number(v.guests);
+  if (hoste != null && (!Number.isInteger(hoste) || hoste < 0 || hoste > 99)) return { ok: false, status: 400, error: 'Počet hostů musí být 0 až 99.' };
+  const obsluha = v.waiterId == null || v.waiterId === '' ? null : Number(v.waiterId);
+  if (obsluha != null) {
+    const [m] = Number.isInteger(obsluha) ? await sql`SELECT user_id FROM team_members WHERE team_id = ${teamId} AND user_id = ${obsluha}` as any[] : [];
+    if (!m) return { ok: false, status: 404, error: 'Obsluha nenalezena.' };
+  }
   const [nove] = await sql`
-    INSERT INTO terminal_bills (team_id, uid, table_id, name, status, opened_by, split_from)
-    VALUES (${teamId}, ${uid}::uuid, ${tableId}, ${jmeno}, 'open', ${userId || null}, ${interni.splitFrom ?? null})
+    INSERT INTO terminal_bills (team_id, uid, table_id, name, status, opened_by, split_from, guests, waiter_id)
+    VALUES (${teamId}, ${uid}::uuid, ${tableId}, ${jmeno}, 'open', ${userId || null}, ${interni.splitFrom ?? null}, ${hoste}, ${obsluha})
     ON CONFLICT (team_id, uid) DO NOTHING RETURNING id` as any[];
   // uid je jedinečné per podnik: existující řádek je vždy náš (dotaz je omezený na team_id).
   const bill = await nactiUcet(teamId, nove ? { id: Number(nove.id) } : { uid });
@@ -567,6 +601,8 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
 export interface UpravaUctu {
   name?: unknown; tableId?: unknown; note?: unknown; customerId?: unknown;
   discountPct?: unknown; discountAmount?: unknown; void?: unknown; reason?: unknown;
+  /** F5: počet hostů, obsluha účtu (id člena podniku) a spojené stoly (`tableIds`: hlavní stůl první). */
+  guests?: unknown; waiterId?: unknown; tableIds?: unknown;
 }
 
 /**
@@ -605,6 +641,35 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
     if (stul != null && (!Number.isInteger(stul) || !(await stulPatriPodniku(teamId, stul)))) return { ok: false, status: 404, error: 'Stůl nenalezen.' };
     nastavStul = true;
   }
+  let nastavHosty = false; let hoste: number | null = null;
+  if (v.guests !== undefined) {
+    hoste = v.guests === null || v.guests === '' ? null : Number(v.guests);
+    if (hoste != null && (!Number.isInteger(hoste) || hoste < 0 || hoste > 99)) return { ok: false, status: 400, error: 'Počet hostů musí být 0 až 99.' };
+    nastavHosty = true;
+  }
+  let nastavObsluhu = false; let obsluha: number | null = null;
+  if (v.waiterId !== undefined) {
+    obsluha = v.waiterId === null || v.waiterId === '' ? null : Number(v.waiterId);
+    if (obsluha != null) {
+      const [m] = Number.isInteger(obsluha) ? await sql`SELECT user_id FROM team_members WHERE team_id = ${teamId} AND user_id = ${obsluha}` as any[] : [];
+      if (!m) return { ok: false, status: 404, error: 'Obsluha nenalezena.' };
+    }
+    nastavObsluhu = true;
+  }
+  let nastavStoly = false; let stoly: number[] = [];
+  if (v.tableIds !== undefined) {
+    const ids = slouceneStoly(v.tableIds);
+    if (!ids) return { ok: false, status: 400, error: 'Stoly musí být seznam.' };
+    for (const tid of ids) if (!(await stulPatriPodniku(teamId, tid))) return { ok: false, status: 404, error: 'Stůl nenalezen.' };
+    if (ids.length) {
+      // Spojit jde jen volné stoly (nebo stoly tohoto účtu): na jiném otevřeném účtu stůl obsadit nejde.
+      const [obsazeny] = await sql`
+        SELECT b.id FROM terminal_bills b WHERE b.team_id = ${teamId} AND b.status = 'open' AND b.id <> ${id}
+          AND (b.table_id = ANY(${ids}::int[]) OR EXISTS (SELECT 1 FROM terminal_bill_tables bt WHERE bt.bill_id = b.id AND bt.team_id = b.team_id AND bt.table_id = ANY(${ids}::int[]))) LIMIT 1` as any[];
+      if (obsazeny) return { ok: false, status: 409, error: 'Některý ze stolů už má jiný otevřený účet.' };
+    }
+    stoly = ids; nastavStoly = true;
+  }
   let nastavHosta = false; let host: number | null = null;
   if (v.customerId !== undefined) {
     host = v.customerId === null || v.customerId === '' ? null : Number(v.customerId);
@@ -623,18 +688,26 @@ export async function upravUcet(teamId: number, userId: number | null, ref: Ref,
       return { ok: false, status: 400, error: 'Sleva je neplatná.' };
     }
   }
-  if (!nastavName && !nastavNote && !nastavStul && !nastavHosta && !nastavPct && !nastavAmt) return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
+  if (!nastavName && !nastavNote && !nastavStul && !nastavHosta && !nastavPct && !nastavAmt && !nastavHosty && !nastavObsluhu && !nastavStoly) return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
   const rows = await sql`
     UPDATE terminal_bills SET
       name = CASE WHEN ${nastavName}::boolean THEN ${name}::text ELSE name END,
       note = CASE WHEN ${nastavNote}::boolean THEN ${note}::text ELSE note END,
-      table_id = CASE WHEN ${nastavStul}::boolean THEN ${stul}::int ELSE table_id END,
+      table_id = CASE WHEN ${nastavStoly}::boolean THEN ${stoly[0] ?? null}::int WHEN ${nastavStul}::boolean THEN ${stul}::int ELSE table_id END,
       customer_id = CASE WHEN ${nastavHosta}::boolean THEN ${host}::int ELSE customer_id END,
+      guests = CASE WHEN ${nastavHosty}::boolean THEN ${hoste}::int ELSE guests END,
+      waiter_id = CASE WHEN ${nastavObsluhu}::boolean THEN ${obsluha}::int ELSE waiter_id END,
       discount_pct = CASE WHEN ${nastavPct}::boolean THEN ${pct}::numeric ELSE discount_pct END,
       discount_amount = CASE WHEN ${nastavAmt}::boolean THEN ${amt}::numeric ELSE discount_amount END,
       version = version + 1
     WHERE id = ${id} AND team_id = ${teamId} AND status = 'open' RETURNING id` as any[];
   if (!rows.length) return UCET_NEOTEVREN;
+  if (nastavStoly || nastavStul) {
+    // Přidružené stoly: spojení se nastavuje celé (`tableIds`); přesun na jiný hlavní stůl spojení ruší.
+    await sql`DELETE FROM terminal_bill_tables WHERE bill_id = ${id} AND team_id = ${teamId}`;
+    for (const tid of stoly.slice(1)) await sql`INSERT INTO terminal_bill_tables (team_id, bill_id, table_id) VALUES (${teamId}, ${id}, ${tid}) ON CONFLICT DO NOTHING`;
+    if (nastavStoly) await audit(teamId, userId, 'terminal.spojeni_stolu', 'terminal_bill', id, `${stoly.length} stolů`);
+  }
   if (nastavPct || nastavAmt) await audit(teamId, userId, 'terminal.sleva', 'terminal_bill', id, `účet: ${pct ?? 0} % / ${amt ?? 0}`);
   return { ok: true, bill: (await nactiUcet(teamId, { id }))! };
 }
