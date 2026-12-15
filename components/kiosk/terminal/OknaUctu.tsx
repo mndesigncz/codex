@@ -134,7 +134,7 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
         <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button>
         <Button variant="primary" disabled={!hotovo} onClick={() => {
           onPotvrdit({ rezim, vyber: vybrano.map(r => ({ uid: r.uid, qty: qty[r.uid] })), celyUcet, cil: rezim === 'rozdel' ? { druh: 'novy' } : cil! });
-        }}>{rezim === 'rozdel' ? t('Rozdělit · {castka}', { castka: price(soucet) }) : t('Přesunout · {castka}', { castka: price(soucet) })}</Button>
+        }}>{rezim === 'rozdel' ? t('Rozdělit · {castka}', { castka: price(soucet) }) : celyUcet && cil?.druh === 'ucet' ? t('Sloučit účty · {castka}', { castka: price(soucet) }) : t('Přesunout · {castka}', { castka: price(soucet) })}</Button>
       </>}>
       <div className={`grid gap-5 ${rezim === 'presun' ? 'md:grid-cols-2' : ''}`}>
         <section>
@@ -180,7 +180,7 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
               </ul>
               {ostatniUcty.length > 0 && (
                 <>
-                  <p className="t-label">{t('Na jiný otevřený účet')}</p>
+                  <p className="t-label">{t('Na jiný otevřený účet (celý účet = sloučit)')}</p>
                   <ul className="space-y-2">
                     {ostatniUcty.map(u => (
                       <li key={u.uid}>

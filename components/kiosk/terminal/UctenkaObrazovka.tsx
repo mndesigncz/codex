@@ -1,6 +1,6 @@
 'use client';
 
-// Po zaplacení: hotovo, vrácení hostovi, QR s odkazem na účtenku (/u/<token>) a cesta dál (Nový účet / Ke stolům).
+// Po zaplacení: hotovo, vrácení hostovi velkým písmem, QR s odkazem na účtenku (/u/<token>) a cesta dál (Nový účet / Zpět).
 // Pokud platba jen čeká ve frontě (bez internetu), obrazovka to říká otevřeně — číslo a odkaz přijdou po odeslání.
 import { useEffect, useState } from 'react';
 import { Button, Chip, Modal, Skeleton } from '../../ui';
@@ -11,6 +11,7 @@ import { okJson, apiMessage } from '@/lib/api';
 import type { TerminalSnap } from '@/lib/terminalStore';
 import { UctenkaView, type VerejnaUctenkaData } from '../../terminal/UctenkaView';
 import { QrKod } from './QrKod';
+import { IKONA_METODY } from './terminalUi';
 
 export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { snap: TerminalSnap; uid: string; onKeStolum: () => void; onNovy: () => void }) {
   const t = useT('kiosk');
@@ -32,12 +33,14 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
   if (!z) return (
     <div className="card p-8 text-center space-y-4 max-w-lg mx-auto">
       <p>{t('Účtenka už není po ruce.')}</p>
-      <Button variant="primary" onClick={onKeStolum}>{t('Ke stolům')}</Button>
+      <Button variant="primary" onClick={onKeStolum}>{t('Zpět na plán')}</Button>
     </div>
   );
   const b = z.bill;
-  const hotove = (b.cashAmount ?? 0) > 0 && b.method !== 'qr';
   const celkem = b.total ?? b.summary.total;
+  const nazev = (k: string) => (k === 'cash' ? t('Hotově') : k === 'qr' ? t('QR Platba') : k === 'voucher' ? t('Stravenka') : k === 'transfer' ? t('Převodem') : t('Jiné'));
+  const casti = Object.entries(b.payments ?? (b.method ? { [b.method === 'mixed' ? 'cash' : b.method]: celkem } : {})).filter(([, v]) => Number(v) > 0);
+  const hotove = casti.some(([k]) => k === 'cash');
   return (
     <div className="flex-1 flex items-start justify-center pt-2">
       <div className="card w-full max-w-3xl p-6 sm:p-8 grid gap-6 md:grid-cols-[1fr_auto] items-center">
@@ -46,15 +49,16 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
             <span className={`h-12 w-12 rounded-full grid place-items-center ${z.cekaNaOdeslani ? 'bg-[var(--wait-bg)] text-[var(--wait-ink)]' : 'bg-[var(--ok-bg)] text-[var(--ok-ink)]'}`}><Icon name={z.cekaNaOdeslani ? 'clock' : 'check'} size={26} /></span>
             <div className="min-w-0">
               <h2 className="t-page leading-tight">{z.cekaNaOdeslani ? t('Platba čeká na odeslání') : t('Zaplaceno')}</h2>
-              <p className="t-meta tabular-nums">
-                {b.number != null ? t('Účtenka č. {n}', { n: b.number }) : t('Číslo účtenky přidělí server')}
-                {' · '}{b.method === 'cash' ? t('Hotově') : b.method === 'qr' ? t('QR Platba') : t('Kombinace')}
-              </p>
+              <p className="t-meta tabular-nums">{b.number != null ? t('Účtenka č. {n}', { n: b.number }) : t('Číslo účtenky přidělí server')}</p>
             </div>
           </div>
           <p className="text-4xl font-bold tabular-nums tracking-tight">{price(celkem)}</p>
+          <ul className="flex flex-wrap gap-2">
+            {casti.map(([k, v]) => <li key={k}><Chip tone="muted" icon={IKONA_METODY[k] ?? 'coins'}>{nazev(k)} · {price(Number(v))}</Chip></li>)}
+            {b.tip > 0 && <li><Chip tone="ok" icon="plus">{t('Dýško {castka}', { castka: price(b.tip) })}</Chip></li>}
+          </ul>
           {hotove && b.tendered != null && (
-            <div className="rounded-2xl bg-[var(--ok-bg)] text-[var(--ok-ink)] px-5 py-4">
+            <div className="rounded-[var(--r-md)] bg-[var(--ok-bg)] text-[var(--ok-ink)] px-5 py-4">
               <p className="t-label !text-current">{t('Vrátit hostovi')}</p>
               <p className="text-5xl font-bold tabular-nums leading-tight" aria-live="polite">{price(z.change)}</p>
               <p className="t-meta !text-current opacity-80 tabular-nums">{t('Přijato {castka}', { castka: price(b.tendered) })}</p>
@@ -62,10 +66,10 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
           )}
           {z.cekaNaOdeslani && <p className="note note-wait">{t('Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.')}</p>}
           {z.loyalty && <p className={`note ${z.loyalty.ok ? 'note-ok' : 'note-wait'}`}>{z.loyalty.message ?? z.loyalty.error}</p>}
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2 pt-1">
             <Button variant="primary" size="lg" icon="plus" onClick={onNovy}>{t('Nový účet')}</Button>
-            <Button variant="secondary" size="lg" onClick={onKeStolum}>{t('Ke stolům')}</Button>
-            {z.receiptUrl && <Button variant="ghost" size="lg" icon="receipt" onClick={() => setNahled(true)}>{t('Náhled účtenky')}</Button>}
+            <Button variant="secondary" size="lg" onClick={onKeStolum}>{t('Zpět na plán')}</Button>
+            {z.receiptUrl && <Button variant="ghost" size="lg" icon="receipt" className="col-span-2" onClick={() => setNahled(true)}>{t('Náhled účtenky')}</Button>}
           </div>
         </div>
         <div className="w-64 shrink-0 mx-auto text-center space-y-2">

@@ -15,7 +15,7 @@
 //
 // Relativní importy s příponou: `npm test` pouští .ts přímo v Node.
 
-import { souhrnUctu, radekCelkem, naHalere, naKoruny, klicRadku, vratit, type SouhrnUctu } from './terminalUcet.ts';
+import { souhrnUctu, radekCelkem, naHalere, naKoruny, klicRadku, vratit, hrubaHalere, rozdelRadekNaDily, type SouhrnUctu } from './terminalUcet.ts';
 import { sestavSpayd } from './spayd.ts';
 import { obsahuje } from './hledani.ts';
 
@@ -44,6 +44,14 @@ export interface TPolozka {
   addedAt: string;
   sentAt: string | null;
   lineTotal: number;
+  /** Chod (`'1'|'2'|'3'|'takeaway'`, null = 1. chod). */
+  course?: string | null;
+  /** Díl rozdělené položky (F1): pevná hrubá částka dílu, pořadí a počet dílů. */
+  lineAmount?: number | null;
+  partNo?: number | null;
+  partCount?: number | null;
+  /** Bon na stanici po odeslání (stav „odesláno / hotovo"). */
+  bon?: { id: number; stationId: number; stationName: string | null; done: boolean } | null;
 }
 
 export type StavUctu = 'open' | 'paid' | 'void';
@@ -81,6 +89,14 @@ export interface TUcet {
   cashRounding: number;
   /** Účet vznikl nebo se změnil na tabletu a server o něm ještě nepotvrdil (jen klient). */
   cekaNaOdeslani?: boolean;
+  guests?: number | null;
+  waiterId?: number | null;
+  waiterName?: string | null;
+  /** Stoly účtu (spojené stoly), hlavní první. */
+  tableIds?: number[];
+  tableNames?: string[];
+  /** Rozpis zaplacení podle způsobu (bez dýška). */
+  payments?: Record<string, number> | null;
 }
 
 export interface TStul {
@@ -88,20 +104,30 @@ export interface TStul {
   mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null;
   shape: string | null; rot: number | null;
   bills: number; total: number; since: string | null;
+  /** Místnost (F5) a tvar `round|square|rect`. */
+  roomId?: number | null; form?: 'round' | 'square' | 'rect' | null;
 }
+
+export interface TMistnost { id: number; name: string; position: number }
+export interface TStanice { id: number; name: string; kind: string | null }
 
 export interface TPrehledUctu {
   id: number | null; uid: string; tableId: number | null; tableName: string | null; name: string | null;
   openedAt: string; openedByName: string | null; total: number; items: number; guestItems: number; customerId: number | null;
+  guests?: number | null; waiterId?: number | null; waiterName?: string | null; tableIds?: number[];
 }
 
 export interface TPrava {
   sell: boolean; storno: boolean; discount: boolean; move: boolean; cash: boolean; settings: boolean;
   prices: boolean; soldOut: boolean; editMenu: boolean;
+  /** Obrazovka stanice (terminal.stanice) a úprava plánu stolů (stoly.upravit). */
+  station?: boolean; floorplan?: boolean;
 }
 
 export interface TNastaveni {
   teamName: string; currency: string; vatPayer: boolean; cashRounding: string; qrReady: boolean; receiptFooter: string | null;
+  /** Zapnuté způsoby platby (F7); hotově je vždy. */
+  payMethods?: { key: string; label: string }[];
 }
 
 /** Fronta EET 2.0 ve stavu tabletu (`GET /state` → `eet`); `null` = EET vypnuté (docs/TERMINAL.md, API). */
@@ -116,6 +142,7 @@ export interface TStav {
   /** Podnik, kterému stav patří (tablet podle něj odděluje frontu a mezipaměť). */
   teamId?: number;
   tables: TStul[]; bills: TPrehledUctu[]; enabled: boolean; zdroj: string; settings: TNastaveni; can: TPrava; eet: TEet | null;
+  rooms?: TMistnost[]; stations?: TStanice[];
 }
 
 /** Malá nerušivá značka v hlavičce Terminálu: jen když fronta EET dává poplach nebo něco čeká déle než hodinu. */
@@ -133,12 +160,17 @@ export interface TPolozkaMenu {
   id: number; name: string; price: number; priceFrom: boolean; description: string | null; soldOut: boolean;
   onTerminal: boolean; onMenu: boolean; color: string | null; vatRate: number | null; productId: string | null;
   variants: TVarianta[]; modifierGroups: TSkupina[];
+  /** F2/F6: nejnižší možná cena, nutný výběr, oblíbená, obrázek (jen když ho položka má). */
+  fromPrice?: number; needsChoice?: boolean; variantsAsTiles?: boolean; favorite?: boolean; imageUrl?: string | null;
 }
 export interface TSekce { id: number; title: string; position: number; items: TPolozkaMenu[] }
 export interface TKatalog {
   boardId: number | null; boardName: string | null; currency: string; sections: TSekce[];
   /** Smí jednající založit volnou položku rovnou do menu (perm menu.upravit). */
   canAddToMenu?: boolean;
+  /** Oblíbené (id v pořadí menu) a nejprodávanější dnes (F6). */
+  favorites?: number[];
+  topToday?: { id: number; qty: number }[];
 }
 
 /** Volná položka: řádek bez dlaždice (název a cena zadá obsluha). Server ji prodá pod `x:volna`. */
@@ -179,9 +211,9 @@ export function aktivniPolozky(b: Pick<TUcet, 'items'>): TPolozka[] { return b.i
 
 /** Přepočítá řádky a souhrn účtu (tak, jak je počítá server). */
 export function prepocti(b: TUcet, platceDph = false): TUcet {
-  const items = b.items.map(i => ({ ...i, lineTotal: radekCelkem({ unitPrice: i.unitPrice, qty: i.qty, modifiers: i.modifiers, discountPct: i.discountPct, status: i.status }) }));
+  const items = b.items.map(i => ({ ...i, lineTotal: radekCelkem({ unitPrice: i.unitPrice, qty: i.qty, modifiers: i.modifiers, discountPct: i.discountPct, status: i.status, lineAmount: i.lineAmount }) }));
   const summary = souhrnUctu({
-    radky: items.map(i => ({ unitPrice: i.unitPrice, qty: i.qty, modifiers: i.modifiers, discountPct: i.discountPct, status: i.status, vatRate: i.vatRate })),
+    radky: items.map(i => ({ unitPrice: i.unitPrice, qty: i.qty, modifiers: i.modifiers, discountPct: i.discountPct, status: i.status, vatRate: i.vatRate, lineAmount: i.lineAmount })),
     sleva: { pct: b.discountPct, castka: b.discountAmount },
     platceDph,
   });
@@ -260,11 +292,12 @@ export function slozPolozku(p: TPolozkaMenu, v: { uid: string; variantId?: numbe
 }
 
 /** Řádek, na který se klepnutím na stejnou dlaždici přičte kus (stejná položka, velikost, příplatky, bez poznámky a slevy). */
-export function najdiSlucitelnyRadek(b: TUcet, p: TPolozkaMenu, variantId: number | null, modifierIds: number[]): TPolozka | null {
+export function najdiSlucitelnyRadek(b: TUcet, p: TPolozkaMenu, variantId: number | null, modifierIds: number[], course: string | null = null): TPolozka | null {
   const cil = slozPolozku(p, { uid: 'x', variantId, modifierIds });
   if (!cil) return null;
   const klic = klicRadku(cil);
-  return aktivniPolozky(b).find(i => i.source === 'terminal' && i.sentAt == null && klicRadku(i) === klic) ?? null;
+  const chod = chodZOperace(course) ?? '1';
+  return aktivniPolozky(b).find(i => i.source === 'terminal' && i.sentAt == null && i.partCount == null && (i.course ?? '1') === chod && klicRadku(i) === klic) ?? null;
 }
 
 /**
@@ -291,7 +324,7 @@ export function sekceKProdeji(k: TKatalog | null | undefined): TSekce[] {
 // Operace (fronta) a jejich lokální provedení
 // ---------------------------------------------------------------------------
 
-export type DruhOperace = 'bill.open' | 'item.add' | 'item.update' | 'bill.update' | 'bill.move' | 'bill.split' | 'bill.pay' | 'cash.move';
+export type DruhOperace = 'bill.open' | 'item.add' | 'item.update' | 'item.divide' | 'bill.send' | 'bill.update' | 'bill.move' | 'bill.split' | 'bill.pay' | 'cash.move';
 
 export interface Op {
   /** Klíč záznamu ve frontě (ne uid operace u serveru). */
@@ -370,6 +403,8 @@ export function zaradDoFronty(fronta: readonly Op[], op: Op, odeslane: ReadonlyS
 
 export interface KontextAplikace {
   katalog: TKatalog | null;
+  /** Podnik (uid dílů rozdělené položky se počítají stejně jako na serveru). */
+  teamId?: number | null;
   stoly: readonly Pick<TStul, 'id' | 'name'>[];
   platceDph?: boolean;
   /** Pro `bill.pay`: nastavení zaokrouhlení hotovosti už je v `cashDue` účtu, tady stačí hodnoty z operace. */
@@ -407,6 +442,56 @@ export function vyberKPresunu(b: TUcet, vyber: { uid?: string; id?: number; qty?
   return { ok: true, zustava, presun, rozdelene };
 }
 
+/** Chod z operace (`'1'|'2'|'3'|'takeaway'`); cokoli jiného = bez chodu. */
+export function chodZOperace(v: unknown): string | null {
+  const c = v == null ? '' : String(v);
+  return c === '1' || c === '2' || c === '3' || c === 'takeaway' ? c : null;
+}
+
+/** Které chody pošle „Odeslat" (stejně jako server `chodyKOdeslani`). */
+export function chodyProOdeslani(v: unknown): string[] {
+  const c = v == null || v === '' ? '' : String(v);
+  if (c === 'all') return ['1', '2', '3', 'takeaway'];
+  if (c === '2' || c === '3') return [c];
+  if (c === 'takeaway') return ['takeaway'];
+  return ['1', 'takeaway'];
+}
+
+/**
+ * Uid dílu rozdělené položky — stejný výpočet jako server (`uidDiluRadku`: SHA-1 z textu, UUID v5 tvar),
+ * takže díl vytvořený na tabletu bez internetu má po synchronizaci totéž uid a další operace na něm platí.
+ */
+export function uidDilu(teamId: number | null, opUid: string, zdrojUid: string, cislo: number): string {
+  if (teamId == null) return novyUuid();
+  const h = sha1Hex(`mgr-divide-line|${teamId}|${opUid}|${zdrojUid}|${cislo}`);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** SHA-1 (hex) nad UTF-8 textem — synchronně, bez Web Crypto (lokální operace jsou synchronní). */
+export function sha1Hex(text: string): string {
+  const bytes = Array.from(new TextEncoder().encode(text));
+  const len = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (len >>> (i * 8)) & 0xff);
+  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+  const w = new Array<number>(80);
+  const rol = (x: number, n: number) => (x << n) | (x >>> (32 - n));
+  for (let o = 0; o < bytes.length; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+    for (let i = 16; i < 80; i++) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (let i = 0; i < 80; i++) {
+      const f = i < 20 ? (b & c) | (~b & d) : i < 40 ? b ^ c ^ d : i < 60 ? (b & c) | (b & d) | (c & d) : b ^ c ^ d;
+      const kk = i < 20 ? 0x5a827999 : i < 40 ? 0x6ed9eba1 : i < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+      const tmp = (rol(a, 5) + f + e + kk + w[i]) | 0;
+      e = d; d = c; c = rol(b, 30); b = a; a = tmp;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  return [h0, h1, h2, h3, h4].map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 /**
  * Provede operaci nad lokálními účty. Čistá funkce: vrací nový objekt a vstup nemění.
  * Operace, kterou nejde provést (účet není, položka není), se přeskočí a účty zůstanou, jaké byly —
@@ -421,7 +506,8 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
   switch (op.type) {
     case 'bill.open': {
       if (out[op.uid]) return out;
-      dej(novyPrazdnyUcet(op.uid, { tableId: op.tableId ?? null, tableName: jmenoStolu(k, op.tableId ?? null), name: op.name ?? null, ts: op.ts }));
+      dej({ ...novyPrazdnyUcet(op.uid, { tableId: op.tableId ?? null, tableName: jmenoStolu(k, op.tableId ?? null), name: op.name ?? null, ts: op.ts }),
+        guests: op.guests != null ? Number(op.guests) : null, waiterId: op.waiterId != null ? Number(op.waiterId) : null });
       return out;
     }
     case 'item.add': {
@@ -434,7 +520,7 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
         const radek: TPolozka = {
           id: null, uid: String(op.uid), menuItemId: null, variantId: null, productId: PRODUCT_VOLNA, name: String(c.name).trim().slice(0, 80), unitPrice: cena, qty, modifiers: [],
           note: null, vatRate: null, discountPct: null, status: 'active', voidReason: null, source: 'terminal', addedAt: op.ts, sentAt: null,
-          lineTotal: radekCelkem({ unitPrice: cena, qty, modifiers: [], discountPct: null, status: 'active' }),
+          lineTotal: radekCelkem({ unitPrice: cena, qty, modifiers: [], discountPct: null, status: 'active' }), course: chodZOperace(op.course),
         };
         dej({ ...b, items: [...b.items, radek] });
         return out;
@@ -444,7 +530,7 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
       if (b.items.some(i => i.uid === op.uid)) return out;
       const i = slozPolozku(p, { uid: op.uid, variantId: op.variantId, modifierIds: op.modifierIds, qty: op.qty, note: op.note, ts: op.ts });
       if (!i) return out;
-      dej({ ...b, items: [...b.items, i] });
+      dej({ ...b, items: [...b.items, { ...i, course: chodZOperace(op.course) }] });
       return out;
     }
     case 'item.update': {
@@ -458,8 +544,36 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
         if (op.qty !== undefined) upravena.qty = Math.max(0.001, Number(op.qty) || i.qty);
         if (op.note !== undefined) upravena.note = op.note ? String(op.note).trim().slice(0, 200) || null : null;
         if (op.discountPct !== undefined) upravena.discountPct = op.discountPct == null ? null : Number(op.discountPct);
+        if (op.course !== undefined && i.sentAt == null) upravena.course = chodZOperace(op.course);
       }
       dej({ ...b, items: b.items.map(x => (x.uid === i.uid ? upravena : x)) });
+      return out;
+    }
+    case 'item.divide': {
+      // F1: řádek na N dílů jako server (množství 1/N na tisíciny, peníze v haléřích, zbytek na prvním dílu).
+      const b = ucet(op.billUid);
+      if (!b || b.status !== 'open') return out;
+      const i = b.items.find(x => x.uid === op.itemUid && x.status === 'active');
+      const n = Number(op.parts);
+      if (!i || !Number.isInteger(n) || n < 2) return out;
+      const roz = rozdelRadekNaDily(i.qty, hrubaHalere({ unitPrice: i.unitPrice, qty: i.qty, modifiers: i.modifiers, lineAmount: i.lineAmount }), n, i.discountPct);
+      if (!roz.ok) return out;
+      const dily: TPolozka[] = roz.dily.map((d, idx) => ({
+        ...i, id: idx === 0 ? i.id : null, uid: idx === 0 ? i.uid : uidDilu(k.teamId ?? null, String(op.uid ?? op.opId), i.uid, idx),
+        qty: d.qty, lineAmount: naKoruny(d.castkaH), partNo: idx + 1, partCount: n,
+      }));
+      const pos = b.items.indexOf(i);
+      dej({ ...b, items: [...b.items.slice(0, pos), ...dily, ...b.items.slice(pos + 1)] });
+      return out;
+    }
+    case 'bill.send': {
+      // F4: odeslání na stanice: bez chodu 1. chod + bez chodu + s sebou, jinak daný chod, `all` vše.
+      const b = ucet(op.billUid);
+      if (!b || b.status !== 'open') return out;
+      const chody = chodyProOdeslani(op.course);
+      const ted = op.ts ?? new Date().toISOString();
+      if (!b.items.some(i => i.status === 'active' && i.sentAt == null && chody.includes(i.course ?? '1'))) return out;
+      dej({ ...b, items: b.items.map(i => (i.status === 'active' && i.sentAt == null && chody.includes(i.course ?? '1') ? { ...i, sentAt: ted } : i)) });
       return out;
     }
     case 'bill.update': {
@@ -473,6 +587,13 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
       if (op.customerId !== undefined) n.customerId = op.customerId == null ? null : Number(op.customerId);
       if (op.discountPct !== undefined) n.discountPct = op.discountPct == null ? null : Number(op.discountPct);
       if (op.discountAmount !== undefined) n.discountAmount = op.discountAmount == null ? null : Number(op.discountAmount);
+      if (op.guests !== undefined) n.guests = op.guests == null ? null : Number(op.guests);
+      if (op.waiterId !== undefined) n.waiterId = op.waiterId == null ? null : Number(op.waiterId);
+      if (Array.isArray(op.tableIds)) {
+        const ids = (op.tableIds as unknown[]).map(Number).filter(x => Number.isInteger(x) && x > 0);
+        n.tableIds = ids; n.tableId = ids[0] ?? null; n.tableName = jmenoStolu(k, n.tableId);
+        n.tableNames = ids.map(id => jmenoStolu(k, id) ?? '');
+      } else if (op.tableId !== undefined) { n.tableIds = n.tableId != null ? [n.tableId] : []; n.tableNames = n.tableName ? [n.tableName] : []; }
       dej(n);
       return out;
     }
@@ -502,7 +623,7 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
       if (!b || b.status !== 'open') return out;
       const u = op.hotovoLokalne as { hotove: number; qr: number; zaokrouhleni: number; uctovano: number; spropitne: number; zmena: number } | undefined;
       out[b.uid] = {
-        ...prepocti(b, dph), status: 'paid', paidAt: op.ts, method: String(op.method), cashAmount: u?.hotove ?? null, qrAmount: u?.qr ?? null,
+        ...prepocti(b, dph), status: 'paid', paidAt: op.ts, method: String(op.method ?? (u as any)?.zpusob ?? 'mixed'), cashAmount: u?.hotove ?? null, qrAmount: u?.qr ?? null,
         tendered: op.tendered != null ? Number(op.tendered) : null, tip: u?.spropitne ?? (Number(op.tip) || 0), rounding: u?.zaokrouhleni ?? 0,
         change: u?.zmena ?? null, total: u?.uctovano ?? null, customerId: op.customerId != null ? Number(op.customerId) : b.customerId, cekaNaOdeslani: true,
       };
@@ -529,6 +650,13 @@ export interface StavStolu {
   /** Nejstarší otevřený účet (ISO) — „jak dlouho stůl sedí". */
   od: string | null;
   hosteObjednali: number;
+  /** Položky čekající na odeslání na bar / do kuchyně (F4). */
+  kOdeslani: number;
+  /** Počet hostů (součet účtů, null = nezadáno) a obsluha prvního účtu. */
+  hoste: number | null;
+  obsluha: string | null;
+  /** Host chce platit (obsluha mu ukázala předúčet). */
+  chcePlatit: boolean;
 }
 
 export function otevreneUcty(ucty: UctyPodleUid | readonly TUcet[]): TUcet[] {
@@ -536,17 +664,61 @@ export function otevreneUcty(ucty: UctyPodleUid | readonly TUcet[]): TUcet[] {
   return seznam.filter(b => b.status === 'open').sort((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
 
-export function stavyStolu(stoly: readonly TStul[], ucty: UctyPodleUid): StavStolu[] {
+export function stavyStolu(stoly: readonly TStul[], ucty: UctyPodleUid, chcePlatit: Readonly<Record<string, unknown>> = {}): StavStolu[] {
   const otevrene = otevreneUcty(ucty).filter(b => aktivniPolozky(b).length > 0 || b.cekaNaOdeslani || b.id != null);
   return stoly.map(stul => {
-    const ma = otevrene.filter(b => b.tableId === stul.id);
+    const ma = otevrene.filter(b => b.tableId === stul.id || (b.tableIds ?? []).includes(stul.id));
+    const hoste = ma.reduce<number | null>((s, b) => (b.guests != null ? (s ?? 0) + b.guests : s), null);
     return {
       stul, ucty: ma,
       total: naKoruny(ma.reduce((s, b) => s + naHalere(b.summary.total), 0)),
       od: ma[0]?.openedAt ?? null,
       hosteObjednali: ma.reduce((s, b) => s + aktivniPolozky(b).filter(i => i.source === 'guest').length, 0),
+      kOdeslani: ma.reduce((s, b) => s + kOdeslani(b), 0),
+      hoste,
+      obsluha: ma.find(b => b.waiterName)?.waiterName ?? ma[0]?.openedByName ?? null,
+      chcePlatit: ma.some(b => chcePlatit[b.uid] != null),
     };
   });
+}
+
+/** Kolik aktivních položek účtu ještě neodešlo na stanici. */
+export function kOdeslani(b: Pick<TUcet, 'items'>): number {
+  return aktivniPolozky(b).filter(i => i.sentAt == null).length;
+}
+
+export const PORADI_CHODU = ['1', '2', '3', 'takeaway'] as const;
+
+export interface ChodUctu {
+  chod: string;
+  polozky: TPolozka[];
+  /** Všechny položky chodu odešly; čas posledního odeslání. */
+  odeslano: boolean;
+  odeslanoV: string | null;
+  kOdeslani: number;
+}
+
+/** Aktivní položky po chodech (1., 2., 3., s sebou); položka bez chodu patří do 1. chodu. Prázdné chody se nevrací. */
+export function chodyUctu(b: Pick<TUcet, 'items'>): ChodUctu[] {
+  const radky = aktivniPolozky(b);
+  return PORADI_CHODU.map(chod => {
+    const polozky = radky.filter(i => (i.course ?? '1') === chod);
+    const odeslane = polozky.filter(i => i.sentAt != null);
+    const posledni = odeslane.map(i => i.sentAt as string).sort().pop() ?? null;
+    return { chod, polozky, odeslano: polozky.length > 0 && odeslane.length === polozky.length, odeslanoV: posledni, kOdeslani: polozky.length - odeslane.length };
+  }).filter(c => c.polozky.length > 0);
+}
+
+/** Cena na dlaždici: „od" nejnižší možné ceny, když se musí vybírat a možnosti stojí různě. */
+export function cenaDlazdice(p: TPolozkaMenu): { od: boolean; cena: number } {
+  const od = p.priceFrom || (p.needsChoice === true && p.fromPrice != null && p.fromPrice !== p.price) || p.variants.length > 1;
+  return { od, cena: p.fromPrice ?? p.price };
+}
+
+/** Položky z katalogu podle id (oblíbené, nejprodávanější) v daném pořadí; skryté z Terminálu vynechá. */
+export function polozkyPodleId(k: TKatalog | null | undefined, ids: readonly number[]): TPolozkaMenu[] {
+  const vse = new Map(vsechnyPolozky(k).filter(i => i.onTerminal !== false).map(i => [i.id, i]));
+  return ids.map(id => vse.get(id)).filter((x): x is TPolozkaMenu => !!x);
 }
 
 /** Otevřené účty bez stolu (rychlé účty, s sebou). */
