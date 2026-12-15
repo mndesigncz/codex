@@ -4,41 +4,57 @@
 // Všechno, co rozhoduje o penězích a o idempotenci, je tady jako malá funkce; SQL v terminalUctyDb.ts
 // jen provádí, co tyhle funkce rozhodnou.
 
-import { createHash, createHmac } from 'node:crypto';
 
-// ---- uid -----------------------------------------------------------------------------
+// ---- obrázek položky (F6) -------------------------------------------------------------------
 
-/** UUID (verze 5, varianta a) složené z hexadecimálního hashe. */
-function uuidZHashe(hex: string): string {
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+/** Obrázek dlaždice: soubor nahraný do aplikace (`/api/upload/<id>`, `/api/client/img/<id>`) nebo https adresa; jinak `null`. */
+export function cistaObrazek(raw: unknown): string | null {
+  const s = String(raw ?? '').trim().slice(0, 500);
+  if (!s) return null;
+  if (/^\/api\/(upload|client\/img)\/\d{1,9}$/.test(s)) return s;
+  if (/^https:\/\/[^\s<>"']+$/i.test(s)) return s;
+  return null;
 }
 
-/** Stabilní UUID z textu (stejný vstup → stejné uid). Nepředvídatelné NENÍ — pro uid hostů je `uidHosta`. */
-export function uidZTextu(s: string): string {
-  return uuidZHashe(createHash('sha1').update(s).digest('hex'));
+// ---- chody a stanice (F4) -----------------------------------------------------------------
+
+export type Chod = '1' | '2' | '3' | 'takeaway';
+export const CHODY: readonly Chod[] = ['1', '2', '3', 'takeaway'];
+
+/** Chod řádku z těla požadavku: `null`/prázdné = bez chodu (platí jako 1.), jinak 1, 2, 3 nebo „s sebou“ (`takeaway`). */
+export function overChod(raw: unknown): { ok: true; chod: Chod | null } | { ok: false; error: string } {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, chod: null };
+  const t = String(raw).trim().toLowerCase();
+  if (t === 'takeaway' || t === 's sebou') return { ok: true, chod: 'takeaway' };
+  if (t === '1' || t === '2' || t === '3') return { ok: true, chod: t };
+  return { ok: false, error: 'Neznámý chod. Použij 1, 2, 3 nebo s sebou.' };
 }
 
 /**
- * Uid pro věci vzniklé ze serverové události (objednávka hosta): HMAC tajemstvím serveru + id podniku,
- * takže si ho nikdo nespočítá předem a dva podniky se nikdy nepotkají.
+ * Které chody odeslat: bez volby všechno, co se podává hned (1. chod, bez chodu, „s sebou“); `2` / `3` pošle čekající chod
+ * později; `all` pošle vše naráz. Chod `null` se v databázi bere jako „1“.
  */
-export function uidHosta(teamId: number, text: string, tajemstvi: string): string {
-  return uuidZHashe(createHmac('sha256', tajemstvi).update(`${teamId}|${text}`).digest('hex'));
+export function chodyKOdeslani(raw: unknown): { ok: true; chody: Chod[] } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === '') return { ok: true, chody: ['1', 'takeaway'] };
+  if (String(raw).toLowerCase() === 'all') return { ok: true, chody: ['1', '2', '3', 'takeaway'] };
+  const c = overChod(raw);
+  if (!c.ok) return c;
+  return { ok: true, chody: c.chod ? [c.chod] : ['1', 'takeaway'] };
 }
 
-/** Tajemství serveru pro `uidHosta` (bez něj by uid byla jen hash známého textu). */
-export function tajemstviServeru(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || process.env.DATABASE_URL || 'terminal-uid';
+const KUCHYN_SLOVA = ['jidl', 'kuchy', 'snidan', 'polev', 'hlavni', 'predkrm', 'dezert', 'dort', 'zakusk', 'burger', 'pizz', 'testovin', 'salat', 'svacin', 'obed', 'toast', 'sendvic', 'baget', 'sladk', 'slan', 'menu dne', 'koláč', 'kolac', 'pecivo', 'vegan'];
+/** Výchozí stanice sekce menu podle názvu: jídlo → kuchyň, ostatní (nápoje, čaje, káva, alkohol …) → bar. */
+export function vychoziDruhStanice(nazevSekce: string): 'kitchen' | 'bar' {
+  const t = String(nazevSekce ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return KUCHYN_SLOVA.some(w => t.includes(w)) ? 'kitchen' : 'bar';
 }
 
-/** Uid řádku, který vznikl rozdělením (přesunem části množství): z operace a zdrojového řádku, ať opakování nezdvojí. */
-export function uidRozdelenehoRadku(teamId: number, opUid: string, zdrojUid: string): string {
-  return uidZTextu(`mgr-split-line|${teamId}|${opUid}|${zdrojUid}`);
-}
-
-/** Uid nového účtu, který vznikl přesunem na stůl (cíl bez uid od klienta), odvozené z operace. */
-export function uidNovehoUctuZOperace(teamId: number, opUid: string): string {
-  return uidZTextu(`mgr-split-bill|${teamId}|${opUid}`);
+/** Která stanice dostane položky z které sekce: nastavená, jinak výchozí podle názvu (jídlo → kuchyň, jinak bar), jinak první stanice. */
+export function ucinnaStanice(sekce: { title: string; stationId: number | null }, st: { id: number; kind: string | null; active: boolean }[]): number | null {
+  const aktivni = st.filter(s => s.active);
+  if (sekce.stationId != null && aktivni.some(s => s.id === sekce.stationId)) return sekce.stationId;
+  const druh = vychoziDruhStanice(sekce.title);
+  return (aktivni.find(s => s.kind === druh) ?? aktivni[0] ?? null)?.id ?? null;
 }
 
 // ---- množství --------------------------------------------------------------------------
@@ -250,6 +266,22 @@ export function vyberVariantu(host: boolean, variantId: number | null | undefine
   }
   if (variantId == null) return host ? { ok: true, variantaId: null } : { ok: false, error: 'Vyber velikost.', status: 400 };
   return idVariant.includes(Number(variantId)) ? { ok: true, variantaId: Number(variantId) } : { ok: false, error: 'Taková velikost u položky není.', status: 400 };
+}
+
+/**
+ * Cena „od“ pro dlaždici: nejlevnější varianta (nebo základní cena) + nejlevnější možný povinný výběr
+ * (skupiny s `min` > 0: `min` nejlevnějších příplatků z každé). Částky v Kč, počítá se v haléřích.
+ */
+export function cenaOd(zaklad: number, varianty: { price: number }[], skupiny: { min: number; modifiers: { price: number }[] }[]): number {
+  const h = (kc: number) => Math.round((Number(kc) + Number.EPSILON) * 100);
+  let c = varianty.length ? Math.min(...varianty.map(v => h(v.price))) : h(zaklad);
+  for (const g of skupiny) {
+    const kolik = Math.max(0, Math.floor(Number(g.min) || 0));
+    if (!kolik) continue;
+    const ceny = g.modifiers.map(m => h(m.price)).sort((a, b) => a - b).slice(0, kolik);
+    c += ceny.reduce((s, x) => s + x, 0);
+  }
+  return c / 100;
 }
 
 /** Počty vybraných příplatků proti skupinám; host povinný výběr (min) nesplňuje, takže se u něj nevyžaduje. */

@@ -34,7 +34,7 @@ export function mojeRole(stav: DemoStav) {
     // Předplatné (ceny, „Předplatit", odkaz na doporučení) se bez tohoto
     // oprávnění nevykreslí a nic v ukázce nevede k platbě.
     // Tablet v ukázce prodává přes Terminál (bílá listina tabletu: prodávat, přesouvat, pokladna); role z fixtur sond je ještě nezná.
-    opravneni: [...new Set([...r.opravneni.filter(k => !OPRAVNENI_MIMO_UKAZKU.has(k)), ...(r.typ === 'kiosk' ? ['terminal.prodavat', 'terminal.presun', 'terminal.pokladna'] : [])])],
+    opravneni: [...new Set([...r.opravneni.filter(k => !OPRAVNENI_MIMO_UKAZKU.has(k)), ...(r.typ === 'kiosk' ? ['terminal.prodavat', 'terminal.presun', 'terminal.pokladna', 'terminal.stanice'] : [])])],
   };
 }
 

@@ -99,7 +99,7 @@ export const ZACHAZENI_TABULEK: Record<string, Zachazeni> = {
   extra_claims: 'smazat',
   daily_reports: 'ponechat', recipes: 'ponechat', guides: 'ponechat', procedures: 'ponechat', polls: 'ponechat',
   stocktakes: 'ponechat', share_links: 'ponechat', menu_boards: 'ponechat', roles: 'ponechat', role_upravy: 'ponechat',
-  pos_bills: 'ponechat', terminal_bills: 'ponechat', terminal_bill_items: 'ponechat', terminal_cash_moves: 'ponechat', client_broadcasts: 'ponechat', client_pravidla_verze: 'ponechat',
+  pos_bills: 'ponechat', terminal_bills: 'ponechat', terminal_bill_items: 'ponechat', terminal_cash_moves: 'ponechat', terminal_bons: 'ponechat', terminal_shifts: 'ponechat', client_broadcasts: 'ponechat', client_pravidla_verze: 'ponechat',
   // stav publikování rozvrhu (kolo 7): kdo publikoval, zůstane anonymně jako u směn
   schedule_publications: 'ponechat',
   // výplaty (kolo 8): označení „vyplaceno“ a uzavřená období jsou účetní záznam podniku; autor zůstane anonymní
@@ -149,7 +149,7 @@ export const TYMOVE_TABULKY = [
   'receipts', 'announcements', 'time_off_requests', 'orders', 'suggestions', 'shift_reviews', 'billing_interest', 'share_links',
   'menu_boards', 'shift_review_items', 'stocktakes', 'suppliers', 'rewards_catalog', 'reward_redemptions', 'wage_adjustments', 'point_awards', 'team_members', 'roles',
   'role_upravy', 'polls', 'audit_log', 'events', 'pos_connections', 'pos_product_map', 'pos_sales', 'pos_processed_bills',
-  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops',
+  'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops', 'terminal_stations', 'terminal_shifts', 'terminal_rooms', 'terminal_bill_tables', 'terminal_bons', 'terminal_bon_items',
   'eet_certificates', 'eet_records',
   'menu_item_variants', 'menu_modifier_groups', 'menu_modifiers', 'menu_item_modifier_groups', 'item_recipes', 'purchase_flags', 'client_profiles', 'client_tables',
   'client_memberships', 'client_reservations', 'client_orders', 'client_coupons', 'client_coupon_claims', 'client_loyalty_ledger',

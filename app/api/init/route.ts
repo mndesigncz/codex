@@ -1617,6 +1617,104 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_cash_moves_team_uid ON terminal_cash_moves (team_id, uid)`);
     await ddl(sql`DROP INDEX IF EXISTS terminal_cash_moves_uid`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_cash_moves_team_at ON terminal_cash_moves (team_id, at)`);
+    // F4: stanice (bar, kuchyň), chody a bony. Stanice sekce menu: menu_sections.terminal_station_id (NULL = výchozí podle názvu sekce).
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_stations (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        kind TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT TRUE
+      )`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_stations_team_name ON terminal_stations (team_id, lower(name))`);
+    await ddl(sql`ALTER TABLE menu_sections ADD COLUMN IF NOT EXISTS terminal_station_id INTEGER`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS course TEXT`);
+    // F5: místnosti a plán stolů (tvar stolu `terminal_form` = round|square|rect; `map_shape` zůstává pro veřejný půdorys).
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_rooms (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        plan JSONB
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_rooms_team ON terminal_rooms (team_id, position)`);
+    await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS room_id INTEGER`);
+    await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS terminal_form TEXT`);
+    // Účet na víc stolech (spojené stoly): hlavní stůl je `terminal_bills.table_id`, ostatní tady.
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bill_tables (
+        team_id INTEGER NOT NULL,
+        bill_id INTEGER NOT NULL,
+        table_id INTEGER NOT NULL,
+        PRIMARY KEY (bill_id, table_id)
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bill_tables_team ON terminal_bill_tables (team_id, table_id)`);
+    // F5: obsluha účtu (kdo stůl obsluhuje) a počet hostů.
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS waiter_id INTEGER`);
+    // Znovu otevřený účet: odkaz na původní zaplacený účet; z jednoho původního smí vzniknout nejvýš jedna kopie.
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS reopened_from INTEGER`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_bills_reopened_from ON terminal_bills (team_id, reopened_from) WHERE reopened_from IS NOT NULL`);
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS guests INTEGER`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bons (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bill_id INTEGER NOT NULL,
+        station_id INTEGER NOT NULL,
+        course TEXT NOT NULL DEFAULT '1',
+        sent_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        sent_by INTEGER,
+        done_at TIMESTAMP,
+        done_by INTEGER
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bons_team_station ON terminal_bons (team_id, station_id, sent_at)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bons_team_bill ON terminal_bons (team_id, bill_id)`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_bon_items (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        bon_id INTEGER NOT NULL,
+        item_id INTEGER,
+        name TEXT NOT NULL,
+        qty NUMERIC(10,3) NOT NULL DEFAULT 1,
+        modifiers JSONB NOT NULL DEFAULT '[]',
+        note TEXT,
+        voided BOOLEAN NOT NULL DEFAULT FALSE
+      )`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_bon ON terminal_bon_items (team_id, bon_id)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_bon_items_team_item ON terminal_bon_items (team_id, item_id)`);
+    // F7: způsoby platby podniku (hotově, QR, stravenky, převodem, jiné; vlastní názvy), rozpis plateb účtu, uzávěrky směn (Z reporty).
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_pay_methods JSONB`);
+    await ddl(sql`ALTER TABLE terminal_bills ADD COLUMN IF NOT EXISTS payments JSONB`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS terminal_shifts (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        uid UUID,
+        number INTEGER NOT NULL,
+        day TEXT NOT NULL,
+        from_at TIMESTAMP,
+        closed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        closed_by INTEGER,
+        note TEXT,
+        counted_cash NUMERIC(12,2),
+        report JSONB NOT NULL DEFAULT '{}'
+      )`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_shifts_team_number ON terminal_shifts (team_id, number)`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS terminal_shifts_team_uid ON terminal_shifts (team_id, uid)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_shifts_team_day ON terminal_shifts (team_id, day)`);
+    // F6: oblíbené položky (hvězdička) a obrázek položky na dlaždici.
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS favorite BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS image_url TEXT`);
+    // F2: pořadí skupin výběru u položky (víc rozměrů výběru) a varianty jako samostatné dlaždice.
+    await ddl(sql`ALTER TABLE menu_item_modifier_groups ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 0`);
+    await ddl(sql`ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variants_as_tiles BOOLEAN NOT NULL DEFAULT FALSE`);
+    // F1: díl rozdělené položky nese pevnou hrubou částku (haléře, zbytek na prvním dílu) a pořadí dílu.
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS line_amount NUMERIC(12,2)`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS part_no INTEGER`);
+    await ddl(sql`ALTER TABLE terminal_bill_items ADD COLUMN IF NOT EXISTS part_count INTEGER`);
 
     // ---- One closing per person per day, enforced at the database ----
     // (stub rows for covered coworkers are exempt). Guarded: teams with historic

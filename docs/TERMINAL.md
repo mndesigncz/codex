@@ -98,7 +98,7 @@ klientovi). Pořadové číslo účtenky přidělí server při synchronizaci (o
 
 `terminal.prodavat` (otevřít účet, přidat položky, přijmout platbu), `terminal.storno`,
 `terminal.sleva`, `terminal.presun` (přesun/rozdělení), `terminal.pokladna` (vklad/výběr),
-`terminal.nastavit` (režim zdroje tržeb, IBAN, EET). Kiosk role a bílá listina tabletu:
+`terminal.nastavit` (režim zdroje tržeb, IBAN, EET, způsoby platby, stanice), `terminal.stanice` (obrazovka stanice: fronta bonů, odškrtávání; kolo 3), úprava plánu stolů `stoly.upravit`. Kiosk role a bílá listina tabletu:
 prodavat, presun, pokladna; storno a sleva podle role podniku (přednastavené role Barista a Provozní mají `terminal.sleva`; upravená přednastavená role starší než Terminál dostane `terminal.*` z výchozího presetu, pozdější úprava platí doslova). **Na tabletu o storno, slevě, vrácení a přesunu
 rozhoduje role JEDNAJÍCÍ osoby** (odpíchnutý člověk z `actingAs` / cookie), ne účet tabletu; bez jednající osoby ani při
 nenačtené roli zůstává vše citlivé zamčené.
@@ -126,7 +126,7 @@ Napojení (`lib/terminalEet.ts`, volá `zaplatUcet` a `vratUcet` až PO commitu 
 
 ## API
 
-Backend v1 je hotový (`app/api/terminal/*`, `app/api/u/[token]`). Všechno je JSON, chyba je vždy `{ error: '<česká věta>' }` se stavem
+Backend v1 je hotový (`app/api/terminal/*`, `app/api/u/[token]`); **kolo 3** (rozdělení položky, víc rozměrů výběru, dýško přepsáním částky, bony a chody, místnosti a plán, oblíbené, historie / X / Z report, způsoby platby) je popsané v podsekcích „Kolo 3 — F1…F7“ níže a je zpětně kompatibilní (stará těla požadavků fungují). Všechno je JSON, chyba je vždy `{ error: '<česká věta>' }` se stavem
 4xx/5xx (věta je klíč překladu ve slovníku `api`, UI ji ukazuje přes `tg()`). Odpovědi, které vrací účet, mají tvar `bill` (viz níž).
 Peníze jsou čísla v měně podniku (`CZK`, dvě desetinná místa); ceny **nikdy neposílá klient**, server je bere z menu.
 
@@ -247,6 +247,77 @@ Citlivá akce bez oprávnění jednající osoby (sleva, storno celého účtu, 
 v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, type, uid, ok, duplicate?, error?, status?, code?, billId?, number?, receiptUrl?, change? }], applied, failed, remaining, timedOut? }`
 (vždy 200; chyba je v řádku výsledku). **Co se nevejde do časového rozpočtu, se nezpracuje**: `remaining` je počet zbylých operací (tablet pošle `ops.slice(results.length)` znovu; operace jsou idempotentní, takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí). `bill.pay` smí nést `paidAt` a `version`. Číslo účtenky přidělí server při `bill.pay` (`number`), offline zobrazené číslo je jen dočasné.
 
+### Kolo 3 — F1: rozdělení položky na díly
+
+`POST /api/terminal/bills/<id>/items/<itemId>/divide` — `{ parts: 2–20, uid? }` → `{ bill, duplicate }` (`terminal.prodavat`, účet musí být otevřený). Jeden řádek (např. čaj za 120 Kč) se rozdělí na N **samostatných řádků** (dílů):
+množství každého dílu je **1/N** (na tisíciny, zbytek na prvním dílu: 1 ks na 3 → 0,334 / 0,333 / 0,333), peníze jsou **v haléřích a zbytek je na prvním dílu** (100 Kč na 3 → 33,34 / 33,33 / 33,33), takže součet dílů je vždy přesně původní řádek.
+Díl nese `lineAmount` (pevná hrubá částka v Kč před slevou; `radekHalere` ji používá místo cena × množství), `partNo` a `partCount` (pořadí od 1 a počet dílů). Díl 1 zůstává na původním řádku (stejné `id`/`uid`), díly 2..N mají **deterministická uid** (`uidDiluRadku`: podnik + `uid` operace + uid zdroje + pořadí), takže opakování se stejným `uid` nic nezdvojí (`duplicate: true`).
+Díly jdou dál **přesunout / rozdělit na jiné účty** přes `move` / `split` (jen celé; díl po kusech nejde, `qty` u dílu se nemění, jinak 400), dělit se dají znovu, platí se zvlášť. Odpis skladu zůstává poměrný: `pos_bill_items.amount` = množství dílu (součet = původní množství). Sleva na položku se počítá z částky dílu.
+Dávka: operace `item.divide { billUid|billId, itemUid|itemId, parts, uid? }`. DDL: `terminal_bill_items.line_amount NUMERIC(12,2)`, `part_no`, `part_count`.
+
+### Kolo 3 — F2: víc rozměrů výběru, „od“ ceny, varianty jako dlaždice
+
+Víc rozměrů výběru (velikost × druh čaje × mléko …) = **varianty (velikost) + libovolně mnoho skupin příplatků** (`menu_modifier_groups`, `min`/`max`). Skupina s `min = 1`, `max = 1` je **povinná volba jedné možnosti**; server ji vynucuje při přidání položky (`Chybí povinný výběr (příplatek).`, nejvýš `max`; host z aplikace povinné skupiny nevybírá).
+Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, pořadí = pořadí `modifierGroupIds` v `PUT /api/terminal/catalog/items/<id>` (i v `PUT /api/menu`); katalog je vrací v tom pořadí.
+`GET /api/terminal/catalog`, položka: nově `fromPrice` (nejnižší možná cena včetně povinných výběrů: nejlevnější varianta + `min` nejlevnějších příplatků z každé povinné skupiny; čistá funkce `cenaOd`), `needsChoice` (varianta nebo povinná skupina → před přidáním se musí vybírat), `variantsAsTiles` (varianty zobrazit jako samostatné dlaždice; nastaví `PUT .../catalog/items/<id>` `{ variantsAsTiles }`), a u každé skupiny `required` (`min ≥ 1`). `price` a `priceFrom` zůstávají beze změny (zpětná kompatibilita). Dlaždice ukáže „od `fromPrice`“, když `needsChoice` a `fromPrice` je vyšší než cena jedné možnosti, resp. vždy při `priceFrom`.
+Řádek účtu u víc výběrů nese všechny zvolené příplatky v `modifiers` (`item add`: `variantId?`, `modifierIds: [...]`). DDL: `menu_items.variants_as_tiles`, `menu_item_modifier_groups.position`.
+
+### Kolo 3 — F3: dýško přepsáním částky
+
+`POST /api/terminal/bills/<id>/pay` navíc přijme **`received`** = kolik host dal celkem **včetně dýška** (obsluha v platbě přepíše „K úhradě“). Server spočítá **dýško = `received` − k úhradě** (k úhradě = hotovost po zaokrouhlení + QR část; vždy ≥ 0, méně → 400 „Přijatá částka nestačí.“) a uloží ho do `tip` (hotově i QR, `tips` v `pos_bills`). Při `received` se `tip` a `tendered` v těle ignorují; `tendered` se uloží jako hotovost celkem (`change` je 0, host dal přesně). Staré pole (`tip`, `tendered`) fungují beze změny.
+- `cash`: `received` je hotovost (k úhradě = zaokrouhlená hotovost). `qr`: `received` je částka v QR (k úhradě = účet). `mixed`: `received` = hotově + QR dohromady, dýško jde do hotovosti jako dosud.
+- `GET /api/terminal/bills/<id>/qr?amount=<částka>` — QR se vygeneruje přesně na `amount` (včetně dýška; menší než k úhradě → 400); `?qr=` + `amount` u smíšené platby dá QR částku `amount`. Odpověď `json` nese `amount` skutečně zakódované částky.
+- **EET**: `celk_trzba` zůstává bez dýška (`bill.total`), viz EET 2.0 a `docs/EET2.md`; dýško se do evidence tržby nikdy nepřičítá.
+- Dávka: `bill.pay` smí nést `received`.
+
+### Kolo 3 — F4: bony, chody a stanice (KDS)
+
+**Datový model.** `terminal_stations (id, team_id, name, kind 'bar'|'kitchen'|null, position, active)` — výchozí „Bar“ a „Kuchyň“ se založí při prvním čtení (`GET /stations`, `GET /state`). Přiřazení sekce menu → stanice: `menu_sections.terminal_station_id` (NULL = výchozí podle názvu sekce: jídlo, dezert, polévka, hlavní … → kuchyň, ostatní → bar; čistá funkce `vychoziDruhStanice`); nevypnutá nastavená stanice vyhrává (`ucinnaStanice`). Položka bez položky v menu (volná) jde na první stanici.
+`terminal_bill_items.course TEXT` (`'1' | '2' | '3' | 'takeaway'`, `null` = bez chodu = 1.), `sent_at` (už existoval) = kdy se položka odeslala. `terminal_bons (id, bill_id, station_id, course, sent_at, sent_by, done_at, done_by)` a `terminal_bon_items (bon_id, item_id, name, qty, modifiers, note, voided)` (kopie řádku v okamžiku odeslání).
+
+| Požadavek | Tělo → odpověď |
+|---|---|
+| `POST /api/terminal/bills/<id>/items` | navíc `course?` (`1`/`2`/`3`/`takeaway`); `PATCH .../items/<itemId>` `{ course }` změní chod (jen neodeslané položce, jinak 409). Chod na řádku účtu: `items[].course`. |
+| `POST /api/terminal/bills/<id>/send` | `{ course? }` → `{ bill, bons, sent }` (`terminal.prodavat`). Bez `course` se pošle 1. chod + položky bez chodu + „s sebou“; `2` / `3` pošle čekající chod později; `all` vše. Vznikne **jeden bon na stanici a chod**. Jeden SQL příkaz (odeslání je atomické a idempotentní: odeslaná položka se podruhé neodešle, opakování vrátí `sent: 0`). Dávka: `bill.send { billUid|billId, course? }`. |
+| `GET /api/terminal/bills/<id>` | položka nese `sentAt` a `bon: { id, stationId, stationName, done } \| null` (stav „odesláno / hotovo“). Snížení množství odeslané položky se na bonu neprojeví (bon je kopie), storno položky ano (`voided`). |
+| `GET /api/terminal/stations` | `{ stations: [{ id, name, kind, position, active }], sections: [{ id, title, boardId, stationId, effectiveStationId }] }` (`terminal.prodavat` nebo `terminal.stanice`). |
+| `PUT /api/terminal/stations` | `{ stations?: [{ id?, name, kind?, active? }] (pořadí = pořadí v poli, nepřišlé stanice se smažou, nebo vypnou, mají-li bony), sections?: { "<sectionId>": stationId \| null } }` → jako GET (`terminal.nastavit`, tarif Pro). |
+| `GET /api/terminal/station/<id>/bons?status=pending\|done\|all&since=<ISO>` | **Obrazovka stanice (KDS)**, `terminal.stanice`: `{ station, bons: [{ id, billId, billName, tableId, tableName, waiter, stationId, course, sentAt, doneAt, doneBy, cancelled, items: [{ id, itemId, name, qty, modifiers, note, voided }] }], serverTime, pending }`. `pending` (výchozí) = nehotové (bony se všemi položkami stornovanými, `cancelled`, v něm nejsou), `done` = hotové za posledních 8 h, `all`. **Polling:** další dotaz s `since = serverTime` vrátí jen bony, které vznikly nebo se změnily (odškrtnutí / vrácení). Bony starší než 3 dny se nevrací. |
+| `PATCH /api/terminal/bons/<id>` | `{ done: boolean }` → `{ bon }`, `terminal.stanice`; `done: false` vrátí bon do fronty, opakování nic nemění. |
+
+`GET /api/terminal/state` navíc nese `stations: [{ id, name, kind }]` (aktivní) a `can.station`. **Oprávnění `terminal.stanice`** („Obrazovka stanice (bar, kuchyň)“): je v bílé listině kiosku (`KIOSK_BILA_LISTINA`), v systémových rolích Majitel / Vedení, Provozní, Barista a Kiosk. Tisk bonu zatím není (jen obrazovka).
+
+### Kolo 3 — F5: místnosti, plán stolů, spojení stolů, hosté a obsluha
+
+**Datový model.** `terminal_rooms (id, team_id, name, position, plan JSONB)` (volitelný vlastní půdorys místnosti, stejný tvar jako `lib/floorplan.ts`); `client_tables` navíc `room_id`, `terminal_form` (`round`|`square`|`rect`; starší `map_shape` `circle`|`rect` zůstává pro veřejný půdorys a hostovské menu, při uložení z editoru Terminálu se přepíše podle tvaru), velikost `map_w`/`map_h`, `map_rot` (0–359), `seats`. `terminal_bill_tables (bill_id, table_id)` = přidružené stoly účtu (spojené stoly); hlavní stůl je `terminal_bills.table_id`. `terminal_bills.guests` (počet hostů 0–99), `terminal_bills.waiter_id` (obsluha účtu = člen podniku; bez něj platí ten, kdo účet otevřel).
+
+- `GET /api/terminal/state`: `rooms: [{ id, name, position }]`; každý stůl nově `roomId`, `form` (`round`|`square`|`rect`) vedle dosavadního `shape` (`circle`|`rect`, **zůstává kvůli dnešnímu tabletu**), `mapW`/`mapH`/`rot`, `seats`. Účet, který obsazuje víc stolů, se počítá u **každého** z nich (`bills`, `total`, `since`). Otevřený účet (`bills[]`) nese `guests`, `waiterId`, `waiterName`, `tableIds`. `can.floorplan` = jednající má `stoly.upravit`.
+- **Účet (`bill`)** navíc: `guests`, `waiterId`, `waiterName`, `tableIds` (hlavní stůl první), `tableNames`.
+- `POST /api/terminal/bills` navíc `guests?`, `waiterId?`. `PATCH /api/terminal/bills/<id>`: `guests` (0–99 nebo `null`), `waiterId` (člen podniku nebo `null`), `tableIds: [..]` = **spojení stolů** (první je hlavní; stoly musí patřit podniku a nesmí mít jiný otevřený účet, jinak 409; prázdné pole stoly odpojí; přesun `tableId` spojení zruší). Audit `terminal.spojeni_stolu`.
+- **Editor plánu**: `GET /api/terminal/floorplan` → `{ rooms: [{ id, name, position, plan }], tables: [{ id, name, seats, roomId, form, mapX, mapY, mapW, mapH, rot, active }] }` (`terminal.prodavat` nebo `stoly.upravit`; i vypnuté stoly). `PUT /api/terminal/floorplan` — **hromadné uložení** (`stoly.upravit`, tarif Pro): `{ rooms?: [{ id?, key?, name, plan? }], tables?: [{ id?, name, seats, roomId?, roomKey?, form, x, y, w, h, rot, active? }] }`. Místnosti se řadí podle pořadí v poli, chybějící se smažou (jejich stoly zůstanou bez místnosti), `key` u nové místnosti dovolí odkázat se na ni ze stolu (`roomKey`). Stoly se **nemažou, jen vypínají** (`active: false`), nový stůl dostane tajný kód pro QR. Souřadnice `x`/`y` jsou středy v % plánu (2–98), `w`/`h` 4–60 %, `rot` 0–359, `seats` 1–40. Odpověď: totéž co GET + `saved: { rooms, tables }`.
+
+### Kolo 3 — F6: oblíbené, nejprodávanější dnes, obrázek položky
+
+`menu_items.favorite BOOLEAN`, `menu_items.image_url TEXT`. `GET /api/terminal/catalog` navíc:
+- položka: `favorite`, `imageUrl` (soubor nahraný do aplikace `/api/upload/<id>` / `/api/client/img/<id>`, nebo https adresa; jiné se při uložení zahodí → `null`);
+- `favorites: number[]` — id oblíbených položek v pořadí menu (lišta „Oblíbené“);
+- `topToday: [{ id, qty }]` — 12 nejprodávanějších dnešního obchodního dne (den končí v 6:00) podle kusů na účtech Terminálu (otevřené i zaplacené, bez storna; jen položky, které katalog vrací). Lišta „Nejprodávanější dnes“ je první kategorie; UI si položky dohledá podle `id` v `sections`.
+- Nastavení: `PATCH /api/terminal/catalog/items/<id>` `{ favorite: boolean }` (hvězdička, stačí `terminal.prodavat`); `PUT /api/terminal/catalog/items/<id>` (i `PUT /api/menu`) `{ favorite?, imageUrl? }` s `menu.upravit`. Obrázek se nahraje stávajícím `POST /api/upload` (vrátí `url`), ten se pak pošle jako `imageUrl`.
+
+### Kolo 3 — F7: historie, znovu otevřít, sloučení, X/Z report, způsoby platby
+
+**Způsoby platby.** `teams.terminal_pay_methods JSONB` = `[{ key, label, enabled }]` pro `cash` (hotově, vždy zapnuté), `qr` (QR Platba, ve výchozím stavu zapnuté), `voucher` (stravenky), `transfer` (převodem), `other` (jiné); vlastní název (`label`, 24 znaků). `GET|PUT /api/terminal/settings` nese `payMethods` (`terminal.nastavit`, `PUT` přijme seznam a doplní chybějící klíče); `GET /api/terminal/state` → `settings.payMethods: [{ key, label }]` (jen zapnuté, pro platební obrazovku).
+`POST /api/terminal/bills/<id>/pay` navíc **`payments: [{ method, amount }]`** — libovolná kombinace způsobů, nahrazuje `method`/`qr`/`cash`/`tip`/`received` (staré tělo funguje beze změny). `amount` je to, co podnik z daného způsobu **přijme**; **přebytek nad účtem je dýško** (jako F3). Pravidla (čistá funkce `spocitejPlatby`): nehotové částky se odečtou od účtu a **jen zbytek se platí hotově a zaokrouhluje**; nehotový přebytek (QR s dýškem, stravenky nad účet) se strhne z posledního nehotového řádku a stává se dýškem; hotovost při už pokrytém účtu → 400; málo → 400 „Přijatá částka nestačí.“; nezapnutý způsob → 400. Volitelné `tendered` (hotovost předaná hostem) jen pro výpočet `change`.
+Zápis: `terminal_bills.method` = jediný použitý způsob, jinak `mixed`; `terminal_bills.payments` = rozpis za účet bez dýška (`bill.payments`, např. `{ cash: 100, voucher: 87 }`; u starších účtů dopočtený z hotovosti a QR); `cash_amount` / `qr_amount` zůstávají. **`pos_bills`**: `cash` = hotovost, `other` = všechny nehotové způsoby dohromady, `other_methods` = rozpis `{ qr?, voucher?, transfer?, other? }` (hotově → `cash`; QR, převodem a stravenky → `other` / `other_methods`), `tips` dýško. Vrácení zrcadlí stejný rozpis se záporným znaménkem.
+**Uzávěrka (`GET /api/pos/summary`, zdroj `terminal`)**: `other` a `qr` zůstávají **nehotově celkem** (kolonka „QR Platba“ v uzávěrce, aby součet seděl), nově `methods: { qr, voucher, transfer, other }` (součet = `other`).
+
+**Historie.** `GET /api/terminal/bills?status=paid&day=YYYY-MM-DD&q=&refunded=1&limit=` → `{ day, bills, count, total }` — zaplacené a vrácené účty obchodního dne (nejnovější první, bez položek, s `itemCount`; `total` jen z nevrácených). `q` hledá v čísle účtenky (celé číslo), částce (`120` / `120,50`), jménu účtu, názvu stolu a názvech položek (bez ohledu na velikost písmen); `refunded=1` jen vrácené. Detail: `GET /api/terminal/bills/<id>` → `{ bill, receiptUrl }` (`receiptUrl` = `/u/<token>`, veřejná účtenka). Vrátit: `POST .../refund` (beze změny).
+**Znovu otevřít** — `POST /api/terminal/bills/<id>/reopen` `{ uid?, reason? }` → `{ refunded, bill, duplicate }`. Oprávnění `terminal.storno` jednající osoby, jinak 403 `needs_approval` (`akce: 'vraceni'`, schválení vedoucím jako u vrácení). Provede stávající vrácení (záporná účtenka `mgr-r-<id>` v den vrácení a EET storno, `vratUcet`) a založí **nový otevřený účet** (uid odvozené z `uid` operace) s kopií aktivních položek (i dílů, příplatků, slev a chodů), stolu, spojených stolů, hosta, slevy a obsluhy; odeslané položky zůstanou odeslané (kuchyně je znovu nedostane). Opakování se stejným `uid` vrátí stejný nový účet.
+**Sloučení** — `POST /api/terminal/bills/<id>/merge` `{ fromBillId | fromBillUid, uid? }` → `{ from, to, duplicate }` (`terminal.presun`, jinak `needs_approval`). Všechny aktivní položky `from` přejdou na `<id>` (stávající přesun po řádcích, idempotentní), `from` zanikne. Sleva na celý účet zdrojového účtu se nepřenáší (slevy na položkách ano).
+
+**X report** — `GET /api/terminal/reports/x?day=` (`terminal.pokladna`, nic nezapisuje) → `{ report, shiftNumber }`, `report`: `{ day, from, to, bills, total, average, cash, nonCash, methods: { qr, voucher, transfer, other }, tips, tipsCash, tipsNonCash, discounts, rounding, refunds: { count, total }, voids: { items: { count, total }, bills }, moves: { in, out }, expectedCash, open: { count, total } }`. Směna = obchodní den (do 6:00), nebo jeho část od posledního Z reportu; čísla jsou z `pos_bills` (stejná jako uzávěrka), vratky snižují tržbu a nezvyšují počet účtů, dýško jde k způsobu, kde bylo víc peněz z účtenky (jako v uzávěrce).
+**Z report** — `POST /api/terminal/reports/z` `{ day?, uid?, note?, countedCash?, force? }` → `{ shift: { id, number, day, closedAt, closedBy, note, countedCash }, report, closing: { date, summaryUrl, prefill: { cashRevenue, cardRevenue, tips, tipsCard } }, duplicate }`. Uzavře směnu (`terminal_shifts`, souvislé `number` podniku, idempotence podle `uid`) a další X report počítá od teď. Nezaplacené účty bez `force: true` → 409 `open_bills`. `closing` je odkaz na předvyplnění uzávěrky (Kasa): `summaryUrl` = `/api/pos/summary?date=` (celý den), `prefill` = hodnoty kolonek podle této směny (`hodnotyTrzeb`). `GET /api/terminal/reports/z?day=` → `{ shifts }` uzavřené směny dne.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,
@@ -264,7 +335,7 @@ v hlavičce `app/api/terminal/batch/route.ts`). Odpověď `{ results: [{ index, 
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
 - **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše; `/api/pos/summary` vrací terminálový tvar jen ve scéně `terminal` (`demoPosSouhrn`), ostatní scény dál Storyous.
 - **EET 2.0**: platba i vrácení se evidují (viz „EET 2.0“); sloupce `terminal_bills.eet_*` se nepoužívají, stav je v `eet_records`.
-- **Zatím není**: e-mail s účtenkou, tisk, odpis surovin podle příplatků (příplatek je jen cena).
+- **Zatím není**: e-mail s účtenkou, tisk účtenek i bonů (bony jen na obrazovce stanice), odpis surovin podle příplatků (příplatek je jen cena).
 
 ## Dohánění EET, vratky a více podniků na tabletu
 

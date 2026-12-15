@@ -30,6 +30,8 @@ export interface RadekUctu {
   status?: string | null;
   /** Sazba DPH v %, null = výchozí sazba podniku. */
   vatRate?: number | null;
+  /** Pevná hrubá částka řádku v Kč před slevou (díl rozdělené položky: peníze v haléřích, zbytek na prvním dílu). `null` = cena × množství. */
+  lineAmount?: number | null;
 }
 
 const jeAktivni = (r: RadekUctu) => (r.status ?? 'active') === 'active';
@@ -38,13 +40,64 @@ const pct = (v: unknown): number => {
   return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
 };
 
-/** Cena jedné položky v haléřích: (základ + příplatky) × množství × (1 − sleva). Zaokrouhleno jednou na haléř. */
-export function radekHalere(r: RadekUctu): number {
-  const kus = naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0);
+/** Hrubá cena řádku v haléřích před slevou: pevná částka dílu, jinak (základ + příplatky) × množství. */
+export function hrubaHalere(r: RadekUctu): number {
   const qty = Number(r.qty);
   if (!Number.isFinite(qty) || qty <= 0) return 0;
-  const hruba = kus * qty;
+  if (r.lineAmount != null && Number.isFinite(Number(r.lineAmount))) return Math.max(0, naHalere(Number(r.lineAmount)));
+  const kus = naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0);
+  return Math.round(kus * qty);
+}
+
+/** Cena jedné položky v haléřích: (základ + příplatky) × množství × (1 − sleva). Zaokrouhleno jednou na haléř. */
+export function radekHalere(r: RadekUctu): number {
+  const qty = Number(r.qty);
+  if (!Number.isFinite(qty) || qty <= 0) return 0;
+  const hruba = r.lineAmount != null && Number.isFinite(Number(r.lineAmount))
+    ? hrubaHalere(r)
+    : (naHalere(r.unitPrice) + (r.modifiers ?? []).reduce((s, m) => s + naHalere(m.price), 0)) * qty;
   return Math.round(hruba * (1 - pct(r.discountPct) / 100) + 1e-9);
+}
+
+/** Nejvíc dílů, na které jde jedna položka rozdělit. */
+export const MAX_DILU = 20;
+
+export interface DilRadku { qty: number; castkaH: number }
+
+/**
+ * Rozdělí řádek na `n` stejných dílů: množství po 1/n (na tisíciny, zbytek na prvním dílu) a peníze v haléřích
+ * (zbytek haléřů také na prvním dílu), takže součet dílů je vždy přesně původní řádek.
+ */
+export function rozdelRadekNaDily(qty: number, hrubaH: number, n: number, slevaPct: number | null = null): { ok: true; dily: DilRadku[] } | { ok: false; error: string } {
+  if (!Number.isInteger(n) || n < 2 || n > MAX_DILU) return { ok: false, error: 'Rozdělit jde na 2 až 20 dílů.' };
+  if (!(qty > 0)) return { ok: false, error: 'Položka nemá množství.' };
+  if (!Number.isInteger(hrubaH) || hrubaH < n) return { ok: false, error: 'Částka je na tolik dílů příliš malá.' };
+  const qtyTis = Math.round(qty * 1000);
+  if (qtyTis < n) return { ok: false, error: 'Množství je na tolik dílů příliš malé.' };
+  const zakladQ = Math.floor(qtyTis / n), zakladH = Math.floor(hrubaH / n);
+  const dily: DilRadku[] = [];
+  for (let i = 0; i < n; i++) {
+    dily.push(i === 0
+      ? { qty: (qtyTis - zakladQ * (n - 1)) / 1000, castkaH: hrubaH - zakladH * (n - 1) }
+      : { qty: zakladQ / 1000, castkaH: zakladH });
+  }
+  // Sleva: každý díl se zaokrouhluje zvlášť, proto se cílový součet (zaokrouhlená cena původního řádku) rozdělí po haléřích
+  // (zbytek na první díl) a hrubá částka dílu se dohledá tak, aby po slevě vyšla přesně jeho část.
+  const k = 1 - pct(slevaPct) / 100;
+  if (k < 1 && k > 0) {
+    const cil = Math.round(hrubaH * k + 1e-9);
+    const zakladT = Math.floor(cil / n);
+    const casti = dily.map((_, i) => i === 0 ? cil - zakladT * (n - 1) : zakladT);
+    for (let i = 0; i < n; i++) {
+      const zaklad = dily[i].castkaH, stred = Math.round(casti[i] / k);
+      let best = zaklad, bestD = Infinity;
+      for (let g = Math.max(1, stred - 2); g <= stred + 2; g++) {
+        if (Math.round(g * k + 1e-9) === casti[i] && Math.abs(g - zaklad) < bestD) { best = g; bestD = Math.abs(g - zaklad); }
+      }
+      dily[i].castkaH = best;
+    }
+  }
+  return { ok: true, dily };
 }
 
 /** Cena řádku v korunách (stornovaný = 0). */
@@ -192,6 +245,107 @@ export function spocitejUhradu(v: UhradaVstup): Uhrada {
     spropitne: naKoruny(tipH),
     hotoveCelkem: naKoruny(hotoveH + (tipVQr ? 0 : tipH)),
     qrCelkem: naKoruny(qrH + (tipVQr ? tipH : 0)),
+  };
+}
+
+/**
+ * Dýško přepsáním částky: host dal `prijato` (včetně dýška), k úhradě je `kUhrade` (po zaokrouhlení hotovosti) →
+ * dýško je rozdíl (≥ 0, na haléře). Málo dané = chyba, nic se nezapíše.
+ */
+export function spropitneZPrijate(kUhrade: number, prijato: number): { ok: true; tip: number } | { ok: false; error: string } {
+  const d = naHalere(prijato) - naHalere(kUhrade);
+  if (!Number.isFinite(d)) return { ok: false, error: 'Částka není platná.' };
+  if (d < 0) return { ok: false, error: 'Přijatá částka nestačí.' };
+  return { ok: true, tip: naKoruny(d) };
+}
+
+// ---- Způsoby platby (F7): hotově, QR, stravenky, převodem, jiné; libovolná kombinace ----------
+
+export const METODY_PLATBY = ['cash', 'qr', 'voucher', 'transfer', 'other'] as const;
+export type MetodaPlatby = (typeof METODY_PLATBY)[number];
+export const NAZVY_METOD: Record<MetodaPlatby, string> = { cash: 'Hotově', qr: 'QR Platba', voucher: 'Stravenky', transfer: 'Převodem', other: 'Jiné' };
+
+export interface PlatebniMetoda { key: MetodaPlatby; label: string; enabled: boolean }
+
+/** Nastavení způsobů platby podniku (`teams.terminal_pay_methods`): všech pět klíčů v daném pořadí, hotově je zapnuté vždy, QR ve výchozím stavu také. */
+export function normalizujMetody(raw: unknown): PlatebniMetoda[] {
+  const vstup = Array.isArray(raw) ? raw : [];
+  const videne = new Set<string>();
+  const out: PlatebniMetoda[] = [];
+  const pridej = (key: MetodaPlatby, x: any) => {
+    const label = String(x?.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    const zapnuto = key === 'cash' ? true : x?.enabled === undefined ? key === 'qr' : x.enabled === true;
+    out.push({ key, label: label || NAZVY_METOD[key], enabled: zapnuto });
+  };
+  for (const x of vstup) {
+    const key = String(x?.key ?? '') as MetodaPlatby;
+    if (!(METODY_PLATBY as readonly string[]).includes(key) || videne.has(key)) continue;
+    videne.add(key); pridej(key, x);
+  }
+  for (const key of METODY_PLATBY) if (!videne.has(key)) pridej(key, null);
+  return out;
+}
+
+export interface PlatbaVRadku { method: MetodaPlatby; amount: number }
+
+export interface UhradaViceZpusobu {
+  ok: boolean; error?: string;
+  /** Hotovost za účet po zaokrouhlení (bez dýška) a nehotové části účtu podle způsobu (bez dýška). */
+  hotove: number; casti: Partial<Record<Exclude<MetodaPlatby, 'cash'>, number>>; nehotove: number;
+  zaokrouhleni: number; uctovano: number; spropitne: number;
+  /** Kolik hotovosti zůstává v zásuvce (hotove + dýško z hotovosti) a kolik host dal celkem. */
+  hotoveCelkem: number; prijato: number;
+  /** Jednotný zápis způsobu: jediný způsob = jeho klíč, jinak `mixed`. */
+  zpusob: string;
+}
+
+/**
+ * Platba kombinací způsobů (`payments: [{ method, amount }]`): částky jsou to, co podnik z každého způsobu **přijme**; přebytek nad účtem je dýško.
+ * Hotově se zaokrouhluje jen zbytek po nehotových částkách. Přebytek nehotových způsobů (QR s dýškem, stravenky nad účet) se strhne z posledního
+ * nehotového řádku a stává se dýškem; hotovost, když už nehotové částky účet pokryly, se odmítne. Počítá se v haléřích.
+ */
+export function spocitejPlatby(v: { total: number; payments: { method: unknown; amount: unknown }[]; rezim?: ZaokrouhleniHotovosti }): UhradaViceZpusobu {
+  const bad = (error: string): UhradaViceZpusobu => ({ ok: false, error, hotove: 0, casti: {}, nehotove: 0, zaokrouhleni: 0, uctovano: v.total, spropitne: 0, hotoveCelkem: 0, prijato: 0, zpusob: '' });
+  const totalH = naHalere(v.total);
+  if (!(totalH >= 0)) return bad('Neplatná částka účtu.');
+  const radky: { method: MetodaPlatby; h: number }[] = [];
+  for (const p of v.payments ?? []) {
+    const method = String(p?.method ?? '') as MetodaPlatby;
+    if (!(METODY_PLATBY as readonly string[]).includes(method)) return bad('Neznámý způsob platby.');
+    const amount = Number(p?.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) return bad('Částka není platná.');
+    const h = naHalere(amount);
+    const stary = radky.find(r => r.method === method);
+    if (stary) stary.h += h; else radky.push({ method, h });
+  }
+  const cashH = radky.filter(r => r.method === 'cash').reduce((s, r) => s + r.h, 0);
+  const nehotRadky = radky.filter(r => r.method !== 'cash');
+  const ncH = nehotRadky.reduce((s, r) => s + r.h, 0);
+  const prijatoH = cashH + ncH;
+  if (!radky.length) return totalH === 0 ? { ok: true, hotove: 0, casti: {}, nehotove: 0, zaokrouhleni: 0, uctovano: 0, spropitne: 0, hotoveCelkem: 0, prijato: 0, zpusob: 'cash' } : bad('Přijatá částka nestačí.');
+  const casti: UhradaViceZpusobu['casti'] = {};
+  let hotoveH = 0, zaokrouhleniH = 0, tipH = 0;
+  if (ncH >= totalH) {
+    if (cashH > 0) return { ...bad(''), error: 'Hotovost k účtu už nezbývá.' };
+    // Nehotové částky pokryly účet; přebytek je dýško, strhne se z posledního řádku.
+    let prebytek = ncH - totalH; tipH = prebytek;
+    const kopie = nehotRadky.map(r => ({ ...r }));
+    for (let i = kopie.length - 1; i >= 0 && prebytek > 0; i--) { const d = Math.min(kopie[i].h, prebytek); kopie[i].h -= d; prebytek -= d; }
+    for (const r of kopie) if (r.h > 0) (casti as any)[r.method] = naKoruny(r.h);
+  } else {
+    for (const r of nehotRadky) (casti as any)[r.method] = naKoruny(r.h);
+    const zbyvaH = totalH - ncH;
+    hotoveH = zaokrouhliHalere(zbyvaH, v.rezim ?? 'nearest');
+    zaokrouhleniH = hotoveH - zbyvaH;
+    if (cashH < hotoveH) return bad('Přijatá částka nestačí.');
+    tipH = cashH - hotoveH;
+  }
+  const pouzite = new Set<string>([...(hotoveH > 0 || cashH > 0 ? ['cash'] : []), ...Object.keys(casti)]);
+  const nehotoveH = Object.values(casti).reduce((s, x) => s + naHalere(x ?? 0), 0);
+  return {
+    ok: true, hotove: naKoruny(hotoveH), casti, nehotove: naKoruny(nehotoveH), zaokrouhleni: naKoruny(zaokrouhleniH), uctovano: naKoruny(totalH + zaokrouhleniH),
+    spropitne: naKoruny(tipH), hotoveCelkem: naKoruny(cashH), prijato: naKoruny(prijatoH),
+    zpusob: pouzite.size === 1 ? [...pouzite][0] : pouzite.size === 0 ? 'cash' : 'mixed',
   };
 }
 

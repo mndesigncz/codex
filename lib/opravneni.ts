@@ -65,7 +65,7 @@ export const KIOSK_BILA_LISTINA: ReadonlySet<string> = new Set([
   // Navíc (kolo 9): tablet zapisuje za vybraného člověka, jako plní úkoly.
   'navic.zapsat',
   // Terminál: tablet prodává a přesouvá položky, vklad/výběr hotovosti; storno a slevy podle role podniku.
-  'terminal.prodavat', 'terminal.presun', 'terminal.pokladna',
+  'terminal.prodavat', 'terminal.presun', 'terminal.pokladna', 'terminal.stanice',
 ]);
 
 /** Klíče, které nesmí nést výchozí role (tu dostane každý, kdo zná kód pro připojení). */

@@ -1,7 +1,8 @@
 // Terminál: nastavení podniku (terminal.nastavit).
 //   GET
 //   PUT { posMode?, payIban?, payAccountName?, vatPayer?, cashRounding?, receiptFooter?, terminalBoardId?,
-//         eetEnabled?, eetProvozovna?, eetPokladna? }
+//         eetEnabled?, eetProvozovna?, eetPokladna?, payMethods? }
+// payMethods (F7): [{ key: 'cash'|'qr'|'voucher'|'transfer'|'other', label?, enabled }] — zapnuté způsoby platby a jejich vlastní názvy (hotově je zapnuté vždy).
 // posMode: 'terminal' | 'partner' | 'none' | 'auto' — zdroj tržeb je výlučný (tržby se nikdy nepočítají dvakrát).
 // payIban přijme IBAN i české číslo účtu („19-2000145399/0800"), uloží IBAN.
 import { NextResponse } from 'next/server';
@@ -11,7 +12,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import { zdrojTrzeb, POS_MODY, rozhodniZdroj } from '@/lib/zdrojTrzeb';
 import { smiPrepnoutZdroj } from '@/lib/terminalPravidla';
 import { ibanZVstupu } from '@/lib/spayd';
-import { ZAOKROUHLENI } from '@/lib/terminalUcet';
+import { ZAOKROUHLENI, normalizujMetody } from '@/lib/terminalUcet';
 import { nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { menuProTerminal, zrcadliKatalog } from '@/lib/terminalKatalog';
 import { teloJson } from '@/lib/terminalRoute';
@@ -29,7 +30,7 @@ async function tvar(teamId: number) {
     payIban: n.payIban, payAccountName: n.payAccountName, vatPayer: n.vatPayer, cashRounding: n.cashRounding,
     receiptFooter: n.receiptFooter, eetEnabled: n.eetEnabled, eetProvozovna: n.eetProvozovna, eetPokladna: n.eetPokladna,
     terminalBoardId: t?.terminal_board_id != null ? Number(t.terminal_board_id) : null, effectiveBoard: board,
-    ico: n.ico, dic: n.dic,
+    ico: n.ico, dic: n.dic, payMethods: n.payMethods,
   };
 }
 
@@ -78,6 +79,10 @@ export async function PUT(req: Request) {
   if (ma('cashRounding')) {
     if (!ZAOKROUHLENI.includes(b.cashRounding)) return NextResponse.json({ error: 'Neznámé zaokrouhlování.' }, { status: 400 });
     await sql`UPDATE teams SET cash_rounding = ${b.cashRounding} WHERE id = ${id}`;
+  }
+  if (ma('payMethods')) {
+    if (!Array.isArray(b.payMethods)) return NextResponse.json({ error: 'Způsoby platby musí být seznam.' }, { status: 400 });
+    await sql`UPDATE teams SET terminal_pay_methods = ${JSON.stringify(normalizujMetody(b.payMethods))}::jsonb WHERE id = ${id}`;
   }
   if (ma('terminalBoardId')) {
     const bid = b.terminalBoardId == null || b.terminalBoardId === '' ? null : Number(b.terminalBoardId);

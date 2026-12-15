@@ -247,6 +247,8 @@ apiZdroje.push('lib/api.ts', 'lib/blokace.ts', 'middleware.ts', 'lib/client.ts')
 // Terminál (vlastní pokladna): hlášky rout a knihoven, které tablet ukazuje obsluze přes tg().
 if (existsSync('app/api/terminal')) for (const f of walk('app/api/terminal')) apiZdroje.push(f);
 apiZdroje.push('lib/terminalUctyDb.ts', 'lib/terminalKatalog.ts', 'lib/terminalUcet.ts', 'lib/terminalRoute.ts', 'lib/terminalHost.ts', 'lib/terminalMenuDb.ts', 'lib/terminalPravidla.ts', 'lib/terminalStore.ts');
+// Kolo 3: stanice a bony, místnosti, historie a reporty, platební metody.
+for (const f of ['lib/terminalBony.ts', 'lib/terminalMistnosti.ts', 'lib/terminalHistorie.ts', 'lib/terminalPlatby.ts']) if (existsSync(f)) apiZdroje.push(f);
 // EET 2.0: hlášky rout (nahrání certifikátu pokladny) ukazuje nastavení Terminálu přes tg().
 if (existsSync('app/api/eet')) for (const f of walk('app/api/eet')) apiZdroje.push(f);
 // Jeden účet, dvě strany: hlášky o druhé straně (registrace) a přepínače stran.
