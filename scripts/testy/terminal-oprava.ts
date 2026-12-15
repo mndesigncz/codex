@@ -1,10 +1,8 @@
 // Terminál — opravy po nezávislé revizi: idempotence přesunu, množství, čas platby, oprávnění jednajícího,
 // záporná účtenka při vrácení, rozpočet dávky, přepnutí zdroje tržeb. Čisté funkce z lib/terminalPravidla.ts.
 import type { Testy } from './_testy.ts';
-import {
-  uidZTextu, idProduktu, overVolnou, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby,
-  pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu,
-} from '../../lib/terminalPravidla.ts';
+import { idProduktu, overVolnou, overMnozstvi, druhZmenyMnozstvi, MAX_MNOZSTVI, casPlatby, pravaPodleJednajiciho, vyberVariantu, zkontrolujPriplatky, zapornaUctenka, variantyMeniCeny, jeVraceniTerminalu, pricistVraceniTerminalu, rozpocetDavky, smiPrepnoutZdroj, ucetPartneraMimoOknoTerminalu } from '../../lib/terminalPravidla.ts';
+import { uidZTextu, uidHosta, uidRozdelenehoRadku, uidNovehoUctuZOperace } from '../../lib/terminalUidy.ts';
 import { ibanZCeskehoUctu, ibanZVstupu, jeCeskeCisloUctuOk } from '../../lib/spayd.ts';
 import { presunPolozky } from '../../lib/terminalUcet.ts';
 import { systemovaRole } from '../../lib/opravneni.ts';

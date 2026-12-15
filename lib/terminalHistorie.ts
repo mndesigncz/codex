@@ -10,7 +10,7 @@ import { neon } from '@neondatabase/serverless';
 import { audit } from './audit';
 import { proHledani } from './hledani';
 import { businessDayOf, pragueToday } from './pragueTime';
-import { uidNovehoUctuZOperace, uidZTextu } from './terminalPravidla';
+import { uidNovehoUctuZOperace, uidZTextu } from './terminalUidy';
 import { slozReport, type ReportSmeny } from './terminalReport';
 import { hodnotyTrzeb } from './uzaverkaTerminal';
 import {

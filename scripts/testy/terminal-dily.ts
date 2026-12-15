@@ -4,7 +4,8 @@ import { spocitejPlatby, normalizujMetody, spropitneZPrijate, spocitejUhradu, vr
 import { slozReport } from '../../lib/terminalReport.ts';
 import { rozpisMetod } from '../../lib/uzaverkaTerminal.ts';
 import { normalizujStul, formaStolu, mapShapeZFormy, slouceneStoly } from '../../lib/terminalPlan.ts';
-import { cistaObrazek, overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, uidDiluRadku, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
+import { cistaObrazek, overChod, chodyKOdeslani, vychoziDruhStanice, ucinnaStanice, cenaOd, zkontrolujPriplatky } from '../../lib/terminalPravidla.ts';
+import { uidDiluRadku } from '../../lib/terminalUidy.ts';
 
 export default function ({ eq, ok }: Testy) {
   const r3 = rozdelRadekNaDily(1, 12000, 3);

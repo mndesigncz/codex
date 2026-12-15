@@ -17,9 +17,8 @@ import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka
 import { formaStolu, slouceneStoly, type FormaStolu } from './terminalPlan';
 import { cenaKZapisu } from './cenaSloupce';
 import { eetPoPlatbe, eetPoVraceni, eetStavUctu, type EetStavTrzby } from './terminalEet';
-import {
-  overMnozstvi, overVolnou, overChod, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, uidRozdelenehoRadku, uidDiluRadku, uidNovehoUctuZOperace, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu,
-} from './terminalPravidla';
+import { overMnozstvi, overVolnou, overChod, VOLNA_PRODUCT_ID, druhZmenyMnozstvi, casPlatby, zapornaUctenka, rozhodniOfflinePlatbu } from './terminalPravidla';
+import { uidRozdelenehoRadku, uidDiluRadku, uidNovehoUctuZOperace } from './terminalUidy';
 import {
   radekHalere, hrubaHalere, rozdelRadekNaDily, radekCelkem, souhrnUctu, spocitejUhradu, vratit, presunPolozky, rozdelPomerne, naHalere, naKoruny,
   normalizujZaokrouhleni, spropitneZPrijate, spocitejPlatby, normalizujMetody, type PlatebniMetoda, type RadekUctu, type ZpusobPlatby, type SouhrnUctu, type ZaokrouhleniHotovosti,

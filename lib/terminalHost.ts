@@ -6,9 +6,9 @@
 
 import { neon } from '@neondatabase/serverless';
 import { otevriUcet, pridejPolozku } from './terminalUctyDb';
-import { uidHosta, tajemstviServeru } from './terminalPravidla';
+import { uidHosta, tajemstviServeru } from './terminalUidy';
 
-export { uidZTextu } from './terminalPravidla';
+export { uidZTextu } from './terminalUidy';
 
 const sql = neon(process.env.DATABASE_URL!);
 
