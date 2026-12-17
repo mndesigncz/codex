@@ -24,6 +24,8 @@ export const mapShapeZFormy = (f: FormaStolu): 'circle' | 'rect' => (f === 'roun
 export interface StulVstup {
   id: number | null; name: string; seats: number; roomId: number | null; form: FormaStolu;
   x: number | null; y: number | null; w: number | null; h: number | null; rot: number; active: boolean;
+  /** Ruční pořadí dlaždice: číslo 0–9999, null = smazat (přirozené řazení), undefined = neměnit. */
+  tileOrder?: number | null;
 }
 
 /** Jeden stůl z těla editoru: souřadnice jsou středy v % plánu (2–98), rozměry 4–60 %, otočení 0–359°, kapacita 1–40. */
@@ -42,6 +44,7 @@ export function normalizujStul(raw: any): { ok: true; stul: StulVstup } | { ok: 
       x: cisloVRozsahu(raw?.x ?? raw?.mapX, 2, 98, null), y: cisloVRozsahu(raw?.y ?? raw?.mapY, 2, 98, null),
       w: cisloVRozsahu(raw?.w ?? raw?.mapW, 4, 60, null), h: cisloVRozsahu(raw?.h ?? raw?.mapH, 4, 60, null),
       rot, active: raw?.active !== false,
+      ...(raw?.tileOrder === undefined ? {} : { tileOrder: raw.tileOrder === null || raw.tileOrder === '' || !Number.isFinite(Number(raw.tileOrder)) ? null : Math.max(0, Math.min(9999, Math.round(Number(raw.tileOrder)))) }),
     },
   };
 }

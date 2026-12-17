@@ -34,25 +34,19 @@ interface DUcet {
 
 // Souřadnice jsou středy stolů v % plánku (jako v editoru půdorysu).
 // `shape` je starý tvar (`circle`|`rect`) pro dnešní tablet, `form` nový (`round`|`square`|`rect`); `roomId` = místnost.
-interface DStul { id: number; name: string; seats: number; mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; shape: string | null; rot: number; roomId: number | null; form: 'round' | 'square' | 'rect'; active: boolean }
+interface DStul { id: number; name: string; seats: number; mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; shape: string | null; rot: number; roomId: number | null; form: 'round' | 'square' | 'rect'; active: boolean; tileOrder: number | null }
 const stulD = (id: number, name: string, seats: number, roomId: number, form: DStul['form'], mapX: number, mapY: number, mapW: number, mapH: number, rot = 0): DStul =>
-  ({ id, name, seats, mapX, mapY, mapW, mapH, shape: form === 'round' ? 'circle' : 'rect', rot, roomId, form, active: true });
+  ({ id, name, seats, mapX, mapY, mapW, mapH, shape: form === 'round' ? 'circle' : 'rect', rot, roomId, form, active: true, tileOrder: null });
 const MISTNOSTI: { id: number; name: string; position: number; plan: unknown }[] = [
-  { id: 1, name: 'Sál', position: 0, plan: null }, { id: 2, name: 'Zahrádka', position: 1, plan: null }, { id: 3, name: 'Salonek', position: 2, plan: null },
+  { id: 1, name: 'Sál', position: 0, plan: null },
 ];
-// Sál: okno vlevo, nízké stolky s polštáři ve třech řadách, velký stůl, bar s pěti místy vpravo dole.
-// Velikosti jsou v % půdorysu 3 : 2 (jako v editoru): kulaté a čtvercové 19 × 28 (pravidelné na výšku i na šířku),
-// obdélníky 22 / 30 / 34 × 28, barová místa 12 × 18. Řady jsou na 17 / 50 / 83 % výšky a mezi stoly zbývá volné místo
-// i na výšku 820 px (kde se plán roztáhne na celou šířku).
+// Stoly jsou jen dlaždice (bez souřadnic na plánu): Pódium 1–2, čísla 1–8, Lounge 1–3. Souřadnice zůstávají jen pro veřejný půdorys.
 const STOLY_VSE: DStul[] = [
-  stulD(1, 'Stůl 1', 2, 1, 'round', 11, 17, 19, 28), stulD(2, 'Stůl 2', 2, 1, 'round', 30, 17, 19, 28), stulD(3, 'Stůl 3', 4, 1, 'square', 49, 17, 19, 28),
-  stulD(4, 'Stůl 4', 4, 1, 'square', 68, 17, 19, 28), stulD(5, 'Stůl 5', 2, 1, 'round', 87, 17, 19, 28),
-  stulD(6, 'Stůl 6', 2, 1, 'round', 11, 50, 19, 28), stulD(7, 'Stůl 7', 2, 1, 'square', 30, 50, 19, 28), stulD(8, 'Stůl 8', 8, 1, 'rect', 56, 50, 30, 28),
-  stulD(9, 'Stůl 9', 4, 1, 'rect', 87, 50, 22, 28), stulD(10, 'Stůl 10', 2, 1, 'round', 11, 83, 19, 28), stulD(11, 'Stůl 11', 4, 1, 'square', 30, 83, 19, 28),
-  stulD(12, 'B1', 1, 1, 'round', 50, 83, 12, 18), stulD(13, 'B2', 1, 1, 'round', 64, 83, 12, 18), stulD(14, 'B3', 1, 1, 'round', 78, 83, 12, 18),
-  stulD(15, 'B4', 1, 1, 'round', 92, 83, 12, 18),
-  stulD(21, 'Z1', 4, 2, 'square', 22, 28, 19, 28), stulD(22, 'Z2', 4, 2, 'square', 50, 28, 19, 28), stulD(23, 'Z3', 6, 2, 'rect', 36, 72, 34, 28),
-  stulD(31, 'Salonek', 10, 3, 'rect', 50, 50, 50, 40),
+  stulD(1, 'Pódium 1', 6, 1, 'rect', 20, 20, 30, 28), stulD(2, 'Pódium 2', 6, 1, 'rect', 60, 20, 30, 28),
+  stulD(3, '1', 2, 1, 'round', 11, 50, 19, 28), stulD(4, '2', 2, 1, 'round', 30, 50, 19, 28), stulD(5, '3', 4, 1, 'square', 49, 50, 19, 28),
+  stulD(6, '4', 4, 1, 'square', 68, 50, 19, 28), stulD(7, '5', 2, 1, 'round', 87, 50, 19, 28), stulD(8, '6', 4, 1, 'rect', 11, 83, 22, 28),
+  stulD(9, '7', 2, 1, 'round', 30, 83, 19, 28), stulD(10, '8', 2, 1, 'round', 49, 83, 19, 28),
+  stulD(11, 'Lounge 1', 6, 1, 'rect', 20, 95, 30, 28), stulD(12, 'Lounge 2', 8, 1, 'rect', 60, 95, 30, 28), stulD(13, 'Lounge 3', 4, 1, 'rect', 90, 95, 22, 28),
 ];
 const OBSLUHA: Record<number, string> = { 1: 'Klára Veselá', 2: 'Tomáš Vrba', 3: 'Anna Nováková' };
 
@@ -144,7 +138,7 @@ const UCTY: DUcet[] = [
   otevreny(1, 1, 42, [zeleny(1, 2, { sentAt: minuty(40) }), mk(2, 504, 'Perníčky', 45, 1, { sentAt: minuty(40) }), mk(3, 108, 'Máta s citronem', 65, 1, { sentAt: minuty(40) })], { guests: 2, waiterId: 1 }),
   otevreny(2, 3, 118, [mk(4, 406, 'Mezze pro dva', 289, 2, { sentAt: minuty(100) }), mk(5, 102, 'Indický černý – Konvice 1 l', 120, 2, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(110) }),
     mk(6, 501, 'Svařák – 0,3 l', 99, 4, { variantId: 11, productId: 'm:501:v11', sentAt: minuty(60) }), mk(7, 403, 'Baklava', 89, 2, { sentAt: minuty(30) })], { guests: 4, waiterId: 2 }),
-  // Stůl 4: dva chody — 1. odeslaný, 2. čeká (baklava a pu-erh na později).
+  // Stůl „2“: dva chody — 1. odeslaný, 2. čeká (baklava a pu-erh na později).
   otevreny(3, 4, 72, [zeleny(8, 2, { sentAt: minuty(64) }), mk(9, 102, 'Indický černý – Konvice 1 l', 120, 1, { variantId: 5, productId: 'm:102:v5', sentAt: minuty(64) }),
     mk(10, 501, 'Svařák – 0,3 l', 99, 1, { variantId: 11, productId: 'm:501:v11', sentAt: minuty(64) }), mk(11, 401, 'Hummus s pitou', 149, 1, { sentAt: minuty(64) }),
     mk(12, 403, 'Baklava', 89, 2, { course: '2' }), mk(13, 103, 'Zrající čaj 2008 – Konvice 1 l', 132, 1, { variantId: 7, productId: 'm:103:v7', course: '2', modifiers: [{ id: 6, name: 'První', price: 0 }] })], { guests: 3, waiterId: 1 }),
@@ -154,7 +148,7 @@ const UCTY: DUcet[] = [
     mk(20, 406, 'Mezze pro dva', 289, 2, { sentAt: minuty(120) }), mk(21, 502, 'Vánoční punč', 89, 6, { sentAt: minuty(70) }), mk(22, 403, 'Baklava', 89, 4, { sentAt: minuty(40) }), mk(23, 201, 'Domácí limonáda', 69, 2, { source: 'guest', sentAt: minuty(20) })], { guests: 6, waiterId: 2 }),
   otevreny(7, 11, 50, [mk(24, 105, 'Earl Grey', 69, 2, { sentAt: minuty(48), modifiers: [MED] }), mk(25, 402, 'Polévka dne', 89, 2, { sentAt: minuty(45) }), mk(26, 202, 'Kombucha', 75, 1, { sentAt: minuty(30) })], { guests: 2, waiterId: 2 }),
   otevreny(8, 12, 8, [mk(27, 501, 'Svařák – 0,2 l', 79, 1, { variantId: 10, productId: 'm:501:v10' })], { guests: 1, waiterId: 1 }),
-  otevreny(9, 21, 33, [mk(28, 203, 'Ledový čaj', 65, 2, { sentAt: minuty(30) }), mk(29, 405, 'Datle s mandlemi', 65, 1, { sentAt: minuty(30) })], { guests: 2, waiterId: 3 }),
+  otevreny(9, 13, 33, [mk(28, 203, 'Ledový čaj', 65, 2, { sentAt: minuty(30) }), mk(29, 405, 'Datle s mandlemi', 65, 1, { sentAt: minuty(30) })], { guests: 2, waiterId: 3 }),
   otevreny(10, null, 4, [mk(30, 110, 'Zelené latte', 105, 2, { modifiers: [{ id: 4, name: 'Ovesné', price: 15 }] })], { name: 'Pavel (s sebou)', waiterId: 1 }),
 ];
 
@@ -557,7 +551,7 @@ export const terminal: Obsluha = (p, k) => {
   }
   // F5: místnosti a plán stolů (editor plánu); stoly se nemažou, jen vypínají.
   if (r === '/floorplan') {
-    const plan = () => ({ rooms: MISTNOSTI, tables: STOLY_VSE.map(t => ({ id: t.id, name: t.name, seats: t.seats, roomId: t.roomId, form: t.form, mapX: t.mapX, mapY: t.mapY, mapW: t.mapW, mapH: t.mapH, rot: t.rot, active: t.active })) });
+    const plan = () => ({ rooms: MISTNOSTI, tables: STOLY_VSE.map(t => ({ id: t.id, name: t.name, seats: t.seats, roomId: t.roomId, form: t.form, mapX: t.mapX, mapY: t.mapY, mapW: t.mapW, mapH: t.mapH, rot: t.rot, active: t.active, tileOrder: t.tileOrder })) });
     if (metoda === 'GET') return ok(plan());
     if (metoda === 'PUT') {
       const t = p.telo ?? {};
@@ -585,8 +579,9 @@ export const terminal: Obsluha = (p, k) => {
           if (!stary && !String(x?.name ?? '').trim()) return chyba('Stůl potřebuje jméno.');
           if (x?.id != null && !stary) return chyba('Stůl nenalezen.', 404);
           const novy = { name: String(x?.name ?? '').trim().slice(0, 40) || stary!.name, seats, roomId, form: form as DStul['form'], shape: form === 'round' ? 'circle' : 'rect',
-            mapX: num(x?.x ?? x?.mapX, 2, 98), mapY: num(x?.y ?? x?.mapY, 2, 98), mapW: num(x?.w ?? x?.mapW, 4, 60), mapH: num(x?.h ?? x?.mapH, 4, 60), rot: ((Math.round(Number(x?.rot) || 0) % 360) + 360) % 360, active: x?.active !== false };
-          if (stary) Object.assign(stary, novy); else STOLY_VSE.push({ id: dalsi++, ...novy });
+            mapX: num(x?.x ?? x?.mapX, 2, 98), mapY: num(x?.y ?? x?.mapY, 2, 98), mapW: num(x?.w ?? x?.mapW, 4, 60), mapH: num(x?.h ?? x?.mapH, 4, 60), rot: ((Math.round(Number(x?.rot) || 0) % 360) + 360) % 360, active: x?.active !== false,
+            ...(x?.tileOrder === undefined ? {} : { tileOrder: x.tileOrder == null || !Number.isFinite(Number(x.tileOrder)) ? null : Math.max(0, Math.min(9999, Math.round(Number(x.tileOrder)))) }) };
+          if (stary) Object.assign(stary, novy); else STOLY_VSE.push({ tileOrder: null, id: dalsi++, ...novy });
         }
       }
       return ok({ ...plan(), saved: { rooms: Array.isArray(t.rooms) ? t.rooms.length : 0, tables: Array.isArray(t.tables) ? t.tables.length : 0 } });

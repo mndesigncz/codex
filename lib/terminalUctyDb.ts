@@ -290,6 +290,8 @@ export interface StavStolu {
   id: number; name: string; seats: number; mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; shape: string | null; rot: number | null;
   /** Místnost a nový tvar stolu (`round`|`square`|`rect`); `shape` zůstává starý (`circle`|`rect`) pro dnešní tablet. */
   roomId: number | null; form: FormaStolu;
+  /** Ruční pořadí dlaždice (null = přirozené řazení). */
+  tileOrder: number | null;
   bills: number; total: number; since: string | null;
 }
 export interface StavUctu {
@@ -302,7 +304,7 @@ export interface StavUctu {
 export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu[]; bills: StavUctu[]; rooms: { id: number; name: string; position: number }[] }> {
   const n = await nastaveniTerminalu(teamId);
   const tables = await sql`
-    SELECT id, name, seats, map_x, map_y, map_w, map_h, map_shape, map_rot, room_id, terminal_form FROM client_tables
+    SELECT id, name, seats, map_x, map_y, map_w, map_h, map_shape, map_rot, room_id, terminal_form, tile_order FROM client_tables
     WHERE team_id = ${teamId} AND active = TRUE ORDER BY position, id` as any[];
   const mistnostiRows = await sql`SELECT id, name, position FROM terminal_rooms WHERE team_id = ${teamId} ORDER BY position, id` as any[];
   const bills = await sql`
@@ -347,6 +349,7 @@ export async function stavTerminalu(teamId: number): Promise<{ tables: StavStolu
         mapW: t.map_w != null ? Number(t.map_w) : null, mapH: t.map_h != null ? Number(t.map_h) : null,
         shape: t.map_shape ?? null, rot: t.map_rot != null ? Number(t.map_rot) : null,
         roomId: t.room_id != null ? Number(t.room_id) : null, form: formaStolu(t.terminal_form, t.map_shape, Number(t.seats) || 0),
+        tileOrder: t.tile_order != null ? Number(t.tile_order) : null,
         bills: u.length, total: naKoruny(u.reduce((s, x) => s + naHalere(x.total), 0)), since: u.length ? u[0].openedAt : null,
       };
     }),

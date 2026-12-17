@@ -1642,6 +1642,7 @@ export async function GET(request: Request) {
     await ddl(sql`CREATE INDEX IF NOT EXISTS terminal_rooms_team ON terminal_rooms (team_id, position)`);
     await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS room_id INTEGER`);
     await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS terminal_form TEXT`);
+    await ddl(sql`ALTER TABLE client_tables ADD COLUMN IF NOT EXISTS tile_order INTEGER`);
     // Účet na víc stolech (spojené stoly): hlavní stůl je `terminal_bills.table_id`, ostatní tady.
     await ddl(sql`
       CREATE TABLE IF NOT EXISTS terminal_bill_tables (

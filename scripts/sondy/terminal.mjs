@@ -1,13 +1,13 @@
 // Terminál na tabletu (záložka „Terminál" v kiosku, kolo 3 — směr C ve stylu Managera) proti ukázce /demo?scena=terminal — bez databáze.
 //
-//   T1 Plán: místnosti, stoly se stavem (částka, čas, neodesláno), inkoustová lišta Plán · Účty · Historie · Report · Stanice · Nový účet.
+//   T1 Plán: dlaždice stolů se stavem (částka, čas, neodesláno), inkoustová lišta Plán · Účty · Historie · Report · Stanice · Nový účet.
 //   T2 Účet: volný stůl → tři položky (jedna s velikostí přes okno výběru), součet.
 //   T3 Odeslat na bar: položky 1. chodu se označí jako odeslané.
 //   T4 Rozdělit položku mezi 2 hosty: dva díly po polovině, součet účtu se nemění.
 //   T5 Platba hotově s dýškem přepsáním částky, bankovka, vrácení, účtenka s QR odkazem.
 //   T6 Měření: žádný text pod 14 px a žádný dotykový cíl pod 44 px (plán, účet, okna, platba, účtenka).
 //   T7 Offline: výpadek → pruh „Bez internetu", položky hned na účtu, platba „čeká na odeslání", po připojení číslo účtenky.
-//   T8 Ostatní obrazovky (Historie, Report, Stanice, editor plánu) se otevřou bez chyb v konzoli.
+//   T8 Ostatní obrazovky (Historie, Report, Stanice, editor stolů) se otevřou bez chyb v konzoli.
 //   T9 Na výšku (820 × 1180) bez vodorovného posuvníku.
 //
 // Snímky (deviceScaleFactor 1) 1180 × 820 a 820 × 1180 do SONDY_SNIMKY (výchozí složka scratchpadu session).
@@ -66,7 +66,7 @@ const mereni = async (p, kde) => {
 };
 const bezPosuvniku = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const kategorie = (p, nazev) => p.locator('nav[aria-label="Kategorie"] button', { hasText: nazev });
-const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^Stůl ${n} · \\d`) });
+const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) });
 
 // ---------------------------------------------------------------------------------------------------------------
 // Na šířku 1180 × 820: celý tok
@@ -75,16 +75,18 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^Stůl ${n} · 
   const { ctx, p, chyby } = await otevri({ width: 1180, height: 820 });
   const zalozky = await p.locator('nav button').allInnerTexts();
   tvrdi('T1 záložka Terminál je první v pásu', /^Terminál/.test(zalozky[0] ?? ''), zalozky.join(' | '));
-  tvrdi('T1 místnosti jako záložky', await p.getByRole('tab', { name: /Sál/ }).isVisible() && await p.getByRole('tab', { name: /Zahrádka/ }).isVisible());
-  tvrdi('T1 stůl s účtem ukazuje částku', await stul(p, 1).isVisible() && /306\s?Kč/.test(await stul(p, 1).getAttribute('aria-label')));
-  tvrdi('T1 upozornění „neodesláno“ vede na stůl 4', await p.getByRole('button', { name: 'Stůl 4 · neodesláno' }).isVisible());
+  const poradi = await p.locator('ul[aria-label], section ul').first().locator('li button').evaluateAll(els => els.map(e => e.getAttribute('aria-label').split(' · ')[0]));
+  tvrdi('T1 dlaždice v pořadí Pódium 1–2, 1–8, Lounge 1–3', poradi.join('|') === ['Pódium 1', 'Pódium 2', ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => `Stůl ${n}`), 'Lounge 1', 'Lounge 2', 'Lounge 3'].join('|'), poradi.join('|'));
+  tvrdi('T1 jedna místnost: bez záložek a bez nadpisu sekce', await p.getByRole('tab').count() === 0);
+  tvrdi('T1 stůl s účtem ukazuje částku', await stul(p, 'Pódium 1').isVisible() && /306\s?Kč/.test(await stul(p, 'Pódium 1').getAttribute('aria-label')));
+  tvrdi('T1 upozornění „neodesláno“ vede na stůl 2', await p.getByRole('button', { name: 'Stůl 2 · neodesláno' }).isVisible());
   const lista = p.getByRole('navigation', { name: 'Terminál' });
   tvrdi('T1 lišta: Plán, Účty, Historie, Report, Stanice', (await lista.innerText()).split('\n').join(' ').match(/Plán.*Účty.*Historie.*Report.*Stanice.*Nový účet/) != null, await lista.innerText());
   await mereni(p, 'plán');
   await p.screenshot({ path: SNIMKY + 'terminal-plan-1180x820.png' });
 
-  // T2 volný stůl 2 → Karkade, Kombucha, Japonský zelený 0,5 l
-  await p.getByRole('button', { name: /^Stůl 2 · Volný/ }).click();
+  // T2 volné Pódium 2 → Karkade, Kombucha, Japonský zelený 0,5 l
+  await p.getByRole('button', { name: /^Pódium 2 · Volný/ }).click();
   await p.getByRole('button', { name: /^Zaplatit/ }).waitFor();
   const panel = p.locator('aside[aria-label="Účet"]');
   tvrdi('T2 prázdný účet: Zaplatit je vypnuté, nápověda místo prázdna', await p.getByRole('button', { name: /^Zaplatit/ }).isDisabled() && await p.getByText('Klepni na dlaždici').isVisible());
@@ -147,7 +149,7 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^Stůl ${n} · 
   await mereni(p, 'účtenka');
   await p.screenshot({ path: SNIMKY + 'terminal-uctenka-1180x820.png' });
   await p.getByRole('button', { name: 'Zpět na plán' }).click();
-  tvrdi('T5 stůl 2 je zase volný', await p.getByRole('button', { name: /^Stůl 2 · Volný/ }).isVisible());
+  tvrdi('T5 Pódium 2 je zase volný', await p.getByRole('button', { name: /^Pódium 2 · Volný/ }).isVisible());
 
   // T8 ostatní obrazovky
   for (const [nazev, znak] of [['Historie', 'Historie dne'], ['Report', /X report/], ['Účty', 'Otevřené účty']]) {
@@ -159,9 +161,11 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^Stůl ${n} · 
   await p.getByRole('heading', { name: 'Stanice' }).waitFor();
   await mereni(p, 'stanice');
   await p.getByRole('button', { name: 'Plán', exact: true }).click();
-  await p.getByRole('button', { name: 'Upravit plán' }).click();
-  await p.getByRole('heading', { name: 'Úprava plánu' }).waitFor();
-  tvrdi('T8 editor plánu: přidat stůl tlačítkem', await p.getByRole('button', { name: 'Přidat stůl' }).isVisible());
+  await p.getByRole('button', { name: 'Upravit stoly' }).click();
+  await p.getByRole('heading', { name: 'Upravit stoly' }).waitFor();
+  tvrdi('T8 editor stolů: přidat stůl a seřadit automaticky', await p.getByRole('button', { name: 'Přidat stůl' }).isVisible() && await p.getByRole('button', { name: 'Seřadit automaticky' }).isVisible());
+  await mereni(p, 'editor stolů');
+  await p.screenshot({ path: SNIMKY + 'terminal-editor-1180x820.png' });
   await p.getByRole('button', { name: 'Zpět' }).click();
 
   // T7 offline
@@ -199,10 +203,10 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^Stůl ${n} · 
   tvrdi('T9 na výšku: bez vodorovného posuvníku (plán)', await bezPosuvniku(p));
   await mereni(p, 'plán na výšku');
   await p.screenshot({ path: SNIMKY + 'terminal-plan-820x1180.png' });
-  await stul(p, 4).click();
+  await stul(p, 'Stůl 2').click();
   await p.getByRole('button', { name: /^Zaplatit/ }).waitFor();
   const panel = p.locator('aside[aria-label="Účet"]');
-  tvrdi('T9 na výšku: účet stolu 4 má dva chody', await panel.getByRole('region', { name: '1. chod' }).isVisible() && await panel.getByRole('region', { name: '2. chod' }).isVisible());
+  tvrdi('T9 na výšku: účet stolu 2 má dva chody', await panel.getByRole('region', { name: '1. chod' }).isVisible() && await panel.getByRole('region', { name: '2. chod' }).isVisible());
   tvrdi('T9 na výšku: bez vodorovného posuvníku (účet)', await bezPosuvniku(p));
   await mereni(p, 'účet na výšku');
   await p.screenshot({ path: SNIMKY + 'terminal-ucet-820x1180.png' });

@@ -1,6 +1,6 @@
 // Terminál: plán stolů a místnosti (editor plánu na tabletu).
-//   GET → { rooms: [{ id, name, position, plan }], tables: [{ id, name, seats, roomId, form: 'round'|'square'|'rect', mapX, mapY, mapW, mapH, rot, active }] }   terminal.prodavat nebo stoly.upravit
-//   PUT { rooms?: [{ id?, key?, name, plan? }], tables?: [{ id?, name, seats, roomId?, roomKey?, form, x, y, w, h, rot, active? }] } → totéž + saved   stoly.upravit
+//   GET → { rooms: [{ id, name, position, plan }], tables: [{ id, name, seats, roomId, form: 'round'|'square'|'rect', mapX, mapY, mapW, mapH, rot, active, tileOrder }] }   terminal.prodavat nebo stoly.upravit
+//   PUT { rooms?: [{ id?, key?, name, plan? }], tables?: [{ id?, name, seats, roomId?, roomKey?, form, x, y, w, h, rot, active?, tileOrder? }] } → totéž + saved   stoly.upravit
 // Hromadné uložení: místnosti v pořadí pole (chybějící se smažou, jejich stoly zůstanou bez místnosti), stoly se nikdy nemažou, jen vypnou (`active: false`).
 // Souřadnice jsou středy stolů v % plánu (2–98), rozměry 4–60 %, otočení 0–359°, kapacita 1–40. Nový stůl dostane tajný kód pro QR jako stoly v nastavení klienta.
 import { NextResponse } from 'next/server';

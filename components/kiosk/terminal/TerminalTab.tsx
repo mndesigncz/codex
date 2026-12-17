@@ -97,14 +97,14 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
     <div data-terminal className={`flex flex-col gap-3 ${cela ? 'flex-1 min-h-0' : 'flex-1'}`}>
       <StavSite snap={snap} store={store} />
       {pohled.druh === 'plan' && (
-        <PlanObrazovka snap={snap} stoly={stoly} mistnost={mistnost} onMistnost={setMistnost}
+        <PlanObrazovka snap={snap} stoly={stoly}
           onStul={otevriStul} onUcet={uid => otevriUcet(uid)} onEditor={() => ke({ druh: 'editor' })} />
       )}
       {pohled.druh === 'ucty' && <UctyObrazovka snap={snap} onUcet={uid => otevriUcet(uid)} />}
       {pohled.druh === 'historie' && <HistorieObrazovka snap={snap} store={store} onOtevrenUcet={uid => { void store.pozadujObnovu().then(() => otevriUcet(uid)); }} />}
       {pohled.druh === 'report' && <ReportObrazovka snap={snap} store={store} by={by} jdiNaUzaverku={jdiNaUzaverku} />}
       {pohled.druh === 'stanice' && <StaniceObrazovka snap={snap} store={store} onZpet={() => ke({ druh: 'plan' })} />}
-      {pohled.druh === 'editor' && <EditorPlanu store={store} mistnost={mistnost} onHotovo={() => { void store.pozadujObnovu(); ke({ druh: 'plan' }); }} />}
+      {pohled.druh === 'editor' && <EditorPlanu store={store} onHotovo={() => { void store.pozadujObnovu(); ke({ druh: 'plan' }); }} />}
       {pohled.druh === 'ucet' && (
         <UcetObrazovka snap={snap} by={by} store={store} uid={pohled.uid} tableId={pohled.tableId} name={pohled.name} ucetExistuje={!!snap.ucty[pohled.uid]}
           onZpet={() => ke({ druh: pohled.zpet })}
