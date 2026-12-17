@@ -318,6 +318,24 @@ Zápis: `terminal_bills.method` = jediný použitý způsob, jinak `mixed`; `ter
 **X report** — `GET /api/terminal/reports/x?day=` (`terminal.pokladna`, nic nezapisuje) → `{ report, shiftNumber }`, `report`: `{ day, from, to, bills, total, average, cash, nonCash, methods: { qr, voucher, transfer, other }, tips, tipsCash, tipsNonCash, discounts, rounding, refunds: { count, total }, voids: { items: { count, total }, bills }, moves: { in, out }, expectedCash, open: { count, total } }`. Směna = obchodní den (do 6:00), nebo jeho část od posledního Z reportu; čísla jsou z `pos_bills` (stejná jako uzávěrka), vratky snižují tržbu a nezvyšují počet účtů, dýško jde k způsobu, kde bylo víc peněz z účtenky (jako v uzávěrce).
 **Z report** — `POST /api/terminal/reports/z` `{ day?, uid?, note?, countedCash?, force? }` → `{ shift: { id, number, day, closedAt, closedBy, note, countedCash }, report, closing: { date, summaryUrl, prefill: { cashRevenue, cardRevenue, tips, tipsCard } }, duplicate }`. Uzavře směnu (`terminal_shifts`, souvislé `number` podniku, idempotence podle `uid`) a další X report počítá od teď. Nezaplacené účty bez `force: true` → 409 `open_bills`. `closing` je odkaz na předvyplnění uzávěrky (Kasa): `summaryUrl` = `/api/pos/summary?date=` (celý den), `prefill` = hodnoty kolonek podle této směny (`hodnotyTrzeb`). `GET /api/terminal/reports/z?day=` → `{ shifts }` uzavřené směny dne.
 
+### Kolo 4 — F8: rozdělení účtu na platbě
+
+Na platební obrazovce (`PlatbaObrazovka.tsx`) jde u účtu s víc než jednou položkou zaškrtnout jednotlivé řádky (checkbox u názvu, „Vybrat vše“ / „Zrušit výběr“ v hlavičce); nad klávesnicí se ukazuje počet a mezisoučet vybraného (`soucetVybranych`, `lib/terminalUcet.ts` — stornované řádky se nepočítají). Beze změny zůstává **„Dokončit platbu“**: bez výběru platí celý účet jako dřív (to je „Zaplatit vše“ — žádné samostatné tlačítko navíc), s výběrem rovnou platí účet, který zbude po vyčlenění.
+
+Tlačítko **„Zaplatit vybrané“** (vedle „Dokončit platbu“, jen s neprázdným a neúplným výběrem) zavolá `TerminalStore.split()` (`lib/terminalStore.ts`): vybrané `itemUids` se přes `POST /api/terminal/bills/<id>/split` vyčlení do nového účtu u téhož stolu (`terminal.presun` jednající osoby — na Terminálu ho má automaticky každý, kdo smí prodávat, viz „Oprávnění“), obrazovka platby se přepne na tenhle dílčí účet (`aktivniUid`) a vstup částky se vynuluje. Zaplatí se jím běžným tokem (hotově, QR, kombinace) přes stávající `/pay`; zbytek položek zůstává na původním účtu otevřený a jde zaplatit (celý nebo zase po částech) stejnou cestou znovu. Je-li vybrané úplně vše, rozdělení se přeskočí (vedlo by jen ke kopii celého účtu) a platí se rovnou přes „Dokončit platbu“. Bez spojení `split()` zařadí stejnou operaci `bill.split` do fronty jako přesun z obrazovky účtu — dílčí účet je k zaplacení hned, server frontu dorovná. Test čisté aritmetiky: `scripts/testy/terminal-rozdeleni-platby.ts`.
+
+### Kolo 4 — F9: Terminál z mobilu zaměstnance během směny
+
+Kdo je právě odpíchnutý na směnu (`time_entries`, bez `clock_out`) a má v podniku `terminal.prodavat`, může na vlastním telefonu otevřít `/employee/terminal` (odkaz „Terminál“ v Mých směnách, `components/employee/MyShifts.tsx`) a dostane **tutéž obrazovku Terminálu jako tablet podniku** — stejná data, stejné API, sdílené stoly a účty (synchronizace přes `lib/terminalStore.ts` podle `teamId`, žádný nový mechanismus). Rozhoduje čistá funkce `rozhodniSmi` (`lib/terminalMobilPravidla.ts`, test `scripts/testy/terminal-mobil.ts`) ze tří podmínek, se kterými vstup zjišťuje I/O obálka `zamestnanecSmiNaTerminal` (`lib/terminalMobil.ts`):
+
+1. je právě na směně,
+2. má oprávnění `terminal.prodavat`,
+3. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
+
+Chybí-li některá z nich, `app/employee/terminal/page.tsx` to neschová za tiché přesměrování — ukáže kartu s přesným důvodem („Nejsi na směně“ / „Nemáš oprávnění k prodeji“ / „Terminál není zapnutý“) a odkaz zpátky na směny. Chyba při zjišťování kteréhokoli vstupu (DB, zdroj tržeb) se chová jako „ne“ — nikdy se nepovolí naslibo.
+
+`KioskApp` dostane navíc `mobile` a interně `soloId` (id přihlášeného zaměstnance): `KioskShiftProvider` pak zúží rozpis směny jen na jeho vlastní řádek, takže se nikdy neukáže volič „kdo teď stojí u tabletu“ — na sdíleném tabletu jde bez PINu přepnout na kohokoli na směně, což by z osobního telefonu udělalo nástroj na zaúčtování akcí pod cizím jménem. Zbytek obrazovky (prodej, platba, rozdělení účtu) je identický s tabletem; popisky v hlavičce se jen přejmenují („Nastavení“ / „Odhlásit se“ místo „Nastavení tabletu“ / „Odhlásit tablet“ — odhlášení je tu vlastní účet zaměstnance, ne slepá ulička jako u sdíleného tabletu).
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,

@@ -192,7 +192,7 @@ export function useKioskShift(): KioskShiftValue {
   return v;
 }
 
-export function KioskShiftProvider({ children }: { children: React.ReactNode }) {
+export function KioskShiftProvider({ children, soloId }: { children: React.ReactNode; soloId?: number }) {
   const t = useT('kiosk');
   const [rosterZeServeru, setRosterZeServeru] = useState<RosterMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -285,7 +285,14 @@ export function KioskShiftProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => { const t = setInterval(reload, 20000); return () => clearInterval(t); }, [reload]);
 
   // Rozpis na obrazovce = rozpis ze serveru přepsaný frontou: kdo si bez internetu píchl příchod, je na směně hned.
-  const roster = useMemo(() => rosterSFrontou(rosterZeServeru, fronta), [rosterZeServeru, fronta]);
+  // Mobil zaměstnance (`soloId`): rozpis se zúží jen na jeho vlastní řádek, takže je na směně nejvýš jeden
+  // člověk a `nextActiveId` (lib/kioskIdentity.ts) ho rovnou zvolí jako aktivního bez výběru osoby a bez PINu —
+  // na sdíleném tabletu by tahle volba (bez PINu, „kdo teď stojí u tabletu") šla přepnout na kohokoli na směně,
+  // což by z osobního telefonu udělalo nástroj na zaúčtování akcí pod cizím jménem.
+  const roster = useMemo(() => {
+    const r = rosterSFrontou(rosterZeServeru, fronta);
+    return soloId != null ? r.filter(m => m.id === soloId) : r;
+  }, [rosterZeServeru, fronta, soloId]);
   // Na pauze je člověk pořád na směně (tablet zůstává odemčený, práce se mu připisuje).
   const onShift = useMemo(() => roster.filter(m => m.openSince || m.breakSince), [roster]);
   const offShift = useMemo(() => roster.filter(m => !m.openSince && !m.breakSince), [roster]);

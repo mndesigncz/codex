@@ -24,7 +24,7 @@
 // nepředávají.
 
 import { useEffect, useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button, Card, Chip, EmptyState, ErrorState, Field, ListRow, Modal, Skeleton, Textarea } from '../ui';
 import { otevriDen } from '@/lib/denUdalost';
 import { PlochaWidgetu } from '../widgety/PlochaWidgetu';
@@ -64,6 +64,7 @@ export default function MyShifts({ user }: Props) {
   const t = useT('zamestnanec');
   const { jazyk } = useJazyk();
   const zamestnanec = (usePathname() ?? '').startsWith('/employee');
+  const router = useRouter();
   const smi = useSmi();
   const userId = parseInt(user.id ?? '0');
   const urlSmen = userId ? `/api/shifts?employeeId=${userId}` : null;
@@ -210,6 +211,12 @@ export default function MyShifts({ user }: Props) {
   );
 
   const muzeExport = nadchazejici.length > 0;
+  // Terminál z mobilu (kolo 4): jen zaměstnanec, ne vedení prohlížející cizí směny; skutečné povolení
+  // (na směně, oprávnění, zapnutý Terminál) hlídá až cílová stránka.
+  const polozkyHlavicky = [
+    ...(muzeExport ? [{ label: t('Do kalendáře (.ics)'), icon: 'download' as const, onClick: exportIcs, hint: t('Nadcházející směny do Google, Apple nebo Outlook kalendáře.') }] : []),
+    ...(zamestnanec ? [{ label: t('Terminál'), icon: 'swap' as const, onClick: () => router.push('/employee/terminal'), hint: t('Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.') }] : []),
+  ];
   return (
     <>
       <PlochaWidgetu
@@ -218,8 +225,10 @@ export default function MyShifts({ user }: Props) {
           title: t('Moje směny'),
           subtitle: nadchazejici.length ? t('Před sebou máš {n, plural, one {# směna} few {# směny} other {# směn}}.', { n: nadchazejici.length }) : t('Co tě čeká a co už máš odpracované.'),
           hintId: 'myshifts',
-          secondary: muzeExport ? <Button variant="secondary" icon="download" onClick={exportIcs}>{t('Do kalendáře')}</Button> : undefined,
-          menu: muzeExport ? [{ label: t('Do kalendáře (.ics)'), icon: 'download', onClick: exportIcs, hint: t('Nadcházející směny do Google, Apple nebo Outlook kalendáře.') }] : undefined,
+          secondary: zamestnanec
+            ? <Button variant="secondary" icon="swap" onClick={() => router.push('/employee/terminal')}>{t('Terminál')}</Button>
+            : muzeExport ? <Button variant="secondary" icon="download" onClick={exportIcs}>{t('Do kalendáře')}</Button> : undefined,
+          menu: polozkyHlavicky.length ? polozkyHlavicky : undefined,
         }}
         nastroj={nastroj}
       />

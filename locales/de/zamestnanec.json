@@ -463,5 +463,7 @@
   "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "Sie zählen erst nach der Bezahlung zum Umsatz — bezahle oder storniere sie, bevor du den Abschluss abschickst.",
   "Otevřít Terminál": "Terminal öffnen",
   "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # Verkauf wartet auf die Übermittlung an die Finanzverwaltung.} other {EET: # Verkäufe warten auf die Übermittlung an die Finanzverwaltung.}}",
-  "Z toho QR Platbou": "Davon per QR-Zahlung"
+  "Z toho QR Platbou": "Davon per QR-Zahlung",
+  "Terminál": "Terminal",
+  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Während deiner Schicht kannst du dich mit dem Handy im selben Terminal anmelden wie das Tablet des Betriebs."
 }

@@ -105,6 +105,11 @@ export function radekCelkem(r: RadekUctu): number {
   return jeAktivni(r) ? naKoruny(radekHalere(r)) : 0;
 }
 
+/** Součet v Kč za vybrané řádky (rozdělení účtu na platbě) podle jejich `uid`. */
+export function soucetVybranych<T extends RadekUctu & { uid: string }>(radky: T[], vybrane: Set<string>): number {
+  return naKoruny(radky.filter(r => vybrane.has(r.uid)).reduce((s, r) => s + naHalere(radekCelkem(r)), 0));
+}
+
 export interface SlevaUctu { pct?: number | null; castka?: number | null }
 
 /** Sleva na celý účet v haléřích: nejdřív procenta, pak pevná částka; nikdy víc než mezisoučet. */

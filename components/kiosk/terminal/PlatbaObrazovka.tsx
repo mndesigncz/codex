@@ -11,7 +11,7 @@ import { usePrice, useSymbol } from '../../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
 import { tg } from '@/lib/i18n/stav';
 import { klavesnice, castkaZTextu, nazevUctu, aktivniPolozky, type TUcet } from '@/lib/terminalKlient';
-import { spocitejPlatby, normalizujZaokrouhleni, zaokrouhliHalere, naHalere, naKoruny, radekCelkem, NAZVY_METOD, type MetodaPlatby } from '@/lib/terminalUcet';
+import { spocitejPlatby, normalizujZaokrouhleni, zaokrouhliHalere, naHalere, naKoruny, radekCelkem, soucetVybranych, NAZVY_METOD, type MetodaPlatby } from '@/lib/terminalUcet';
 import type { terminalStore, TerminalSnap } from '@/lib/terminalStore';
 import { QrKod } from './QrKod';
 import { IKONA_METODY, BANKOVKY_CZK } from './terminalUi';
@@ -26,7 +26,11 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
   const t = useT('kiosk');
   const price = usePrice();
   const symbol = useSymbol();
-  const bill: TUcet | undefined = snap.ucty[uid];
+  // Aktivní účet pro platbu: zpočátku ten, na který obrazovka přišla (`uid`); po úspěšném rozdělení vybraných
+  // položek (F-rozdělení) se přepne na nově vyčleněný dílčí účet — celý zbytek obrazovky (součet, klávesnice,
+  // způsoby platby) tím pádem počítá s ním, beze změny vlastní logiky.
+  const [aktivniUid, setAktivniUid] = useState(uid);
+  const bill: TUcet | undefined = snap.ucty[aktivniUid];
   const total = bill?.summary.total ?? 0;
   const rezim = normalizujZaokrouhleni(snap.stav?.settings.cashRounding);
   const metody = useMemo(() => {
@@ -47,6 +51,10 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
   const [cil, setCil] = useState<'castka' | 'prijato'>('castka');
   const [cekam, setCekam] = useState(false);
   const [chyba, setChyba] = useState('');
+  // Rozdělení účtu na platbě: výběr položek, které se odloží do nového dílčího účtu a zaplatí samy o sobě
+  // (zbytek zůstává na `uid` otevřený). `vybrane` nese jen uid řádků aktivního účtu; po rozdělení se vyprázdní.
+  const [vybrane, setVybrane] = useState<Set<string>>(() => new Set());
+  const [cekamRozdeleni, setCekamRozdeleni] = useState(false);
   const [qr, setQr] = useState<{ spayd: string; vs: string; offline: boolean; amount: number } | { chyba: string; kod?: string } | null>(null);
 
   const zaplacenoH = casti.reduce((s, c) => s + naHalere(c.amount), 0);
@@ -107,6 +115,29 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
   const bankovky = (snap.stav?.settings.currency ?? 'CZK') === 'CZK' ? BANKOVKY_CZK.filter(b => b >= castka || b === 5000).slice(0, 5) : [];
   const radky = aktivniPolozky(bill);
   const klavesy = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '<'];
+
+  // Rozdělení na platbě: zaškrtnuté řádky → kolik se za ně platí a jestli jde o celý účet (pak netřeba nic dělit).
+  const prepniVyber = (radekUid: string) => setVybrane(v => { const n = new Set(v); if (n.has(radekUid)) n.delete(radekUid); else n.add(radekUid); return n; });
+  const vybranyPocet = radky.filter(r => vybrane.has(r.uid)).length;
+  const vybranySoucet = soucetVybranych(radky, vybrane);
+  const vseVybrano = vybranyPocet > 0 && vybranyPocet === radky.length;
+  const smiZaplatitVybrane = vybranyPocet > 0 && !cekamRozdeleni && !cekam;
+
+  const zaplatitVybrane = async () => {
+    if (!smiZaplatitVybrane) return;
+    // Vybrané jsou úplně všechny položky: rozdělení by jen vyčlenilo celý účet do druhého se stejným obsahem — zbytečná
+    // cesta na server navíc, rovnou se pokračuje stejně jako u Zaplatit vše.
+    if (vseVybrano) { setVybrane(new Set()); await dokoncit(); return; }
+    setCekamRozdeleni(true); setChyba('');
+    const r = await store.split(by, bill.uid, [...vybrane]);
+    setCekamRozdeleni(false);
+    if (!r.ok) { setChyba(r.text); return; }
+    // Platba teď pokračuje stejným tokem (hotovost/QR, víc způsobů) proti nově vyčleněnému dílčímu účtu; vstup
+    // částky se vynuluje, ať se nepřenese zbytek po doplatku počítaný na starý (větší) součet.
+    setAktivniUid(r.uid);
+    setVybrane(new Set());
+    setCasti([]); setCastkaText(null); setPrijatoText(null); setCil('castka');
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
@@ -206,15 +237,43 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
 
         <div className="min-h-0 flex flex-col gap-3 max-[999px]:contents">
           <section className="card p-4 min-h-0 flex-1 flex flex-col max-[999px]:col-start-1" aria-label={t('Účet')}>
-            <p className="t-label mb-2">{nazevUctu(bill, t('Rychlý účet'))}</p>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <p className="t-label">{nazevUctu(bill, t('Rychlý účet'))}</p>
+              {/* Rozdělení na platbě má smysl jen s víc řádky — jediná položka se dá platit jen celá. */}
+              {radky.length > 1 && (
+                <button type="button" onClick={() => setVybrane(vseVybrano ? new Set() : new Set(radky.map(r => r.uid)))}
+                  className="text-sm font-semibold underline underline-offset-2 min-h-11 px-2 shrink-0">
+                  {vseVybrano ? t('Zrušit výběr') : t('Vybrat vše')}
+                </button>
+              )}
+            </div>
             <ul className="flex-1 min-h-0 overflow-y-auto space-y-1 text-[15px]">
-              {radky.map(r => (
-                <li key={r.uid} className="flex items-baseline gap-2">
-                  <span className="flex-1 min-w-0 truncate">{r.partCount ? `1/${r.partCount} ` : `${Math.round(r.qty * 1000) / 1000}× `}{r.name}</span>
-                  <span className="font-semibold tabular-nums">{price(radekCelkem(r))}</span>
-                </li>
-              ))}
+              {radky.map(r => {
+                const vybran = vybrane.has(r.uid);
+                return (
+                  <li key={r.uid} className="flex items-center gap-2">
+                    {radky.length > 1 ? (
+                      <button type="button" role="checkbox" aria-checked={vybran} onClick={() => prepniVyber(r.uid)}
+                        className="flex-1 min-w-0 min-h-11 -my-1 py-1 text-left flex items-center gap-2.5">
+                        <span aria-hidden className={`h-5 w-5 shrink-0 rounded-[6px] border-2 grid place-items-center ${vybran ? 'bg-[#16181A] border-[#16181A] text-white' : 'border-black/25'}`}>
+                          {vybran && <Icon name="check" size={13} strokeWidth={2.8} />}
+                        </span>
+                        <span className="flex-1 min-w-0 truncate">{r.partCount ? `1/${r.partCount} ` : `${Math.round(r.qty * 1000) / 1000}× `}{r.name}</span>
+                      </button>
+                    ) : (
+                      <span className="flex-1 min-w-0 truncate">{r.partCount ? `1/${r.partCount} ` : `${Math.round(r.qty * 1000) / 1000}× `}{r.name}</span>
+                    )}
+                    <span className="font-semibold tabular-nums">{price(radekCelkem(r))}</span>
+                  </li>
+                );
+              })}
             </ul>
+            {vybranyPocet > 0 && (
+              <p className="t-meta !text-current flex items-center justify-between gap-2 pt-1" aria-live="polite">
+                <span>{t('Vybráno: {n}', { n: vybranyPocet })}</span>
+                <span className="font-semibold tabular-nums">{price(vybranySoucet)}</span>
+              </p>
+            )}
             <dl className="border-t border-[var(--surface-line)] mt-2 pt-2 space-y-1 tabular-nums text-[15px]">
               {bill.summary.sleva > 0 && <div className="flex justify-between"><dt className="text-black/60">{t('Sleva')}</dt><dd>−{price(bill.summary.sleva)}</dd></div>}
               {vysledek.ok && vysledek.zaokrouhleni !== 0 && <div className="flex justify-between"><dt className="text-black/60">{t('Zaokrouhlení')}</dt><dd>{price(vysledek.zaokrouhleni)}</dd></div>}
@@ -249,6 +308,11 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
           <p className="text-[28px] font-bold tabular-nums tracking-tight leading-tight">{price(vysledek.ok ? vysledek.prijato : naKoruny(zaplacenoH + naHalere(castka)))}</p>
         </div>
         {metody.length > 1 && <ListaTlacitko icon="plus" disabled={!castecne} onClick={dalsiZpusob}><span className="max-[1099px]:sr-only">{t('Další způsob platby')}</span></ListaTlacitko>}
+        {vybranyPocet > 0 && !vseVybrano && (
+          <ListaTlacitko icon="swap" pocet={vybranyPocet} disabled={!smiZaplatitVybrane} onClick={() => { void zaplatitVybrane(); }}>
+            {cekamRozdeleni ? t('Rozděluji…') : t('Zaplatit vybrané')}
+          </ListaTlacitko>
+        )}
         <ListaTlacitko hlavni icon="check" disabled={!smiDokoncit} onClick={() => { void dokoncit(); }}>{cekam ? t('Ukládám…') : t('Dokončit platbu')}</ListaTlacitko>
       </InkoustovaLista>
     </div>

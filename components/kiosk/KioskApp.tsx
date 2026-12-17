@@ -62,7 +62,13 @@ const POHLED_NA_ZALOZKU: Record<string, IdZalozky> = {
 
 interface KioskUser { id?: string | number; name: string; role: string; avatar?: string }
 
-export default function KioskApp({ user }: { user: KioskUser }) {
+/**
+ * `mobile`: zaměstnanec přihlášený z vlastního telefonu (app/employee/terminal/page.tsx), ne sdílený tablet.
+ * Omezí rozpis na směně jen na jeho vlastní řádek (viz `soloId` v KioskShiftProvider), ať se volič
+ * „kdo teď stojí u tabletu" nikdy neukáže — bez něj by šlo bez PINu zaúčtovat akci pod kolegou na směně.
+ * Jinak jde o stejnou obrazovku jako na tabletu (stejná data, stejné API, jen jiná identita a drobné popisky).
+ */
+export default function KioskApp({ user, mobile }: { user: KioskUser; mobile?: boolean }) {
   const t = useT('kiosk');
   // The shared tablet is a Pro feature. The gate explains instead of erroring.
   const { pro, loaded } = usePlan();
@@ -82,15 +88,16 @@ export default function KioskApp({ user }: { user: KioskUser }) {
     );
   }
 
+  const soloId = mobile ? Number(user.id) : undefined;
   return (
-    <KioskShiftProvider>
+    <KioskShiftProvider soloId={soloId}>
       <PosTick />
-      <KioskShell user={user} />
+      <KioskShell user={user} mobile={mobile} />
     </KioskShiftProvider>
   );
 }
 
-function KioskShell({ user }: { user: KioskUser }) {
+function KioskShell({ user, mobile }: { user: KioskUser; mobile?: boolean }) {
   const t = useT('kiosk');
   const { jazyk } = useJazyk();
   const nazevZalozky = (id: IdZalozky): string => {
@@ -278,11 +285,12 @@ function KioskShell({ user }: { user: KioskUser }) {
           <p className="hidden sm:block shrink-0 text-3xl font-bold tracking-tight text-[#16181A] tabular-nums leading-none">{clock}</p>
           {/* Odhlášení tabletu je pro obsluhu slepá ulička: e-mail ani heslo
               zařízení nikdo z baru nezná, takže jedno ťuknutí znamená tablet
-              mimo provoz do příchodu vedení. Proto se ptáme. */}
+              mimo provoz do příchodu vedení. Proto se ptáme. Na mobilu
+              zaměstnance je to jeho vlastní účet, odhlášení není slepá ulička. */}
           {/* Nastavení tabletu (jazyk, motiv, písmo): jen ikona, ať obsluhu u baru nic nezdržuje. Platí jen pro tenhle tablet. */}
-          <Button variant="ghost" iconOnly icon="globe" aria-label={t('Nastavení tabletu')} title={t('Nastavení tabletu')}
+          <Button variant="ghost" iconOnly icon="globe" aria-label={mobile ? t('Nastavení') : t('Nastavení tabletu')} title={mobile ? t('Nastavení') : t('Nastavení tabletu')}
             className="shrink-0" onClick={() => setNastaveniOtevreno(true)} />
-          <Button variant="secondary" iconOnly icon="logout" aria-label={t('Odhlásit tablet')} title={t('Odhlásit tablet')}
+          <Button variant="secondary" iconOnly icon="logout" aria-label={mobile ? t('Odhlásit se') : t('Odhlásit tablet')} title={mobile ? t('Odhlásit se') : t('Odhlásit tablet')}
             className="shrink-0" onClick={() => setConfirmSignOut(true)} />
         </div>
       </header>}
