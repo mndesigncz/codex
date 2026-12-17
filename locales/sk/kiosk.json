@@ -615,5 +615,12 @@
   "Posunout {stul} nahoru": "Posunúť {stul} hore",
   "Posunout {stul} dolů": "Posunúť {stul} dole",
   "Odebrat stůl {stul}": "Odstrániť stôl {stul}",
-  "Přidat stoly": "Pridať stoly"
+  "Přidat stoly": "Pridať stoly",
+  "Vybrat vše": "Vybrať všetko",
+  "Zrušit výběr": "Zrušiť výber",
+  "Vybráno: {n}": "Vybrané: {n}",
+  "Rozděluji…": "Rozdeľujem…",
+  "Zaplatit vybrané": "Zaplatiť vybrané",
+  "Nastavení": "Nastavenia",
+  "Odhlásit se": "Odhlásiť sa"
 }

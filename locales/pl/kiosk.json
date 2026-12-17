@@ -615,5 +615,12 @@
   "Posunout {stul} nahoru": "Przesuń {stul} w górę",
   "Posunout {stul} dolů": "Przesuń {stul} w dół",
   "Odebrat stůl {stul}": "Usuń stolik {stul}",
-  "Přidat stoly": "Dodaj stoliki"
+  "Přidat stoly": "Dodaj stoliki",
+  "Vybrat vše": "Zaznacz wszystko",
+  "Zrušit výběr": "Wyczyść zaznaczenie",
+  "Vybráno: {n}": "Zaznaczono: {n}",
+  "Rozděluji…": "Dzielę…",
+  "Zaplatit vybrané": "Zapłać za zaznaczone",
+  "Nastavení": "Ustawienia",
+  "Odhlásit se": "Wyloguj się"
 }

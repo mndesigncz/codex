@@ -615,5 +615,12 @@
   "Posunout {stul} nahoru": "Move {stul} up",
   "Posunout {stul} dolů": "Move {stul} down",
   "Odebrat stůl {stul}": "Remove table {stul}",
-  "Přidat stoly": "Add tables"
+  "Přidat stoly": "Add tables",
+  "Vybrat vše": "Select all",
+  "Zrušit výběr": "Clear selection",
+  "Vybráno: {n}": "Selected: {n}",
+  "Rozděluji…": "Splitting…",
+  "Zaplatit vybrané": "Pay selected",
+  "Nastavení": "Settings",
+  "Odhlásit se": "Log out"
 }

@@ -615,5 +615,12 @@
   "Posunout {stul} nahoru": "{stul} nach oben",
   "Posunout {stul} dolů": "{stul} nach unten",
   "Odebrat stůl {stul}": "Tisch {stul} entfernen",
-  "Přidat stoly": "Tische anlegen"
+  "Přidat stoly": "Tische anlegen",
+  "Vybrat vše": "Alle auswählen",
+  "Zrušit výběr": "Auswahl aufheben",
+  "Vybráno: {n}": "Ausgewählt: {n}",
+  "Rozděluji…": "Wird aufgeteilt…",
+  "Zaplatit vybrané": "Ausgewählte bezahlen",
+  "Nastavení": "Einstellungen",
+  "Odhlásit se": "Abmelden"
 }

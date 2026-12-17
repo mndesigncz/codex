@@ -463,5 +463,7 @@
   "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "Do tržby sa započítajú až po zaplatení — zaplať ich alebo zruš, kým uzávierku odošleš.",
   "Otevřít Terminál": "Otvoriť Terminál",
   "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # tržba čaká na odoslanie finančnej správe.} few {EET: # tržby čakajú na odoslanie finančnej správe.} other {EET: # tržieb čaká na odoslanie finančnej správe.}}",
-  "Z toho QR Platbou": "Z toho QR platbou"
+  "Z toho QR Platbou": "Z toho QR platbou",
+  "Terminál": "Terminál",
+  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Počas zmeny sa telefónom prihlásiš do rovnakého Terminálu ako tablet podniku."
 }

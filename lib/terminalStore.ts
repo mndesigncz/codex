@@ -560,6 +560,40 @@ class TerminalStore {
   }
 
   /**
+   * Rozdělení účtu na platbě (F-rozdělení: vybrané položky jdou samy o sobě zaplatit, zbytek zůstává otevřený). Vyčlení
+   * `itemUids` (celé aktivní řádky zdrojového účtu) do nového účtu u téhož stolu přímo na serveru (`POST …/split`), aby
+   * obrazovka platby hned dostala skutečný součet dílčího účtu a nemusela věřit optimistickému odhadu. Idempotentní podle
+   * `newBillUid` (opakování po výpadku nerozdělí podruhé) — uid se bere jako id operace, stejně jako u ostatních front.
+   * Bez spojení (nebo s neodeslanou frontou) se rozdělení provede jen lokálně přes stejnou operaci `bill.split`, jakou
+   * používá přesun z obrazovky účtu (`OknaUctu.operaceZPresunu`) — dílčí účet je hned k zaplacení i offline.
+   */
+  async split(by: number | null, billUid: string, itemUids: string[], newBillUid?: string): Promise<{ ok: true; uid: string } | { ok: false; text: string }> {
+    const lokalni = this.snap.ucty[billUid];
+    if (!lokalni || lokalni.status !== 'open') return { ok: false, text: tg('Účet už není otevřený.') };
+    if (!itemUids.length) return { ok: false, text: tg('Vyber aspoň jednu položku.') };
+    const uid = newBillUid ?? novyUuid();
+    await this.odesli();
+    if (!this.snap.fronta.length && !this.snap.offline) {
+      try {
+        const r = await fetch(`/api/terminal/bills/${billUid}/split`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemUids, newBillUid: uid, actingAs: by ?? undefined }),
+        }).then(okJson);
+        const from: TUcet = r.from, to: TUcet = r.to;
+        this.verze++;
+        this.set({ ucty: { ...this.snap.ucty, [from.uid]: from, [to.uid]: to } });
+        return { ok: true, uid: to.uid };
+      } catch (e) {
+        if (e instanceof ApiError) return { ok: false, text: tg(e.message) };
+        this.set({ offline: true });
+      }
+    }
+    // Bez spojení: stejná lokální operace jako u rozdělení z obrazovky účtu — dílčí účet vznikne hned, server to dorovná z fronty.
+    this.dispatch('bill.split', { billUid, items: itemUids.map(u => ({ uid: u })), newBillUid: uid }, by);
+    return { ok: true, uid };
+  }
+
+  /**
    * Zaplacení účtu (F7: libovolná kombinace způsobů; přebytek nad účtem je dýško). Nejdřív se odešle fronta (server musí
    * mít všechny položky), pak jde platba přímo, aby obrazovka dostala číslo účtenky a odkaz. Bez spojení se platba zařadí
    * do fronty a obrazovka řekne, že čeká na odeslání (nikdy ne, že je hotovo).

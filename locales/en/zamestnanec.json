@@ -463,5 +463,7 @@
   "Do tržby se započítají až po zaplacení — zaplať je nebo zruš, než uzávěrku odešleš.": "They count towards revenue only once paid — pay or cancel them before you submit the closing.",
   "Otevřít Terminál": "Open the Terminal",
   "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # sale is waiting to be sent to the Financial Administration.} other {EET: # sales are waiting to be sent to the Financial Administration.}}",
-  "Z toho QR Platbou": "Of which by QR payment"
+  "Z toho QR Platbou": "Of which by QR payment",
+  "Terminál": "Terminal",
+  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "During your shift you can log into the same Terminal as the business's tablet from your phone."
 }
