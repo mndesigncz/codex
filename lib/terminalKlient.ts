@@ -106,6 +106,8 @@ export interface TStul {
   bills: number; total: number; since: string | null;
   /** Místnost (F5) a tvar `round|square|rect`. */
   roomId?: number | null; form?: 'round' | 'square' | 'rect' | null;
+  /** Ruční pořadí dlaždice; null = přirozené řazení. */
+  tileOrder?: number | null;
 }
 
 export interface TMistnost { id: number; name: string; position: number }

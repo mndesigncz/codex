@@ -13,7 +13,7 @@ const sql = neon(process.env.DATABASE_URL!);
 export interface Mistnost { id: number; name: string; position: number; plan: FloorPlan | null }
 export interface StulPlanu {
   id: number; name: string; seats: number; roomId: number | null; form: FormaStolu;
-  mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; rot: number; active: boolean;
+  mapX: number | null; mapY: number | null; mapW: number | null; mapH: number | null; rot: number; active: boolean; tileOrder: number | null;
 }
 
 const tokenStolu = () => randomBytes(8).toString('base64url').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10).padEnd(10, 'X');
@@ -27,14 +27,14 @@ export async function mistnosti(teamId: number): Promise<Mistnost[]> {
 export async function planPodniku(teamId: number): Promise<{ rooms: Mistnost[]; tables: StulPlanu[] }> {
   const [rooms, rows] = await Promise.all([
     mistnosti(teamId),
-    sql`SELECT id, name, seats, room_id, terminal_form, map_x, map_y, map_w, map_h, map_shape, map_rot, active FROM client_tables WHERE team_id = ${teamId} ORDER BY position, id` as Promise<any[]>,
+    sql`SELECT id, name, seats, room_id, terminal_form, map_x, map_y, map_w, map_h, map_shape, map_rot, active, tile_order FROM client_tables WHERE team_id = ${teamId} ORDER BY position, id` as Promise<any[]>,
   ]);
   return {
     rooms,
     tables: rows.map(t => ({
       id: Number(t.id), name: String(t.name), seats: Number(t.seats) || 0, roomId: t.room_id != null ? Number(t.room_id) : null,
       form: formaStolu(t.terminal_form, t.map_shape, Number(t.seats) || 0), mapX: n(t.map_x), mapY: n(t.map_y), mapW: n(t.map_w), mapH: n(t.map_h),
-      rot: Number(t.map_rot) || 0, active: t.active !== false,
+      rot: Number(t.map_rot) || 0, active: t.active !== false, tileOrder: t.tile_order != null ? Number(t.tile_order) : null,
     })),
   };
 }
@@ -98,13 +98,14 @@ export async function ulozPlan(teamId: number, userId: number, v: { rooms?: unkn
       const rows = await sql`
         UPDATE client_tables SET
           name = CASE WHEN ${s.name}::text <> '' THEN ${s.name}::text ELSE name END, seats = ${s.seats}, room_id = ${roomId}, terminal_form = ${s.form}, map_shape = ${mapShape},
-          map_x = ${s.x}, map_y = ${s.y}, map_w = ${s.w}, map_h = ${s.h}, map_rot = ${s.rot}, active = ${s.active}
+          map_x = ${s.x}, map_y = ${s.y}, map_w = ${s.w}, map_h = ${s.h}, map_rot = ${s.rot}, active = ${s.active},
+          tile_order = CASE WHEN ${s.tileOrder !== undefined}::boolean THEN ${s.tileOrder ?? null}::int ELSE tile_order END
         WHERE id = ${s.id} AND team_id = ${teamId} RETURNING id` as any[];
       if (!rows.length) return { ok: false, status: 404, error: 'Stůl nenalezen.' };
     } else {
       await sql`
-        INSERT INTO client_tables (team_id, name, seats, position, token, room_id, terminal_form, map_shape, map_x, map_y, map_w, map_h, map_rot, active)
-        VALUES (${teamId}, ${s.name}, ${s.seats}, ${poradi++}, ${tokenStolu()}, ${roomId}, ${s.form}, ${mapShape}, ${s.x}, ${s.y}, ${s.w}, ${s.h}, ${s.rot}, ${s.active})`;
+        INSERT INTO client_tables (team_id, name, seats, position, token, room_id, terminal_form, map_shape, map_x, map_y, map_w, map_h, map_rot, active, tile_order)
+        VALUES (${teamId}, ${s.name}, ${s.seats}, ${poradi++}, ${tokenStolu()}, ${roomId}, ${s.form}, ${mapShape}, ${s.x}, ${s.y}, ${s.w}, ${s.h}, ${s.rot}, ${s.active}, ${s.tileOrder ?? null}::int)`;
     }
     ulozeno++;
   }
