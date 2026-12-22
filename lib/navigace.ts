@@ -77,6 +77,10 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
       { id: 'recipes', label: 'Receptury', icon: 'clipboard' },
       // „Udělat kasu“ = uzávěrka; v doku kratší slovo, název stránky zůstává Uzávěrka.
       { id: 'closing', label: 'Uzávěrka', icon: 'trend', short: 'Kasa' },
+      // Kolo 5: Terminál z vlastního mobilu — nárok má každý na směně (žádné oprávnění
+      // tuhle položku neskrývá, viz lib/terminalMobilPravidla.ts); vlastní route
+      // /employee/terminal mimo tenhle SPA shell, proto zvláštní přesměrování v EmployeeLayout.
+      { id: 'terminal', label: 'Terminál', icon: 'coins', short: 'Terminál' },
       { id: 'tasks', label: 'Úkoly', icon: 'check' },
       { id: 'rewards', label: 'Odměny', icon: 'award' },
       { id: 'chat', label: 'Chat', icon: 'chat' },
@@ -86,13 +90,13 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
     sekce: [
       { id: 'prehled', title: null, ids: ['home'] },
       { id: 'smeny', title: 'Směny', ids: ['my-shifts', 'availability'] },
-      { id: 'prace', title: 'Práce', ids: ['closing', 'inventory', 'recipes', 'tasks', 'procedures'] },
+      { id: 'prace', title: 'Práce', ids: ['closing', 'terminal', 'inventory', 'recipes', 'tasks', 'procedures'] },
       { id: 'tym', title: 'Tým', ids: ['rewards', 'chat', 'guides', 'suggestions'] },
     ],
     // Audit kola 6 (Z16): denní věci baristy — úkoly a uzávěrka — byly za „Více" (odškrtnout
     // úkol = Více → Úkoly → checkbox). Sklad a chat jsou v listu Více (chat tam nese odznak
     // nepřečtených, stejně jako dřív v doku); podnik si dok v Nastavení přeskládá.
-    dok: ['home', 'my-shifts', 'tasks', 'closing'],
+    dok: ['home', 'my-shifts', 'terminal', 'tasks', 'closing'],
   },
 };
 

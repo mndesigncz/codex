@@ -4,6 +4,7 @@ import { akceProHledani } from '@/components/widgety/akceHledani';
 import { predejUkolum } from '@/lib/ukolyFiltr';
 import { GlobalniHledani, useZkratkaHledani } from '../GlobalniHledani';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { predejPohledu } from '@/lib/predaniPohledu';
 import { odhlasit } from '@/lib/odhlaseni';
 import PodnikSwitcher from '../PodnikSwitcher';
@@ -119,9 +120,13 @@ export default function EmployeeLayout({ user }: Props) {
   // Záložka Nastavení z odkazu nebo z widgetu; nonce říká otevřenému Nastavení, že si ji někdo vyžádal znovu.
   const [settingsTab, setSettingsTab] = useState<ReturnType<typeof zalozkaNastaveni>>();
   const [settingsNonce, setSettingsNonce] = useState(0);
+  const router = useRouter();
   const navigate = (view: string, arg?: string) => naviguj(view, arg);
   /** Přepne pohled; `zapsat` = zapsat i do historie (při Zpět a při načtení z adresy ne — záznam už tam je). */
   const naviguj = (view: string, arg?: string, zapsat = true) => {
+    // Terminál z mobilu (kolo 5) je vlastní route mimo tenhle SPA shell (bez doku a bočního panelu —
+    // na kase nemá co rozptylovat); dlaždice v hotbaru proto vede skutečnou navigací, ne přepnutím pohledu.
+    if (view === 'terminal') { router.push('/employee/terminal'); return; }
     if (view === 'tasks') predejUkolum(arg);
     setSettingsTab(view === 'settings' ? zalozkaNastaveni(arg) : undefined);
     if (view === 'settings') setSettingsNonce(n => n + 1);
