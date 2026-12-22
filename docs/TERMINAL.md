@@ -326,13 +326,12 @@ Tlačítko **„Zaplatit vybrané“** (vedle „Dokončit platbu“, jen s nepr
 
 ### Kolo 4 — F9: Terminál z mobilu zaměstnance během směny
 
-Kdo je právě odpíchnutý na směnu (`time_entries`, bez `clock_out`) a má v podniku `terminal.prodavat`, může na vlastním telefonu otevřít `/employee/terminal` (odkaz „Terminál“ v Mých směnách, `components/employee/MyShifts.tsx`) a dostane **tutéž obrazovku Terminálu jako tablet podniku** — stejná data, stejné API, sdílené stoly a účty (synchronizace přes `lib/terminalStore.ts` podle `teamId`, žádný nový mechanismus). Rozhoduje čistá funkce `rozhodniSmi` (`lib/terminalMobilPravidla.ts`, test `scripts/testy/terminal-mobil.ts`) ze tří podmínek, se kterými vstup zjišťuje I/O obálka `zamestnanecSmiNaTerminal` (`lib/terminalMobil.ts`):
+Nárok má (kolo 5) **každý zaměstnanec na směně**, žádné zvláštní oprávnění se už nekontroluje — tlačítko „Terminál“ je normální dlaždice v hotbaru (`lib/navigace.ts`, `VYCHOZI_NAV.zamestnanec`, i v doku) a vede na `/employee/terminal`. Kdo je právě odpíchnutý na směnu (`time_entries`, bez `clock_out`), dostane **tutéž obrazovku Terminálu jako tablet podniku** — stejná data, stejné API, sdílené stoly a účty (synchronizace přes `lib/terminalStore.ts` podle `teamId`, žádný nový mechanismus). Rozhoduje čistá funkce `rozhodniSmi` (`lib/terminalMobilPravidla.ts`, test `scripts/testy/terminal-mobil.ts`) ze dvou podmínek, se kterými vstup zjišťuje I/O obálka `zamestnanecSmiNaTerminal` (`lib/terminalMobil.ts`):
 
 1. je právě na směně,
-2. má oprávnění `terminal.prodavat`,
-3. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
+2. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
 
-Chybí-li některá z nich, `app/employee/terminal/page.tsx` to neschová za tiché přesměrování — ukáže kartu s přesným důvodem („Nejsi na směně“ / „Nemáš oprávnění k prodeji“ / „Terminál není zapnutý“) a odkaz zpátky na směny. Chyba při zjišťování kteréhokoli vstupu (DB, zdroj tržeb) se chová jako „ne“ — nikdy se nepovolí naslibo.
+Chybí-li některá z nich, `app/employee/terminal/page.tsx` to neschová za tiché přesměrování — dlaždice v hotbaru nezmizí, ale stránka ukáže zámek na rozmazaném náhledu Terminálu s přesným důvodem („Nejsi na směně“ / „Terminál není zapnutý“) a odkaz zpátky na směny. Chyba při zjišťování kteréhokoli vstupu (DB, zdroj tržeb) se chová jako „ne“ — nikdy se nepovolí naslibo. `EmployeeLayout` dlaždici `terminal` neschovává za žádné oprávnění (není v `KLICE_POHLEDU`) a klik na ni přesměruje skutečnou navigací (`router.push`) místo přepnutí SPA pohledu — Terminál běží mimo dok a boční panel.
 
 `KioskApp` dostane navíc `mobile` a interně `soloId` (id přihlášeného zaměstnance): `KioskShiftProvider` pak zúží rozpis směny jen na jeho vlastní řádek, takže se nikdy neukáže volič „kdo teď stojí u tabletu“ — na sdíleném tabletu jde bez PINu přepnout na kohokoli na směně, což by z osobního telefonu udělalo nástroj na zaúčtování akcí pod cizím jménem. Zbytek obrazovky (prodej, platba, rozdělení účtu) je identický s tabletem; popisky v hlavičce se jen přejmenují („Nastavení“ / „Odhlásit se“ místo „Nastavení tabletu“ / „Odhlásit tablet“ — odhlášení je tu vlastní účet zaměstnance, ne slepá ulička jako u sdíleného tabletu).
 

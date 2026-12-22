@@ -1,14 +1,13 @@
-// Terminál z mobilu zaměstnance (kolo 4): zaměstnanec na směně smí vzít svůj telefon a
-// přihlásit se do stejného Terminálu jako tablet. Tři podmínky, které musí platit zároveň:
+// Terminál z mobilu zaměstnance (kolo 5): zaměstnanec na směně smí vzít svůj telefon a
+// přihlásit se do stejného Terminálu jako tablet. Dvě podmínky, které musí platit zároveň:
 //   1. je právě na směně (odpíchnutý příchod, žádný odchod),
-//   2. má v podniku oprávnění `terminal.prodavat`,
-//   3. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
+//   2. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
+// (Oprávnění `terminal.prodavat` už nerozhoduje — nárok má každý na směně, viz terminalMobilPravidla.ts.)
 //
 // Rozhodnutí je čistá funkce (testovatelná bez DB, viz scripts/testy/terminal-mobil.ts);
 // zjišťování vstupů (DB, zdrojTrzeb) je samostatná I/O obálka kolem ní.
 
 import { neon } from '@neondatabase/serverless';
-import { roleClena } from './opravneniDb';
 import { zdrojTrzeb } from './zdrojTrzeb';
 import { rozhodniSmi, type DuvodNesmi, type VysledekSmi } from './terminalMobilPravidla';
 
@@ -36,11 +35,9 @@ export async function jeNaSmene(userId: number, teamId: number): Promise<boolean
  */
 export async function zamestnanecSmiNaTerminal(meId: number, teamId: number | null): Promise<VysledekSmi> {
   if (!Number.isFinite(meId) || !teamId) return { ok: false, duvod: 'mimo-smenu' };
-  const [naSmene, role, zdroj] = await Promise.all([
+  const [naSmene, zdroj] = await Promise.all([
     jeNaSmene(meId, teamId),
-    roleClena(meId, teamId).catch(() => null),
     zdrojTrzeb(teamId).catch(() => 'none' as const),
   ]);
-  const maOpravneni = !!role?.opravneni.has('terminal.prodavat');
-  return rozhodniSmi(naSmene, maOpravneni, zdroj === 'terminal');
+  return rozhodniSmi(naSmene, zdroj === 'terminal');
 }
