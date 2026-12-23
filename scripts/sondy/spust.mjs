@@ -9,6 +9,7 @@
 //   node scripts/sondy/spust.mjs            # sondy ze seznamu ZELENE
 //   node scripts/sondy/spust.mjs k64 k60    # jen vybrané
 //   node scripts/sondy/spust.mjs --vse      # všechny (i rozpracované)
+//   node scripts/sondy/spust.mjs --dil=2/6  # druhý ze šesti dílů (CI je pouští na šesti strojích naráz)
 //
 // Předpoklad: běží `next start -p 3000` (nebo jiný port a SONDY_ZAKLAD=http://localhost:<port>)
 // se stejným NEXTAUTH_SECRET, jaký má tenhle proces (sondy si podle něj razí session cookie).
@@ -22,7 +23,7 @@
 // a skončí 0: dřív je spouštěč i CI měly za zelené (kolo 93).
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 
 const DIR = new URL('./', import.meta.url).pathname;
 
@@ -217,7 +218,26 @@ const MIMO = new Set(['spust', 'pruchod', 'cookie-role', 'fixtury-k53', 'fixtury
 const vsechny = readdirSync(DIR).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4)).filter(n => !MIMO.has(n)).sort();
 
 const args = process.argv.slice(2);
-const jmena = args.includes('--vse') ? vsechny : args.length ? args : ZELENE;
+const vyber = args.filter(a => !a.startsWith('--'));
+const vybrane = args.includes('--vse') ? vsechny : vyber.length ? vyber : ZELENE;
+
+// Díly: sondy se rozdají od nejdelší vždy do dílu, který má zatím nejmíň práce. Doby (s) jsou z běhu CI
+// v doby.json; jsou jen odhad pro vyvážení, sonda bez záznamu se počítá za 40 s. Žádná sonda se nevynechá.
+const DOBY = JSON.parse(readFileSync(DIR + 'doby.json', 'utf8'));
+const doba = (n) => DOBY[n] ?? 40;
+function dil(seznam, k, z) {
+  const dily = Array.from({ length: z }, () => ({ s: 0, jmena: [] }));
+  for (const n of [...seznam].sort((a, b) => doba(b) - doba(a) || a.localeCompare(b))) {
+    const d = dily.reduce((m, x) => (x.s < m.s ? x : m));
+    d.s += doba(n); d.jmena.push(n);
+  }
+  return dily[k - 1].jmena;
+}
+const argDil = args.find(a => a.startsWith('--dil='));
+const [cislo, celkem] = argDil ? argDil.slice(6).split('/').map(Number) : [1, 1];
+if (!(Number.isInteger(cislo) && Number.isInteger(celkem) && cislo >= 1 && cislo <= celkem)) { console.error(`Neplatný díl: ${argDil}`); process.exit(2); }
+const jmena = argDil ? dil(vybrane, cislo, celkem) : vybrane;
+if (args.includes('--seznam')) { console.log(jmena.join('\n')); process.exit(0); }
 const nezname = jmena.filter(n => !vsechny.includes(n));
 if (nezname.length) { console.error(`Neznámé sondy: ${nezname.join(', ')}`); process.exit(2); }
 

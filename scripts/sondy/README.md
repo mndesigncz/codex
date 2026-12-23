@@ -5,6 +5,7 @@ fixturami z `fixtury/` a tvrdí, co má být na obrazovce vidět.
 
     npm run build && npx next start -p 3000 &
     npm run sondy              # sondy ze seznamu ZELENE ve spust.mjs
+    npm run sondy -- --dil=2/6 # druhý ze šesti dílů; CI je pouští naráz na šesti strojích (doby.json)
     npm run sondy -- k64 k60   # jen vybrané
     npm run sondy -- --vse     # všechny, i rozpracované
 
