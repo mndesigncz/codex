@@ -2,7 +2,8 @@
 //   POST { parts: 2–20, uid? } → { bill, duplicate }   díly jsou samostatné řádky (množství 1/N, částka v haléřích, zbytek na prvním dílu);
 //   dál se dají přesunout / rozdělit na jiné účty (celé) a platit zvlášť. `uid` = idempotence operace. Stačí `terminal.prodavat`.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { rozdelPolozku } from '@/lib/terminalUctyDb';
 import { teloJson, jednajici, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
@@ -10,7 +11,7 @@ import { teloJson, jednajici, odpoved, refZAdresy, terminalZapnuty } from '@/lib
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string; itemId: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

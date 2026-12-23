@@ -1,6 +1,7 @@
 // Terminál: stav pro obrazovku Stoly — stoly s otevřenými účty, seznam otevřených účtů, nastavení a oprávnění.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
 import { stavTerminalu, nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { ibanZVstupu } from '@/lib/spayd';
@@ -11,7 +12,7 @@ import { stanice } from '@/lib/terminalBony';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const [zdroj, n, stav] = await Promise.all([zdrojTrzeb(c.teamId), nastaveniTerminalu(c.teamId), stavTerminalu(c.teamId)]);
   // `can` ukazuje, co smí JEDNAJÍCÍ osoba: za tabletem odpíchnutý člověk (?actingAs= nebo cookie), jinak přihlášený.

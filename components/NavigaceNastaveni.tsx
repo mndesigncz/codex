@@ -75,7 +75,7 @@ export default function NavigaceNastaveni() {
   });
   const prepniDok = (id: string) => uprav(k => {
     const aktualni = k.dok ?? nav.dok.map(d => d.id);
-    k.dok = aktualni.includes(id) ? aktualni.filter(x => x !== id) : [...aktualni, id].slice(0, MAX_DOK);
+    k.dok = aktualni.includes(id) ? aktualni.filter(x => x !== id) : [...aktualni, id].slice(0, MAX_DOK[rozhrani]);
   });
   const uloz = async () => {
     setUkladam(true); setChyba('');
@@ -142,7 +142,7 @@ export default function NavigaceNastaveni() {
 
       <div>
         <p className="t-label mb-2">Spodní dok na telefonu</p>
-        <p className="t-meta mb-2 text-pretty">Nejvýš {MAX_DOK} položky. Kolik jich zvolíš, tolik se ukáže; co chybí, se doplní z výchozích.</p>
+        <p className="t-meta mb-2 text-pretty">Nejvýš {MAX_DOK[rozhrani] === 5 ? '5 položek' : `${MAX_DOK[rozhrani]} položky`}. Kolik jich zvolíš, tolik se ukáže; co chybí, se doplní z výchozích.</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Položky spodního docku">
           {nav.vse.map(p => {
             const v = dokIds.includes(p.id);
@@ -154,7 +154,7 @@ export default function NavigaceNastaveni() {
             );
           })}
         </div>
-        <p className="t-meta mt-2" aria-live="polite">{dokIds.length} z {MAX_DOK}</p>
+        <p className="t-meta mt-2" aria-live="polite">{dokIds.length} z {MAX_DOK[rozhrani]}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

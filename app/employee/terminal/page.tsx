@@ -9,7 +9,7 @@ import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { authOptions } from '@/lib/auth';
-import { zamestnanecSmiNaTerminal, type DuvodNesmi } from '@/lib/terminalMobil';
+import { smiNaTerminalMobil, type DuvodNesmi } from '@/lib/terminalMobil';
 import KioskApp from '@/components/kiosk/KioskApp';
 import { CurrencyProvider } from '@/components/CurrencyProvider';
 import { PlanProvider } from '@/components/Pro';
@@ -36,14 +36,14 @@ export default async function EmployeeTerminalPage() {
   if (u.role !== 'employee') redirect('/employee/shifts');
 
   const meId = parseInt(String(u.id), 10);
-  const vysledek = await zamestnanecSmiNaTerminal(meId, u.teamId ?? null);
+  const vysledek = await smiNaTerminalMobil(meId, u.teamId ?? null);
 
   if (!vysledek.ok) {
     const z = ZPRAVA[vysledek.duvod];
     return (
       <main className="min-h-[100dvh] relative overflow-hidden">
         {/* Rozmazaný náhled Terminálu v pozadí — tlačítko v hotbaru nemizí, jen se zamkne a řekne proč. */}
-        <div aria-hidden className="absolute inset-0 blur-md scale-105 opacity-60 pointer-events-none select-none">
+        <div aria-hidden inert className="absolute inset-0 blur-md scale-105 opacity-60 pointer-events-none select-none">
           <CurrencyProvider>
             <PlanProvider>
               <KioskApp user={{ id: 0, name: u.name ?? 'Terminál', role: 'employee', avatar: u.avatar ?? '📱' }} mobile />
@@ -68,7 +68,7 @@ export default async function EmployeeTerminalPage() {
   return (
     <CurrencyProvider>
       <PlanProvider>
-        <KioskApp user={{ id: meId, name: u.name ?? 'Terminál', role: 'employee', avatar: u.avatar ?? '📱' }} mobile />
+        <KioskApp user={{ id: meId, name: u.name ?? 'Terminál', role: 'employee', avatar: u.avatar ?? '📱' }} mobile smiProdavat />
       </PlanProvider>
     </CurrencyProvider>
   );

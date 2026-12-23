@@ -2,7 +2,8 @@
 //   GET  ?status=open|paid&day=YYYY-MM-DD&q=&refunded=1   otevřené účty, nebo historie obchodního dne (zaplacené i vrácené) s hledáním → { day, bills, count, total }
 //   POST { uid, tableId?, name? }           otevře účet; stejné uid vrátí ten samý účet (idempotence při výpadku)
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { otevriUcet, stavTerminalu } from '@/lib/terminalUctyDb';
 import { historieUctu } from '@/lib/terminalHistorie';
@@ -11,7 +12,7 @@ import { teloJson, jednajici, odpoved, terminalZapnuty } from '@/lib/terminalRou
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const sp = new URL(req.url).searchParams;
   if (sp.get('status') === 'paid') {
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

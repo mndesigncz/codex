@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { cenaKZapisu } from '@/lib/cenaSloupce';
 import { cleanPrice } from '@/lib/menu';
@@ -22,7 +23,7 @@ async function polozkaPodniku(teamId: number, id: number) {
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

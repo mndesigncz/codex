@@ -157,6 +157,7 @@ Viz `docs/OBCHODY.md` a `apps/README.md` (účty Apple a Google, klíče pro pus
 | 03:35 | `/api/retence` | Retence osobních údajů; bez `RETENCE_ZAPNUTA=1` jen náhled (§3a). |
 | 04:00 | `/api/attendance/watch` | Noční průchod: uzavře zapomenutá odpíchnutí. |
 | 04:40 | `/api/pos/cron` | Synchronizace pokladny (Storyous) a odpis skladu u všech připojených podniků. |
+| každé 3 h (01:50, 04:50…) | `/api/eet/cron` | Dožene neodeslané tržby EET 2.0 (`docs/EET2.md`). |
 | 05:10 | `/api/billing/cron` | Dorovnání předplatných se Stripe, kdyby nedošel webhook. |
 | 07:00 | `/api/client/reservations/remind` | Push hostům: připomínka dnešní a zítřejší rezervace. |
 | 21:00 | `/api/closings/remind` | Připomínka nevyplněné uzávěrky + upozornění na uzávěrky ke schválení. |

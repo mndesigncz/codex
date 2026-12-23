@@ -334,21 +334,30 @@ async function mesicSipkami(p, posun) {
   // měsíci), když 1. den padne na po–čt, jinak v pondělí po něm. Počítá se z kalendáře příštího měsíce, ne natvrdo
   // (listopad 2026 začíná nedělí → 2.–8., prosinec úterým → 30. 11.–6. 12.).
   const prvniPondeli = (() => { const d = new Date(`${PRISTI}-01T12:00:00Z`); const dt = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + (dt <= 4 ? 1 - dt : 8 - dt)); return d.getUTCDate(); })();
+  // Kolik směn fixtury padne do prvního týdne, záleží na kalendáři (v lednu 2027 začíná až 4.), proto se počítá.
+  const vTydnu = (smeny, id, typSmeny = null) => smeny.filter(s => {
+    const posun = (Date.parse(`${s.date}T12:00:00Z`) - Date.parse(`${PRISTI}-01T12:00:00Z`)) / 86400000 + 1;
+    const od = prvniPondeli > 20 ? prvniPondeli - new Date(Date.UTC(Number(PRISTI.slice(0, 4)), Number(PRISTI.slice(5)) - 1, 0)).getUTCDate() : prvniPondeli;
+    return s.employeeId === id && posun >= od && posun <= od + 6 && (!typSmeny || s.type === typSmeny);
+  }).length;
+  const evaVse = vTydnu(nacti('rozvrh-filtr-schedule').shifts, 16);
+  const evaRanni = vTydnu(nacti('rozvrh-filtr-schedule').shifts, 16, 'Ranní');
+  const jakubNavrh = vTydnu(nacti('rozvrh-filtr-generate').proposed, 17);
   tvrdi(`Y1: první týden měsíce = týden se čtyřmi dny měsíce (od ${prvniPondeli}.)`, (await tyden.locator('thead').innerText()).includes(String(prvniPondeli)) && (await tyden.locator('p[aria-live]').innerText()).startsWith(`${prvniPondeli}.`), await tyden.locator('p[aria-live]').innerText());
   tvrdi('Y1: filtr na Evu — v tabulce jen její řádek', JSON.stringify(await radky()) === '["16"]', JSON.stringify(await radky()));
   const eva = tyden.locator('[data-radek-tydne="16"]');
-  tvrdi('Y1: …se třemi směnami v týdnu a 18 h za týden', await eva.locator('span[title]').count() === 3 && (await eva.locator('td').last().innerText()).trim() === '18', await eva.innerText());
+  tvrdi(`Y1: …se svými směnami v týdnu (${evaVse}) a ${evaVse * 6} h za týden`, evaVse > evaRanni && await eva.locator('span[title]').count() === evaVse && (await eva.locator('td').last().innerText()).trim() === String(evaVse * 6), await eva.innerText());
   await vsichni(p).click();
   tvrdi('Y1: „Všichni" vrátí do tabulky celý tým (i lidi bez směny v týdnu)', await dokud(async () => (await radky()).length >= 5, 1500), JSON.stringify(await radky()));
   await typ(p, 'Ranní').click();
-  tvrdi('Y2: filtr typu Ranní — Evina odpolední 4. v tabulce není', await dokud(async () => (await eva.locator('span[title]').count()) === 2, 1500), await eva.innerText());
+  tvrdi(`Y2: filtr typu Ranní — Eviny odpolední v tabulce nejsou (zbývá ${evaRanni})`, await dokud(async () => (await eva.locator('span[title]').count()) === evaRanni, 1500), await eva.innerText());
   await typ(p, 'Ranní').click();
   await p.getByRole('button', { name: 'Vygenerovat rozvrh' }).click();
   await dokud(() => p.getByText('Navržený rozvrh').isVisible(), 4000);
   await clovek(p, 17).click();
   const jakub = tyden.locator('[data-radek-tydne="17"]');
-  tvrdi('Y3: návrh v tabulce čárkovaně jako v mřížce (Jakub 4.–6. = 3 směny)', await dokud(async () => (await jakub.locator('span[title].border-dashed').count()) === 3, 2000), await jakub.innerText().catch(() => ''));
-  tvrdi('Y3: hodiny za týden počítají návrh, ne přepsané uložené (18 h)', (await jakub.locator('td').last().innerText()).trim() === '18', await jakub.innerText().catch(() => ''));
+  tvrdi(`Y3: návrh v tabulce čárkovaně jako v mřížce (Jakub, směn v týdnu: ${jakubNavrh})`, jakubNavrh > 0 && await dokud(async () => (await jakub.locator('span[title].border-dashed').count()) === jakubNavrh, 2000), await jakub.innerText().catch(() => ''));
+  tvrdi(`Y3: hodiny za týden počítají návrh, ne přepsané uložené (${jakubNavrh * 6} h)`, (await jakub.locator('td').last().innerText()).trim() === String(jakubNavrh * 6), await jakub.innerText().catch(() => ''));
   await jakub.locator('tbody button, button').filter({ has: p.locator('span[title].border-dashed') }).first().click();
   tvrdi('Y3: klepnutí na den v tabulce otevře okno dne', await dokud(() => p.getByRole('dialog').getByText('Přiřazené směny').isVisible(), 3000));
   tvrdi('Y: bez chyb v konzoli', chyby.length === 0, chyby.slice(0, 3).join(' | '));

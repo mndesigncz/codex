@@ -24,7 +24,8 @@ const prahaISO = (den, hm) => {
   const tz = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Prague', timeZoneName: 'longOffset' }).formatToParts(odhad).find(x => x.type === 'timeZoneName')?.value ?? 'GMT+01:00';
   return new Date(`${den}T${hm}:00${tz.replace('GMT', '') || '+00:00'}`).toISOString();
 };
-const DNES = `${prahaDen(Date.now()).slice(0, 7)}-20`;
+// Pevný den: žádost o volno 10–20 dní dopředu v prosinci přetekla do dalšího roku, na který se nárok nevztahuje.
+const DNES = '2026-11-20';
 const TED = Date.parse(prahaISO(DNES, '16:00'));
 const POSUN = TED - Date.now();
 const den = (n) => { const d = new Date(`${DNES}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };

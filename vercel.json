@@ -52,7 +52,7 @@
     },
     {
       "path": "/api/eet/cron",
-      "schedule": "50 4 * * *"
+      "schedule": "50 1-22/3 * * *"
     }
   ]
 }

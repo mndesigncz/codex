@@ -18,16 +18,17 @@ export default function ({ eq, ok }: Testy) {
     [null, ['overview']],
     ['Směny', ['shifts', 'my-shifts', 'attendance']],
     // Pro účetní (podklady pro účetní, 2026-11) hned za Financemi.
-    ['Kasa & sklad', ['reports', 'pokladna', 'finance', 'ucetni', 'inventory', 'recipes']],
+    // Kolo 6 (Martin 2026-12-23): Terminál (vidět i mimo směnu, jen zamčený) hned za Pro účetní.
+    ['Kasa & sklad', ['reports', 'pokladna', 'finance', 'ucetni', 'terminal', 'inventory', 'recipes']],
     ['Práce', ['tasks', 'procedures', 'planning']],
     ['Tým', ['rewards', 'chat', 'guides', 'suggestions']],
   ]);
   eq('výchozí vedení: dok', ids(v.dok), ['overview', 'shifts', 'inventory', 'chat']);
   eq('výchozí vedení: nic skrytého', v.skryte, []);
-  eq('výchozí vedení: všech 17 pohledů', v.vse.length, 17);
+  eq('výchozí vedení: všech 18 pohledů', v.vse.length, 18);
   const z = slozNavigaci({ rozhrani: 'zamestnanec', smiPohled: vse, nastaveni: null, jazyk: 'cs' });
   // Kolo 6 (Z16): denní věci baristy v doku; Sklad a Chat zůstávají v listu Více (chat tam s odznakem).
-  eq('výchozí zaměstnanec: dok', ids(z.dok), ['home', 'my-shifts', 'tasks', 'closing']);
+  eq('výchozí zaměstnanec: dok', ids(z.dok), ['home', 'my-shifts', 'terminal', 'tasks', 'closing']);
   ok('zaměstnanec: Sklad a Chat mimo dok zůstávají v nabídce', ['inventory', 'chat'].every(id => ids(z.vse).includes(id)));
   eq('zaměstnanec: zkrácený štítek Směny pro dok', z.dok.find(p => p.id === 'my-shifts')?.short, 'Směny');
 
@@ -50,11 +51,11 @@ export default function ({ eq, ok }: Testy) {
   // ---- dok ----
   const sk = slozNavigaci({ rozhrani: 'vedeni', smiPohled: vse, nastaveni: kfg({ vedeni: { skryte: ['shifts'] } }), jazyk: 'cs' });
   eq('skrytý pohled z docku: doplní se z výchozích a pak z ostatních na čtyři', ids(sk.dok), ['overview', 'inventory', 'chat', 'recipes']);
-  eq('dok má po doplnění čtyři položky', sk.dok.length, MAX_DOK);
+  eq('dok má po doplnění čtyři položky', sk.dok.length, MAX_DOK.vedeni);
   ok('skrytý pohled v doku není', !ids(sk.dok).includes('shifts'));
   const vlastniDok = slozNavigaci({ rozhrani: 'vedeni', smiPohled: vse, nastaveni: kfg({ vedeni: { dok: ['tasks', 'finance', 'tasks', 'chat', 'reports', 'guides', 'overview'] } }), jazyk: 'cs' });
   eq('vlastní dok: duplicity pryč, nejvýš čtyři, pořadí zachováno', ids(vlastniDok.dok), ['tasks', 'finance', 'chat', 'reports']);
-  eq('dok s jedinou položkou se doplní', slozNavigaci({ rozhrani: 'vedeni', smiPohled: vse, nastaveni: kfg({ vedeni: { dok: ['tasks'] } }), jazyk: 'cs' }).dok.length, MAX_DOK);
+  eq('dok s jedinou položkou se doplní', slozNavigaci({ rozhrani: 'vedeni', smiPohled: vse, nastaveni: kfg({ vedeni: { dok: ['tasks'] } }), jazyk: 'cs' }).dok.length, MAX_DOK.vedeni);
 
   // ---- přejmenování ----
   const prej = slozNavigaci({ rozhrani: 'vedeni', smiPohled: vse, nastaveni: kfg({ vedeni: { prejmenovat: { reports: { cs: 'Denní odvod', en: 'Daily cash-out' } } } }), jazyk: 'cs' });
@@ -71,7 +72,7 @@ export default function ({ eq, ok }: Testy) {
   ] } }) });
   eq('vlastní skupiny: pořadí a přejmenování skupiny', [sek.sekce[0].title, sek.sekce[1].title], ['Peníze', 'Směny']);
   eq('vlastní skupiny: zadané položky stojí první', [ids(sek.sekce[0].items).slice(0, 2), sek.sekce[1].items[0].id], [['finance', 'reports'], 'shifts']);
-  ok('položky mimo vlastní skupiny se neztratí (vrátí se do výchozí skupiny, jinak na konec)', ids(sek.vse).length === 17 && ids(sek.vse).includes('overview') && ids(sek.vse).includes('inventory'));
+  ok('položky mimo vlastní skupiny se neztratí (vrátí se do výchozí skupiny, jinak na konec)', ids(sek.vse).length === 18 && ids(sek.vse).includes('overview') && ids(sek.vse).includes('inventory'));
   ok('položka je nejvýš v jedné skupině', new Set(ids(sek.vse)).size === ids(sek.vse).length);
 
   // ---- normalizace uložené konfigurace ----

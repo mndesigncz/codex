@@ -2,7 +2,8 @@
 //   GET → { connected, chybi: n, ukazka: [{ name, category, price }] (max 10), rozdilneCeny: n }
 // Porovnává se podle pos_product_id i názvu. Nic se nemění; doplnění dělá POST /api/terminal/storyous-doplnit.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { getConnection } from '@/lib/storyous';
 import { menuProTerminal } from '@/lib/terminalKatalog';
 import { rozdilStoryous } from '@/lib/menuPosDoplneni';
@@ -10,7 +11,7 @@ import { rozdilStoryous } from '@/lib/menuPosDoplneni';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   let conn: unknown = null;
   try { conn = await getConnection(c.teamId); } catch { conn = null; }

@@ -44,6 +44,10 @@ export function Dock({ items, activeId, onSelect, more, label }: {
   label: string;
 }) {
   const t = useT();
+  // Pět položek a Více: na 320 px se šest tlačítek s px-3 nevejde. Šířku určí štítek („Schichten", „Aufgaben"
+  // vedle sebe), nejmíň 44 px na prst (pod 360 px 40, jinak by se německé štítky slily), a zbytek se rozdělí.
+  const plny = items.length + (more ? 1 : 0) > 5;
+  const odsazeni = plny ? 'flex-auto min-w-[44px] max-[359px]:min-w-[40px] max-[359px]:tracking-tight' : 'px-3';
   const nav = useRef<HTMLElement>(null);
   // Dok zapisuje na :root `--dok-vyska` (vzdálenost své horní hrany od spodku okna + 8 px). Toast si z ní bere
   // spodní odsazení (`.toast-misto` v globals.css): dřív seděl 16 px nad hranou a celé tři vteřiny zakrýval
@@ -63,13 +67,13 @@ export function Dock({ items, activeId, onSelect, more, label }: {
   }, []);
   return (
     <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
-      <nav ref={nav} className="dock-strong mx-auto max-w-md rounded-3xl px-2 py-2 flex items-center justify-around shadow-[0_10px_34px_rgba(25,35,15,0.16)]" aria-label={label}>
+      <nav ref={nav} className={`dock-strong mx-auto max-w-md rounded-3xl ${plny ? 'px-1' : 'px-2'} py-2 flex items-center justify-around shadow-[0_10px_34px_rgba(25,35,15,0.16)]`} aria-label={label}>
         {items.map(item => {
           const on = item.id === activeId;
           return (
             <button key={item.id} type="button" onClick={() => onSelect(item.id)} title={item.label}
               aria-current={on ? 'page' : undefined}
-              className={`relative flex flex-col items-center gap-1 rounded-2xl px-3 py-1.5 transition duration-[var(--dur-2)] ease-[var(--ease-out-soft)] ${
+              className={`relative flex flex-col items-center gap-1 rounded-2xl ${odsazeni} py-1.5 transition duration-[var(--dur-2)] ease-[var(--ease-out-soft)] ${
                 on ? 'text-[#16181A] -translate-y-0.5' : 'text-black/40'}`}>
               <Icon key={on ? 'on' : 'off'} name={item.icon} size={22} strokeWidth={on ? 2 : 1.7}
                 className="i-lead" motion={on ? 'pop' : undefined} />
@@ -82,7 +86,7 @@ export function Dock({ items, activeId, onSelect, more, label }: {
         })}
         {more && (
           <button type="button" onClick={more.onClick} title={t('Více')}
-            className={`relative flex flex-col items-center gap-1 rounded-2xl px-3 py-1.5 transition duration-[var(--dur-2)] ease-[var(--ease-out-soft)] ${more.active ? 'text-[#16181A]' : 'text-black/40'}`}>
+            className={`relative flex flex-col items-center gap-1 rounded-2xl ${odsazeni} py-1.5 transition duration-[var(--dur-2)] ease-[var(--ease-out-soft)] ${more.active ? 'text-[#16181A]' : 'text-black/40'}`}>
             <Icon name="menu" size={22} />
             {/* Co čeká v listu Více, musí být vidět už na doku (DESIGN „Odznak patří na navigaci"). */}
             {/* Na rozdíl od položky doku se neschovává s `active`: aktivní „Více" znamená jen, že

@@ -128,6 +128,65 @@ if (sekce('1')) {
   await ctx.close();
 }
 
+// ---- 1d) Dok zaměstnance: Terminál i Kasa vedle sebe, vejdou se i na 320 px ----
+if (sekce('1')) {
+  for (const [sirka, jazyk] of [[320, 'cs'], [320, 'de'], [320, 'pl'], [390, 'cs']]) {
+    const { ctx, p } = await kontext({ viewport: { width: sirka, height: 844 }, mobil: true, role: 'employee', mineData: roleMine('barista'), dalsi: podvrh });
+    await ctx.addCookies([{ name: 'managero-lang', value: jazyk, url: BASE }]);
+    await otevri(p, '/employee/shifts?view=home', 'zamestnanec.domu');
+    const m = await p.evaluate(() => {
+      const nav = document.querySelector('nav.dock-strong'), n = nav.getBoundingClientRect();
+      const b = [...nav.querySelectorAll('button')].map(x => ({ r: x.getBoundingClientRect(), s: [...x.querySelectorAll('span')].at(-1) }));
+      const stitky = b.map(x => x.s.getBoundingClientRect());
+      return {
+        texty: b.map(x => x.s.textContent),
+        uvnitr: b.every(x => x.r.left >= n.left && x.r.right <= n.right),
+        prekryv: stitky.some((r, i) => i > 0 && r.left < stitky[i - 1].right + 3),
+        nejuzsi: Math.round(Math.min(...b.map(x => x.r.width))),
+      };
+    });
+    if (jazyk === 'cs') tvrdi(`1d: ${sirka} px dok = Domů, Směny, Terminál, Úkoly, Kasa, Více`, m.texty.join() === 'Domů,Směny,Terminál,Úkoly,Kasa,Více', m.texty.join());
+    tvrdi(`1d: ${sirka} px ${jazyk} — dok drží v liště, mezi štítky je mezera, tlačítka ≥ ${sirka < 360 ? 40 : 44} px`, m.texty.length === 6 && m.uvnitr && !m.prekryv && m.nejuzsi >= (sirka < 360 ? 40 : 44), JSON.stringify(m));
+    if (OUT) await p.locator('nav.dock-strong').screenshot({ path: `${OUT}/dok-${sirka}-${jazyk}.png` }).catch(() => {});
+    await ctx.close();
+  }
+}
+
+// ---- 1e) Terminál z listu Více a z doku: list se zavírá přes history.back(), které nesmí zrušit přechod na jinou stránku ----
+// Bez databáze server neví o směně, takže na konci je zámek „Nejsi na směně" — i ten dokazuje, že se stránka otevřela.
+if (sekce('1')) {
+  const cesta = (p) => new URL(p.url()).pathname;
+  for (const [popis, role, adresa, plocha, cil, pres] of [
+    ['vedení, Více', 'employer', '/employer/overview', 'vedeni.prehled', '/employer/terminal', 'vice'],
+    ['zaměstnanec, Více', 'employee', '/employee/shifts?view=home', 'zamestnanec.domu', '/employee/terminal', 'vice'],
+    ['zaměstnanec, dok', 'employee', '/employee/shifts?view=home', 'zamestnanec.domu', '/employee/terminal', 'dok'],
+  ]) {
+    // Zaměstnanec má Terminál v doku; do listu Více se dostane, když si podnik dok přeskládá.
+    const vlastniDok = (req, json) => {
+      if (role === 'employee' && pres === 'vice' && new URL(req.url()).pathname === '/api/teams' && req.method() === 'GET') {
+        const d = nacti('k69-b6a-teams');
+        d.team.nav_config = { v: 1, zamestnanec: { dok: ['home', 'my-shifts', 'inventory', 'tasks', 'closing'] } };
+        return json(d);
+      }
+      return podvrh(req, json);
+    };
+    const { ctx, p } = await kontext({ viewport: { width: 390, height: 844 }, mobil: true, role, mineData: roleMine(role === 'employer' ? 'vedeni' : 'barista'), dalsi: vlastniDok });
+    await otevri(p, adresa, plocha);
+    if (pres === 'vice') {
+      await p.getByRole('navigation', { name: 'Spodní navigace' }).getByRole('button', { name: 'Více' }).click();
+      const list = p.getByRole('dialog').first();
+      await list.waitFor({ timeout: 4000 });
+      await list.getByRole('button', { name: 'Terminál', exact: true }).click();
+    } else await p.getByRole('navigation', { name: 'Spodní navigace' }).getByRole('button', { name: 'Terminál', exact: true }).click();
+    const zamek = await dokud(() => p.getByRole('heading', { name: 'Nejsi na směně' }).isVisible().catch(() => false), 10000);
+    await p.waitForTimeout(500); // opožděné Zpět by stránku vrátilo až teď
+    tvrdi(`1e: ${popis} → Terminál se otevře a zůstane`, zamek && cesta(p) === cil, cesta(p));
+    await p.goBack();
+    tvrdi(`1e: ${popis} — Zpět vrátí aplikaci bez otevřeného listu`, await dokud(async () => cesta(p) === adresa.split('?')[0] && await p.getByRole('dialog').count() === 0, 8000), p.url());
+    await ctx.close();
+  }
+}
+
 // ---- 2) Rychlý filtr v hlavičce widgetu ----
 const dnes = pragueToday();
 const podvrhFinanci = (req, json) => {

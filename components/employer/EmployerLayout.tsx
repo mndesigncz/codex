@@ -6,6 +6,7 @@ import { akceProHledani, type AkceHledani } from '@/components/widgety/akceHleda
 import { useSession } from 'next-auth/react';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { predejPohledu } from '@/lib/predaniPohledu';
 import { odhlasit } from '@/lib/odhlaseni';
 import PodnikSwitcher, { uklidKonceptu } from '../PodnikSwitcher';
@@ -28,7 +29,7 @@ import { usePlan, MaxGate } from '../Pro';
 import { useObal } from '../ObalProvider';
 import { TRIAL_DAYS } from '@/lib/plan';
 import { textZkousky } from '@/lib/predplatneTexty';
-import { useModal } from '@/lib/useModal';
+import { poZavreniOkna, useModal } from '@/lib/useModal';
 import { DiscardGuard } from '../ui/DiscardGuard';
 import dynamic from 'next/dynamic';
 import { PageSkeleton } from '../ui';
@@ -112,6 +113,8 @@ const KLICE_POHLEDU: Record<string, readonly string[] | null> = {
   ucetni: ['finance.exportovat'],
   // Pokladna otevře Nastavení → Pokladna (zdroj tržeb, Terminál, napojení partnera).
   pokladna: ['terminal.nastavit', 'pokladna.stav'],
+  // Terminál vidí každý; mimo směnu ho zamkne sama stránka /employer/terminal a řekne proč.
+  terminal: null,
   suggestions: ['napady.spravovat', 'napady.pridat'],
   attendance: ['dochazka.zobrazit'],
   rewards: ['odmeny.zebricek', 'odmeny.katalog'],
@@ -237,6 +240,7 @@ export default function EmployerLayout({ user }: Props) {
       return null;
     } catch { return t('Nepodařilo se spojit se serverem.'); }
   };
+  const router = useRouter();
   const navigate = (view: string, arg?: string) => {
     if (view !== currentView) { straz.pokus(() => naviguj(view, arg)); return; }
     naviguj(view, arg);
@@ -245,6 +249,9 @@ export default function EmployerLayout({ user }: Props) {
   const naviguj = (view: string, arg?: string, zapsat = true): void => {
     // Položka Pokladna v navigaci je zkratka do Nastavení → Pokladna.
     if (view === 'pokladna') return naviguj('settings', 'pos', zapsat);
+    // Terminál z mobilu (kolo 6) je vlastní route mimo tenhle SPA shell (bez doku a bočního panelu —
+    // na kase nemá co rozptylovat), stejně jako u zaměstnance (viz EmployeeLayout).
+    if (view === 'terminal') { poZavreniOkna(() => router.push('/employer/terminal')); return; }
     if (view === 'tasks') predejUkolum(arg);
     setInventoryCat(view === 'inventory' ? arg : undefined);
     if (view === 'inventory') setInventoryN(n => n + 1);

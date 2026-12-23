@@ -4,7 +4,8 @@
 // Potom věrnost (host na účtu) a odpis skladu. Opakované zaplacení vrátí hotovou účtenku (`alreadyPaid: true`).
 // Hotovost se zaokrouhluje na celé koruny podle nastavení podniku, QR a spropitné ne.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { zaplatUcet } from '@/lib/terminalUctyDb';
 import { teloJson, jednajici, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

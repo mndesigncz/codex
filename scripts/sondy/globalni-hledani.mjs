@@ -24,7 +24,8 @@ const podvrh = (req, json) => {
   const okno = p.getByRole('dialog', { name: 'Hledat v aplikaci' });
   await p.keyboard.press('Control+k');
   tvrdi('Ctrl K otevře hledání', await okno.waitFor({ timeout: 5000 }).then(() => true, () => false));
-  tvrdi('bez dotazu nabízí stránky aplikace', await okno.getByRole('option', { name: /Sklad/ }).count() >= 1);
+  // Bez dotazu se ukáže prvních osm stránek v pořadí nabídky; Rozvrh je mezi nimi vždy, Sklad po přidání Pokladny už ne.
+  tvrdi('bez dotazu nabízí stránky aplikace', await okno.getByRole('option', { name: /Rozvrh/ }).count() >= 1);
   await okno.getByRole('combobox').fill('sklad');
   // Sklad je v seznamu i bez dotazu — čekat, až se seznam přepočítá (Přehled zmizí a zvýrazněná je Sklad),
   // jinak Enter v CI pod zátěží vybral první položku starého seznamu (Přehled).

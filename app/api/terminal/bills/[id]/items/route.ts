@@ -4,7 +4,8 @@
 // Cena, název a DPH se berou z databáze (menu, varianta, příplatky) — klient cenu neposílá a kdyby poslal, ignoruje se.
 // Stejné uid vrátí účet beze změny (`duplicate: true`).
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { pridejPolozku } from '@/lib/terminalUctyDb';
 import { teloJson, jednajici, smiUpravitMenu, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
@@ -12,7 +13,7 @@ import { teloJson, jednajici, smiUpravitMenu, odpoved, refZAdresy, terminalZapnu
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

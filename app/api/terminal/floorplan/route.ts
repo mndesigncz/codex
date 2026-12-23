@@ -5,6 +5,7 @@
 // Souřadnice jsou středy stolů v % plánu (2–98), rozměry 4–60 %, otočení 0–359°, kapacita 1–40. Nový stůl dostane tajný kód pro QR jako stoly v nastavení klienta.
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { planPodniku, ulozPlan } from '@/lib/terminalMistnosti';
 import { teloJson, odpoved } from '@/lib/terminalRoute';
@@ -12,7 +13,7 @@ import { teloJson, odpoved } from '@/lib/terminalRoute';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const c = await pozaduj(['terminal.prodavat', 'stoly.upravit']);
+  const c = await pozadujTerminal(['terminal.prodavat', 'stoly.upravit']);
   if (jeOdpoved(c)) return c;
   return NextResponse.json(await planPodniku(c.teamId));
 }
