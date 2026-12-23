@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Nový commit v pull requestu zruší běh nad starým. Na main se neruší nic.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   deploy:
     # Na pull requestu nedeployujeme — tam běží jen kontroly níž.
@@ -201,14 +206,19 @@ jobs:
       - name: Vícejazyčnost
         run: node scripts/check-i18n.mjs
 
-  sondy:
-    name: Sondy v prohlížeči
+  sondy-dil:
+    name: Sondy ${{ matrix.dil }}/6
     # Aplikace v opravdovém Chromiu: každá sonda otevře obrazovku, API
     # podvrhne fixturami ze scripts/sondy/fixtury a tvrdí, co má být vidět.
     # Databáze není potřeba — žádná stránka se na ni pod sondou neptá.
     runs-on: ubuntu-latest
-    # 60, ne 40: sada má přes 165 sond (k93-jazyk-ui, hodnoceni-smeny) a běží ~40 min.
-    timeout-minutes: 60
+    # Sada má přes 170 sond, dohromady ~100 min práce. Na jednom stroji to bylo ~40 min čekání,
+    # proto šest dílů naráz (rozdělení podle délky: scripts/sondy/spust.mjs, doby.json).
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dil: [1, 2, 3, 4, 5, 6]
     env:
       DATABASE_URL: postgresql://u:p@localhost/db
       NEXTAUTH_SECRET: sondy-ci-secret-0123456789abcdef
@@ -223,15 +233,26 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      # Bez --with-deps: knihovny pro Chromium stroj už má, doinstalovávala se jen písma (japonština,
+      # čínština, thajština) z Ubuntu a to trvalo podle zrcadla 15 s až 18 min (PR #397).
       - name: Chromium
-        run: npx playwright-core install --with-deps chromium
+        run: npx playwright-core install chromium
       - name: Start aplikace
         run: |
           nohup npx next start -p 3000 > next.log 2>&1 &
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3000/ && exit 0; sleep 1; done
           cat next.log; exit 1
       - name: Sondy
-        run: npm run sondy
+        run: npm run sondy -- --dil=${{ matrix.dil }}/6
       - name: Log serveru
         if: failure()
         run: tail -200 next.log
+
+  # Jeden souhrnný výsledek pod původním jménem: zelený jen když prošly všechny díly.
+  sondy:
+    name: Sondy v prohlížeči
+    needs: sondy-dil
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.sondy-dil.result }}" = success
