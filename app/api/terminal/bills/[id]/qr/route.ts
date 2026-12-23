@@ -5,7 +5,8 @@
 // VS = číslo účtu v Terminálu (číslo účtenky se přidělí až při zaplacení). Bez IBAN v nastavení vrací 409.
 import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { nactiUcet, nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { refZAdresy } from '@/lib/terminalRoute';
 import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
@@ -14,7 +15,7 @@ import { spocitejUhradu, spropitneZPrijate } from '@/lib/terminalUcet';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const ref = refZAdresy((await params).id);
   const n = await nastaveniTerminalu(c.teamId);

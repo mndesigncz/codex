@@ -1,7 +1,8 @@
 // Terminál: katalog pro tablet — oddíly menu → položky s variantami (velikostmi) a skupinami příplatků.
 // `?all=1` (jen s menu.upravit) vrátí i položky skryté z Terminálu, pro editor.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { zdrojTrzeb } from '@/lib/zdrojTrzeb';
 import { nactiKatalog, zrcadliKatalog } from '@/lib/terminalKatalog';
 import { jednajici, smiUpravitMenu } from '@/lib/terminalRoute';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const zrcadleno = new Map<number, number>();
 
 export async function GET(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const vse = new URL(req.url).searchParams.get('all') === '1';
   if (vse && !c.role.opravneni.has('menu.upravit')) {

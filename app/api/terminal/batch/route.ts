@@ -25,7 +25,8 @@
 // takže opakování i té, která mezitím doběhla na pozadí, nic nezdvojí.
 // Číslo účtenky přidělí server při zaplacení (`number` v odpovědi); offline zobrazené číslo je jen dočasné.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, rozdelPolozku, zaplatUcet, zapisPohyb, jeUuid, type Ref,
@@ -45,7 +46,7 @@ const refPolozky = (o: any): Ref | null =>
   o?.itemId != null && Number.isInteger(Number(o.itemId)) ? { id: Number(o.itemId) } : jeUuid(o?.itemUid) ? { uid: o.itemUid } : null;
 
 export async function POST(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

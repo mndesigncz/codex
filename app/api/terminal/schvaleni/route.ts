@@ -6,7 +6,8 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { timingSafeEqual } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
-import { pozaduj, jeOdpoved, clenoveSOpravnenim } from '@/lib/opravneniDb';
+import { jeOdpoved, clenoveSOpravnenim } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { hit, clear } from '@/lib/rateLimit';
 import { audit } from '@/lib/audit';
@@ -19,7 +20,7 @@ export const dynamic = 'force-dynamic';
 const sql = neon(process.env.DATABASE_URL!);
 
 export async function POST(req: Request) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

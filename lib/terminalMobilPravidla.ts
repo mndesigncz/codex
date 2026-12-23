@@ -5,6 +5,15 @@
 export type DuvodNesmi = 'mimo-smenu' | 'terminal-vypnuty';
 export type VysledekSmi = { ok: true } | { ok: false; duvod: DuvodNesmi };
 
+/** Oprávnění, které na směně dostane každý (žádné jiné: pokladna, ceny ani nastavení se směnou neodemykají). */
+export const PRAVO_NA_SMENE = 'terminal.prodavat';
+
+/** Smí na routu, která chce kterýkoli z `klice`? `overSmenu` = role ho nemá, ale na směně by ho dostal. */
+export function pristupTerminalu(opravneni: { has(k: string): boolean }, klice: readonly string[]): 'ano' | 'overSmenu' | 'ne' {
+  if (klice.some(k => opravneni.has(k))) return 'ano';
+  return klice.includes(PRAVO_NA_SMENE) ? 'overSmenu' : 'ne';
+}
+
 /** Čisté rozhodnutí ze dvou booleanů — žádná DB, žádné async. */
 export function rozhodniSmi(naSmene: boolean, terminalZapnuty: boolean): VysledekSmi {
   if (!naSmene) return { ok: false, duvod: 'mimo-smenu' };

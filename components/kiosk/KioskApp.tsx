@@ -66,9 +66,10 @@ interface KioskUser { id?: string | number; name: string; role: string; avatar?:
  * `mobile`: zaměstnanec přihlášený z vlastního telefonu (app/employee/terminal/page.tsx), ne sdílený tablet.
  * Omezí rozpis na směně jen na jeho vlastní řádek (viz `soloId` v KioskShiftProvider), ať se volič
  * „kdo teď stojí u tabletu" nikdy neukáže — bez něj by šlo bez PINu zaúčtovat akci pod kolegou na směně.
+ * `smiProdavat`: server ověřil, že je na směně, takže smí prodávat bez ohledu na roli (stejně jako pozadujTerminal na API).
  * Jinak jde o stejnou obrazovku jako na tabletu (stejná data, stejné API, jen jiná identita a drobné popisky).
  */
-export default function KioskApp({ user, mobile }: { user: KioskUser; mobile?: boolean }) {
+export default function KioskApp({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: boolean; smiProdavat?: boolean }) {
   const t = useT('kiosk');
   // The shared tablet is a Pro feature. The gate explains instead of erroring.
   const { pro, loaded } = usePlan();
@@ -92,12 +93,12 @@ export default function KioskApp({ user, mobile }: { user: KioskUser; mobile?: b
   return (
     <KioskShiftProvider soloId={soloId}>
       <PosTick />
-      <KioskShell user={user} mobile={mobile} />
+      <KioskShell user={user} mobile={mobile} smiProdavat={smiProdavat} />
     </KioskShiftProvider>
   );
 }
 
-function KioskShell({ user, mobile }: { user: KioskUser; mobile?: boolean }) {
+function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: boolean; smiProdavat?: boolean }) {
   const t = useT('kiosk');
   const { jazyk } = useJazyk();
   const nazevZalozky = (id: IdZalozky): string => {
@@ -116,7 +117,8 @@ function KioskShell({ user, mobile }: { user: KioskUser; mobile?: boolean }) {
   // useSmi je přísné: dokud /api/teams/mine neodpoví, je vidět jen Směna (žádný
   // záblesk Skladu, který by po načtení zmizel); když načtení selže, ukážou
   // se všechny a rozhodne server — jako u widgetů.
-  const smi = useSmi();
+  const smiRole = useSmi();
+  const smi = useCallback<typeof smiRole>(klic => (!!smiProdavat && klic === 'terminal.prodavat') || smiRole(klic), [smiProdavat, smiRole]);
   // Terminál (vlastní pokladna) je první záložka a tablet s oprávněním ji vidí vždy: když podnik ještě
   // neprodává přes Terminál (pos_mode ≠ terminal), záložka vysvětlí, kde se zapíná. Schovaná nová funkce
   // se nedá najít (Registr chyb #116); prodej sám hlídá server.

@@ -136,6 +136,7 @@ dlaždice `menu.ceny`, vyprodáno `menu.vyprodano`, úpravy menu `menu.upravit`.
 zápisy vrací **409** „Terminál není zapnutý…“, dokud `pos_mode` podniku není `terminal` (tržby by se jinak počítaly dvakrát).
 Účet tabletu jedná za odpíchnutého člověka: pošli `actingAs: <userId>` v těle (jinak cookie `managero-kiosk-acting`; u `GET /state` jako `?actingAs=`).
 **Citlivé operace (storno, sleva, vrácení, přesun) se kontrolují proti roli jednající osoby**, ne proti účtu tabletu; `state.can` ukazuje práva jednající osoby.
+**Na směně prodává každý:** routy hlídá `pozadujTerminal` (`lib/terminalMobil.ts`), která odpíchnutému člověku přidá `terminal.prodavat` bez ohledu na roli (kuchař, skladník, účetní), ale jen při zapnutém Terminálu. Pokladnu, ceny ani nastavení směna neodemyká.
 Vrácení a přesun/rozdělení proto routa pouští s `terminal.prodavat` a oprávnění ověřuje po zjištění jednající osoby (403 jinak).
 
 **Idempotence.** Každá operace, kterou tablet může zopakovat, nese `uid` (UUID v4 vygenerovaný na tabletu): otevření účtu, přidání položky,

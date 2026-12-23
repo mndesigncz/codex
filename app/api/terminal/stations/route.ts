@@ -5,6 +5,7 @@
 //   PUT { stations?: [{ id?, name, kind?: 'bar'|'kitchen', active? }], sections?: { "<sectionId>": stationId|null } } → totéž   terminal.nastavit
 import { NextResponse } from 'next/server';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { stanice, sekceStanic, ulozStanice } from '@/lib/terminalBony';
 import { teloJson, odpoved } from '@/lib/terminalRoute';
@@ -12,7 +13,7 @@ import { teloJson, odpoved } from '@/lib/terminalRoute';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const c = await pozaduj(['terminal.prodavat', 'terminal.stanice']);
+  const c = await pozadujTerminal(['terminal.prodavat', 'terminal.stanice']);
   if (jeOdpoved(c)) return c;
   const st = await stanice(c.teamId);
   return NextResponse.json({ stations: st, sections: await sekceStanic(c.teamId, st) });

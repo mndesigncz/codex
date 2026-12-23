@@ -69,7 +69,7 @@ export default async function EmployerTerminalPage() {
   return (
     <CurrencyProvider>
       <PlanProvider>
-        <KioskApp user={{ id: meId, name: u.name ?? 'Terminál', role: 'employer', avatar: u.avatar ?? '📱' }} mobile />
+        <KioskApp user={{ id: meId, name: u.name ?? 'Terminál', role: 'employer', avatar: u.avatar ?? '📱' }} mobile smiProdavat />
       </PlanProvider>
     </CurrencyProvider>
   );

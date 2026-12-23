@@ -20,10 +20,10 @@ const slovnik = (j: string) => JSON.parse(readFileSync(new URL(`../../locales/${
 export default function ({ eq, ok }: Testy) {
   // ---- dok ----
   const z = slozNavigaci({ rozhrani: 'zamestnanec', smiPohled: () => true, nastaveni: null, jazyk: 'cs' });
-  eq('B5 dok: výchozí dok zaměstnance = Domů, Směny, Úkoly, Uzávěrka', z.dok.map(p => p.id), ['home', 'my-shifts', 'tasks', 'closing']);
-  ok('B5 dok: vejde se do MAX_DOK', VYCHOZI_NAV.zamestnanec.dok.length <= MAX_DOK);
+  eq('B5 dok: výchozí dok zaměstnance = Domů, Směny, Terminál, Úkoly, Uzávěrka', z.dok.map(p => p.id), ['home', 'my-shifts', 'terminal', 'tasks', 'closing']);
+  ok('B5 dok: vejde se do MAX_DOK', VYCHOZI_NAV.zamestnanec.dok.length <= MAX_DOK.zamestnanec);
   const stitky = z.dok.map(p => p.short ?? p.label);
-  eq('B5 dok: krátké štítky česky', stitky, ['Domů', 'Směny', 'Úkoly', 'Kasa']);
+  eq('B5 dok: krátké štítky česky', stitky, ['Domů', 'Směny', 'Terminál', 'Úkoly', 'Kasa']);
   // Dok má na 390 px 342 px pro pět položek a Více; 11px štítek o 9 znacích je ~50 px (+24 px odsazení).
   for (const j of JAZYKY) {
     const sl = slovnik(j);

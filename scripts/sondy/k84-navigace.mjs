@@ -128,6 +128,30 @@ if (sekce('1')) {
   await ctx.close();
 }
 
+// ---- 1d) Dok zaměstnance: Terminál i Kasa vedle sebe, vejdou se i na 320 px ----
+if (sekce('1')) {
+  for (const [sirka, jazyk] of [[320, 'cs'], [320, 'de'], [320, 'pl'], [390, 'cs']]) {
+    const { ctx, p } = await kontext({ viewport: { width: sirka, height: 844 }, mobil: true, role: 'employee', mineData: roleMine('barista'), dalsi: podvrh });
+    await ctx.addCookies([{ name: 'managero-lang', value: jazyk, url: BASE }]);
+    await otevri(p, '/employee/shifts?view=home', 'zamestnanec.domu');
+    const m = await p.evaluate(() => {
+      const nav = document.querySelector('nav.dock-strong'), n = nav.getBoundingClientRect();
+      const b = [...nav.querySelectorAll('button')].map(x => ({ r: x.getBoundingClientRect(), s: [...x.querySelectorAll('span')].at(-1) }));
+      const stitky = b.map(x => x.s.getBoundingClientRect());
+      return {
+        texty: b.map(x => x.s.textContent),
+        uvnitr: b.every(x => x.r.left >= n.left && x.r.right <= n.right),
+        prekryv: stitky.some((r, i) => i > 0 && r.left < stitky[i - 1].right + 3),
+        nejuzsi: Math.round(Math.min(...b.map(x => x.r.width))),
+      };
+    });
+    if (jazyk === 'cs') tvrdi(`1d: ${sirka} px dok = Domů, Směny, Terminál, Úkoly, Kasa, Více`, m.texty.join() === 'Domů,Směny,Terminál,Úkoly,Kasa,Více', m.texty.join());
+    tvrdi(`1d: ${sirka} px ${jazyk} — dok drží v liště, mezi štítky je mezera, tlačítka ≥ ${sirka < 360 ? 40 : 44} px`, m.texty.length === 6 && m.uvnitr && !m.prekryv && m.nejuzsi >= (sirka < 360 ? 40 : 44), JSON.stringify(m));
+    if (OUT) await p.locator('nav.dock-strong').screenshot({ path: `${OUT}/dok-${sirka}-${jazyk}.png` }).catch(() => {});
+    await ctx.close();
+  }
+}
+
 // ---- 2) Rychlý filtr v hlavičce widgetu ----
 const dnes = pragueToday();
 const podvrhFinanci = (req, json) => {

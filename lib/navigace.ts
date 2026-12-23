@@ -106,7 +106,9 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
 
 /** Vždy vidět: bez Přehledu by člověk neměl kam se vrátit. */
 export const NEUKRYVATELNE: Record<Rozhrani, readonly string[]> = { vedeni: ['overview'], zamestnanec: ['home'] };
-export const MAX_DOK = 4;
+/** Kolik položek unese dok vedle „Více". Zaměstnanec má pět: k denní čtveřici (Domů, Směny, Úkoly, Kasa)
+ *  přibyl Terminál (Martin 2026-12-22: „v rychlém hotbaru"), Kasu přitom nesmí vytlačit. */
+export const MAX_DOK: Record<Rozhrani, number> = { vedeni: 4, zamestnanec: 5 };
 const MAX_NAZEV = 30;
 const MAX_SEKCI = 8;
 
@@ -127,7 +129,7 @@ type JazykovaMapa = Record<string, string>;
 export interface NavSekceKonfig { id: string; nazev: JazykovaMapa | null; ids: string[] }
 export interface NavRozhraniKonfig {
   skryte: string[];
-  /** Pořadí spodního docku (max. 4); null = výchozí. */
+  /** Pořadí spodního docku (nejvýš MAX_DOK); null = výchozí. */
   dok: string[] | null;
   /** Vlastní skupiny a jejich pořadí; null = výchozí skupiny. */
   sekce: NavSekceKonfig[] | null;
@@ -164,7 +166,7 @@ function cistaRozhrani(raw: unknown, r: Rozhrani): NavRozhraniKonfig {
     return out.slice(0, strop);
   };
   const skryte = jenZnama(o.skryte, 50).filter(id => !NEUKRYVATELNE[r].includes(id));
-  const dok = Array.isArray(o.dok) ? jenZnama(o.dok, MAX_DOK) : null;
+  const dok = Array.isArray(o.dok) ? jenZnama(o.dok, MAX_DOK[r]) : null;
   let sekce: NavSekceKonfig[] | null = null;
   if (Array.isArray(o.sekce)) {
     const videne = new Set<string>();
@@ -279,14 +281,14 @@ export function slozNavigaci({ rozhrani, smiPohled, nastaveni, jazyk, nazev }: S
 
   // 5. Dok. Bez konfigurace přesně dnešní chování (výchozí čtyři, co člověk smí).
   //    S konfigurací se chybějící místa (skrytý pohled) doplní z výchozích, a pak z ostatních.
-  let dokIds = (kfg?.dok ?? vych.dok).filter((id, i, a) => videneId.has(id) && a.indexOf(id) === i).slice(0, MAX_DOK);
+  let dokIds = (kfg?.dok ?? vych.dok).filter((id, i, a) => videneId.has(id) && a.indexOf(id) === i).slice(0, MAX_DOK[rozhrani]);
   if (kfg && !jeVychoziRozhrani(kfg)) {
     for (const id of [...vych.dok, ...vych.polozky.map(p => p.id)]) {
-      if (dokIds.length >= MAX_DOK) break;
+      if (dokIds.length >= MAX_DOK[rozhrani]) break;
       if (videneId.has(id) && !dokIds.includes(id)) dokIds.push(id);
     }
   }
-  dokIds = dokIds.slice(0, MAX_DOK);
+  dokIds = dokIds.slice(0, MAX_DOK[rozhrani]);
 
   const vse = sekce.flatMap(s => s.items);
   const dok = dokIds.map(id => vse.find(p => p.id === id)).filter((p): p is PolozkaNav => !!p);

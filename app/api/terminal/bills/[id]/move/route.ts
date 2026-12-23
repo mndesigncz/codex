@@ -3,7 +3,8 @@
 // `uid` (UUID operace) dělá přesun idempotentní: opakování vrátí stav po prvním provedení (`duplicate: true`).
 // Položka s menším množstvím, než je na účtu, se rozdělí na dva řádky. Zdrojový účet bez položek zaniká.
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { presunNaUcet } from '@/lib/terminalUctyDb';
 import { teloJson, kdoJedna, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
@@ -11,7 +12,7 @@ import { teloJson, kdoJedna, odpoved, refZAdresy, terminalZapnuty } from '@/lib/
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

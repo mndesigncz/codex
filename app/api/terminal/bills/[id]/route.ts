@@ -3,7 +3,8 @@
 //   PATCH { name?, tableId?, note?, customerId?, discountPct?, discountAmount?, void?, reason? }
 //     sleva: terminal.sleva, storno celého účtu (void + reason): terminal.storno — rozhoduje role jednající osoby (tablet: odpíchnutý člověk)
 import { NextResponse } from 'next/server';
-import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
+import { jeOdpoved } from '@/lib/opravneniDb';
+import { pozadujTerminal } from '@/lib/terminalMobil';
 import { pozadujTarif } from '@/lib/tarifServer';
 import { nactiUcet, upravUcet } from '@/lib/terminalUctyDb';
 import { teloJson, kdoJedna, odpoved, refZAdresy, terminalZapnuty } from '@/lib/terminalRoute';
@@ -11,7 +12,7 @@ import { teloJson, kdoJedna, odpoved, refZAdresy, terminalZapnuty } from '@/lib/
 export const dynamic = 'force-dynamic';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const ref = refZAdresy((await params).id);
   const bill = ref ? await nactiUcet(c.teamId, ref) : null;
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 }
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const c = await pozaduj('terminal.prodavat');
+  const c = await pozadujTerminal('terminal.prodavat');
   if (jeOdpoved(c)) return c;
   const tarif = await pozadujTarif(c.teamId, 'pro');
   if (tarif) return tarif;

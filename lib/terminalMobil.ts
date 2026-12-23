@@ -8,9 +8,11 @@
 // Rozhodnutí je čistá funkce (testovatelná bez DB, viz scripts/testy/terminal-mobil.ts);
 // zjišťování vstupů (DB, zdrojTrzeb) je samostatná I/O obálka kolem ní.
 
+import { NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
+import { pozaduj, jeOdpoved, type Kontext } from './opravneniDb';
 import { zdrojTrzeb } from './zdrojTrzeb';
-import { rozhodniSmi, type DuvodNesmi, type VysledekSmi } from './terminalMobilPravidla';
+import { rozhodniSmi, pristupTerminalu, PRAVO_NA_SMENE, type DuvodNesmi, type VysledekSmi } from './terminalMobilPravidla';
 
 export { rozhodniSmi, type DuvodNesmi, type VysledekSmi };
 
@@ -41,4 +43,20 @@ export async function smiNaTerminalMobil(meId: number, teamId: number | null): P
     zdrojTrzeb(teamId).catch(() => 'none' as const),
   ]);
   return rozhodniSmi(naSmene, zdroj === 'terminal');
+}
+
+/**
+ * Brána rout Terminálu: jako `pozaduj`, jen prodej dostane na směně každý bez ohledu na roli (Martin 2026-12-22:
+ * „jediné pravidlo je, že musí být na směně"). Bez ní Kuchař, Skladník nebo Účetní Terminál otevřeli, ale server
+ * jim každý účet odmítl. Přidává se jediné oprávnění a jen do kopie role — ta z `roleClena` je sdílená v cache.
+ */
+export async function pozadujTerminal(klic: string | string[]): Promise<Kontext | NextResponse> {
+  const c = await pozaduj(null);
+  if (jeOdpoved(c)) return c;
+  const pristup = pristupTerminalu(c.role.opravneni, Array.isArray(klic) ? klic : [klic]);
+  if (pristup === 'ano') return c;
+  if (pristup === 'overSmenu' && (await smiNaTerminalMobil(c.meId, c.teamId)).ok) {
+    return { ...c, role: { ...c.role, opravneni: new Set([...c.role.opravneni, PRAVO_NA_SMENE]) } };
+  }
+  return NextResponse.json({ error: 'Na tohle nemáš v tomto podniku oprávnění.' }, { status: 403 });
 }
