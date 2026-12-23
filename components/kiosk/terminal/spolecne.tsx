@@ -17,13 +17,21 @@ export function useNazevChodu() {
   };
 }
 
-export function InkoustovaLista({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
-  // Toast si bere spodní odsazení z `--lista-vyska` (jako u PlovouciLista): hláška nesmí ležet přes lištu.
+/**
+ * Toast si bere spodní odsazení z `--lista-vyska` (jako u PlovouciLista): hláška nesmí ležet přes spodní lištu.
+ * Přes navigaci by navíc zůstala viset — ukazatel nad toastem mu zastaví odpočet.
+ */
+export function useMistoProListu(vyska: number | null) {
   useEffect(() => {
+    if (vyska === null) return;
     const root = document.documentElement;
-    root.style.setProperty('--lista-vyska', '100px');
+    root.style.setProperty('--lista-vyska', `calc(${vyska}px + env(safe-area-inset-bottom, 0px))`);
     return () => { root.style.removeProperty('--lista-vyska'); };
-  }, []);
+  }, [vyska]);
+}
+
+export function InkoustovaLista({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
+  useMistoProListu(100);
   return (
     <div role="region" aria-label={label} className={`chrom-inkoust rounded-[var(--r-lg)] px-3 py-2.5 flex items-center gap-2 min-h-[72px] ${className}`}>
       {children}

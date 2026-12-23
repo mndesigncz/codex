@@ -84,6 +84,7 @@ for (const w of [1280, 390]) {
   }
   await hledat.waitFor({ timeout: 10000 });
   await hledat.fill('mleko');
+  tvrdi(`${w}: napsaný text v poli hledání zůstal`, await hledat.inputValue({ timeout: 3000 }).catch(() => 'pole není vidět') === 'mleko', await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
   tvrdi(`${w}: hledání bez diakritiky najde „Objednat mléko" (2 výskyty)`, await dokud(async () => (await nastroj.getByRole('button', { name: 'Objednat mléko', exact: true }).count()) === 2, 3000));
   await hledat.fill('');
 

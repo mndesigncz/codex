@@ -8,6 +8,7 @@
 // dávkou, takže obsluha pracuje dál i bez internetu a obrazovka nikdy netvrdí „hotovo", když se nic neodeslalo.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, ErrorState, Modal, Skeleton, Toast } from '../../ui';
+import { useMistoProListu } from './spolecne';
 import { Icon } from '../../Icons';
 import { useT } from '@/lib/i18n/client';
 import { novyUuid, nazevUctu, stavyStolu, otevreneUcty, type StavStolu } from '@/lib/terminalKlient';
@@ -47,6 +48,8 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
 
   // Účet, platba, stanice a editor jsou celá obrazovka: hlavička a záložky tabletu zmizí a plocha dostane celou výšku.
   const cela = CELA.includes(pohled.druh);
+  // Spodní navigace (plán, účty, historie…): hláška patří nad ni. Účet a platba si místo hlídají samy.
+  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 88);
   useEffect(() => {
     onCelaObrazovka(cela);
     return () => onCelaObrazovka(false);

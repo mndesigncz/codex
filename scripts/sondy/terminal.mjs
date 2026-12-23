@@ -149,6 +149,13 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) 
   await mereni(p, 'účtenka');
   await p.screenshot({ path: SNIMKY + 'terminal-uctenka-1180x820.png' });
   await p.getByRole('button', { name: 'Zpět na plán' }).click();
+  // Hláška z účtu může doznít až na plánu: nesmí ležet přes spodní navigaci (ukazatel nad ní by jí zastavil odpočet).
+  const presNavigaci = await p.evaluate(() => {
+    const nav = document.querySelector('[data-terminal] nav')?.getBoundingClientRect();
+    const dole = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lista-vyska').replace('calc(', '')) || 0;
+    return nav ? Math.round(innerHeight - dole - nav.top) : 999;
+  });
+  tvrdi('T5 plán: hlášky mají místo nad spodní navigací', presNavigaci <= 0, `přesah ${presNavigaci} px`);
   tvrdi('T5 Pódium 2 je zase volný', await p.getByRole('button', { name: /^Pódium 2 · Volný/ }).isVisible());
 
   // T8 ostatní obrazovky

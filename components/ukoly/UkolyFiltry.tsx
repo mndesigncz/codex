@@ -53,6 +53,8 @@ export function UkolyFiltry({ filtr, onChange, pocty, skrytStav = false, lide = 
   // Hledání sbalené do lupy zůstane rozbalené, dokud je co hledat.
   const [hledaniOtevreno, setHledaniOtevreno] = useState(false);
   const radekRef = useRef<HTMLDivElement>(null);
+  const hledatRef = useRef(filtr.hledat);
+  hledatRef.current = filtr.hledat;
   // Pole je v DOM pořád (jen schované), takže autoFocus by nezabral — fokus se dá ručně, až se ukáže.
   const otevriHledani = () => { setHledaniOtevreno(true); requestAnimationFrame(() => radekRef.current?.querySelector('input')?.focus()); };
   // v4 (P10): má-li telefon nad seznamem přepínač pohledu, stojí segment NAHOŘE přes celou šířku a pod ním
@@ -94,10 +96,15 @@ export function UkolyFiltry({ filtr, onChange, pocty, skrytStav = false, lide = 
   return (
     <div className={`space-y-3 ${className}`} role="group" aria-label={t('Filtry úkolů')}>
       <div ref={radekRef} className={`flex items-center gap-2 min-w-0 ${kompaktniNaTelefonu ? 'max-md:flex-wrap' : ''}`}
-        // Prázdné hledání se po odchodu z pole (mimo jeho našeptávač) zase sbalí do lupy.
+        // Prázdné hledání se po odchodu z pole (mimo jeho našeptávač) zase sbalí do lupy. Rozhoduje se podle toho,
+        // kde fokus skončil: `blur` přijde i z lupy, která při rozbalení zmizí, a pole by se zavřelo pod prstem.
         onBlur={kompaktniNaTelefonu ? (e => {
-          const kam = e.relatedTarget as HTMLElement | null;
-          if (!filtr.hledat && !kam?.closest('[role=combobox], [role=listbox]')) setHledaniOtevreno(false);
+          if (!(e.target as HTMLElement).matches('[role=combobox]')) return;
+          setTimeout(() => {
+            const kde = document.activeElement;
+            if (hledatRef.current) return;
+            if (!radekRef.current?.contains(kde) || !kde?.closest('[role=combobox], [role=listbox]')) setHledaniOtevreno(false);
+          }, 0);
         }) : undefined}>
         {kompaktniNaTelefonu && vlevoNaTelefonu && <div className="md:hidden min-w-0 basis-full">{vlevoNaTelefonu}</div>}
         {vlevo && <div className="min-w-0 flex-1">{vlevo}</div>}
