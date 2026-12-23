@@ -356,6 +356,6 @@ Chybí-li některá z nich, `app/employee/terminal/page.tsx` to neschová za tic
 
 ## Dohánění EET, vratky a více podniků na tabletu
 
-- **Tik EET.** Otevřený Terminál volá `GET /api/eet/tick` (`terminal.prodavat`) nejvýš jednou za 5 minut, jen online a když je EET aktivní a ve frontě čekají tržby (`lib/terminalStore.ts` `eetTik`); denní cron zůstává jen záloha.
+- **Tik EET.** Otevřený Terminál volá `GET /api/eet/tick` (`terminal.prodavat`) nejvýš jednou za 5 minut, jen online a když je EET aktivní a ve frontě čekají tržby (`lib/terminalStore.ts` `eetTik`); cron po 3 hodinách je jen záloha.
 - **Vratka evidované tržby** se do fronty EET uloží vždy (s provozovnou a pokladnou původního záznamu), i když se EET mezitím vypnulo nebo se smazal certifikát; odešle se, až to půjde. V Nastavení → Pokladna je při vypnutém EET vidět počet čekajících záznamů.
 - **Podnik na tabletu.** Mezipaměť a fronta jsou uložené pod klíčem `managero-terminal-v1:<teamId>`; dávka nese `teamId` a server při neshodě vrátí 409 `team_mismatch`. Cizí fronta se neodešle ani nesmaže, zůstane uložená pod svým podnikem a tablet upozorní.

@@ -50,8 +50,9 @@ V nastavení Terminálu (`/api/terminal/settings`): `eetEnabled`, `eetProvozovna
 
 ## Cron
 
-`vercel.json` má denní běh `50 4 * * *`: plán Hobby nepovolí častěji a nasazení s častějším cronem by selhalo.
-Průběžné dohánění proto dělá `GET /api/eet/tick` z otevřeného Terminálu. **Na plánu Pro** změnit schedule na `*/10 * * * *`.
+`vercel.json` pouští `/api/eet/cron` každé 3 hodiny (`50 1-22/3 * * *`, tarif Vercel Pro). Je to pojistka: první pokus jde
+hned při tržbě a otevřený Terminál dohání přes `GET /api/eet/tick` nejvýš jednou za 5 minut. Častější cron (třeba po 10 minutách)
+by celý den držel databázi Neon vzhůru a čerpal její výpočetní limit, i když žádný podnik EET nepoužívá.
 
 ## Integrace
 

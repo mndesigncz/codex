@@ -1,4 +1,4 @@
-// EET 2.0: tik z otevřené aplikace (terminál, vedení). Hobby plán Vercelu pustí cron jen jednou denně,
+// EET 2.0: tik z otevřené aplikace (terminál, vedení). Cron běží jen po 3 hodinách (docs/EET2.md),
 // jenže zákon chce odeslat tržbu bez prodlení po odpadnutí výpadku (nejpozději do 48 h), takže doháněcí
 // běh volá i otevřené okno Terminálu (stejný princip jako /api/pos/tick). Bere jen záznamy podniku,
 // kterým vypršel odklad; souběžné běhy si je zamykají, takže se nic neposílá dvakrát.

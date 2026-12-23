@@ -66,6 +66,16 @@ const pocetMesicu = (od, doM) => { const [y1, m1] = od.split('-').map(Number); c
  * období. Kniha výdajů dostane data rozprostřená po měsících rozsahu (nejnovější měsíc první), ať jde seskupit.
  * Loňský rozsah vrací nižší tržby (160 000), ať srovnání „loni" ukáže jinou změnu než „předchozí období".
  */
+// Delší období pro část C. V lednu je „Od začátku roku" jediný měsíc, proto se tam zkouší Loňský rok;
+// u celého roku (a v prosinci) je předchozí období totéž co stejné období loni, takže i změna je stejná.
+const LEDEN = MESIC.endsWith('-01');
+const VOLBA = LEDEN ? 'Loňský rok' : 'Od začátku roku';
+const ROK_OBDOBI = Number(MESIC.slice(0, 4)) - (LEDEN ? 1 : 0);
+const OBDOBI_OD = `${ROK_OBDOBI}-01`;
+const OBDOBI_DO = LEDEN ? `${ROK_OBDOBI}-12` : MESIC;
+const LONI_OD = `${ROK_OBDOBI - 1}-01`;
+const LONI_DO = `${ROK_OBDOBI - 1}-${OBDOBI_DO.slice(5)}`;
+const CELY_ROK = OBDOBI_DO.endsWith('-12');
 const financeZaObdobi = (u) => {
   const f = nacti('k84-finance-finance');
   const od = u.searchParams.get('from') ?? u.searchParams.get('month') ?? MESIC;
@@ -73,8 +83,8 @@ const financeZaObdobi = (u) => {
   const n = pocetMesicu(od, doM);
   const ledger = f.ledger.map((r, i) => ({ ...r, date: `${posunMesic(doM, -(i % n))}-${String(10 + i).padStart(2, '0')}` }));
   // Stejné měsíce loni: 160 000 (+15 % proti nim); jakékoli dřívější období: 171 450 jako prevRevenue (+8 %); jinak čísla fixtury.
-  const lonske = od === `${Number(MESIC.slice(0, 4)) - 1}-01` && doM === `${Number(MESIC.slice(0, 4)) - 1}-${MESIC.slice(5)}`;
-  const predchozi = !lonske && doM < MESIC;
+  const lonske = od === LONI_OD && doM === LONI_DO;
+  const predchozi = !lonske && doM < MESIC && !(od === OBDOBI_OD && doM === OBDOBI_DO);
   const summary = lonske ? { ...f.summary, revenue: 160000, purchases: 50000, wagesWorked: 40000, gross: 70000, net: 70000 }
     : predchozi ? { ...f.summary, revenue: 171450, purchases: 60000, wagesWorked: 46000, gross: 65450, net: 65450 } : f.summary;
   return { ...f, summary, ledger, month: od, prevMonth: posunMesic(od, -n), from: od, to: doM, months: n, prevFrom: posunMesic(od, -n), prevTo: posunMesic(od, -1) };
@@ -178,7 +188,6 @@ if (casti.includes('B')) {
 // C) Finance za libovolné období a srovnání s loňskem
 // ===========================================================================
 if (casti.includes('C')) {
-  const rok = MESIC.slice(0, 4);
   for (const [jmeno, viewport, mobil] of [['telefon', TELEFON, true], ['monitor', MONITOR, false]]) {
     const { ctx, p, stav, chyby } = await kontext({ viewport, mobil, fix: nacti('k69-b5b-rozlozeni-finance'), dalsi: data() });
     await otevri(p, '/employer/overview?view=finance', 'vedeni.finance');
@@ -201,28 +210,29 @@ if (casti.includes('C')) {
       (await Promise.all(['Tento měsíc', 'Minulý měsíc', 'Čtvrtletí', 'Od začátku roku', 'Loňský rok', 'Vlastní'].map(n => okno.getByRole('button', { name: n, exact: true }).isVisible()))).every(Boolean)
       && await okno.getByRole('tablist', { name: 'Srovnat s' }).isVisible());
     const od = Date.now();
-    await okno.getByRole('button', { name: 'Od začátku roku', exact: true }).click();
+    await okno.getByRole('button', { name: VOLBA, exact: true }).click();
     await dokud(() => okno.isVisible().then(v => !v), 3000);
     await dokud(async () => /Souhrn období[\s\S]*proti/.test(await text(p, 'finance.souhrn_mesice')), 8000);
     await p.waitForTimeout(600);
-    const url = `/api/finance?from=${rok}-01&to=${MESIC}`;
+    const url = `/api/finance?from=${OBDOBI_OD}&to=${OBDOBI_DO}`;
     const dotazy = new Set(dotazyNa(stav, ['/api/finance'], od).filter(d => !d.path.includes('advice')).map(d => new URL(d.u).pathname + new URL(d.u).search));
     tvrdi(`C ${jmeno}: volba rozsahu pošle ${url} a předchozí období; widgety i kniha sdílí tytéž URL`, dotazy.has(url) && dotazy.size === 2, [...dotazy].join(' | '));
     const souhrn = await text(p, 'finance.souhrn_mesice');
-    tvrdi(`C ${jmeno}: Souhrn období nese od–do, počet měsíců a změnu v % u čísel`, /Souhrn období/.test(souhrn) && /leden \d{4} – /i.test(souhrn) && /měsíců/.test(souhrn) && /\+8 % proti předchozímu období/.test(souhrn), souhrn.slice(0, 260));
+    tvrdi(`C ${jmeno}: Souhrn období nese od–do, počet měsíců a změnu v % u čísel`, /Souhrn období/.test(souhrn) && /leden \d{4} – /i.test(souhrn) && /měsíců/.test(souhrn) && souhrn.includes(`+${CELY_ROK ? 15 : 8} % proti předchozímu období`), souhrn.slice(0, 260));
     const nastroj = p.locator('[data-plocha] li[data-widget="nastroj"]');
     const skupin = await nastroj.locator('section[aria-label]').count();
     tvrdi(`C ${jmeno}: kniha výdajů za víc měsíců je ve skupinách po měsících`, skupin >= 2, String(skupin));
-    tvrdi(`C ${jmeno}: tlačítko období říká „Od začátku roku"`, await p.getByRole('button', { name: /Od začátku roku/ }).first().isVisible());
+    tvrdi(`C ${jmeno}: tlačítko období říká „${VOLBA}"`, await p.getByRole('button', { name: new RegExp(VOLBA) }).first().isVisible());
     // Srovnání s loňskem: druhý dotaz jde na stejné měsíce o rok dřív a změna se přepočítá.
-    const od2 = Date.now();
-    await p.getByRole('button', { name: /Od začátku roku/ }).first().click();
+    // U celého roku už loňská data stáhlo předchozí období, dotaz se neopakuje.
+    const od2 = CELY_ROK ? od : Date.now();
+    await p.getByRole('button', { name: new RegExp(VOLBA) }).first().click();
     await dokud(() => okno.isVisible(), 3000);
     await okno.getByRole('tab', { name: 'Stejné období loni' }).click();
     await okno.getByRole('button', { name: 'Hotovo' }).click();
     await dokud(async () => /proti stejnému období loni/.test(await text(p, 'finance.souhrn_mesice')), 8000);
     const dotazy2 = dotazyNa(stav, ['/api/finance'], od2).map(d => new URL(d.u).search);
-    const lonsky = `?from=${Number(rok) - 1}-01&to=${Number(rok) - 1}-${MESIC.slice(5)}`;
+    const lonsky = `?from=${LONI_OD}&to=${LONI_DO}`;
     tvrdi(`C ${jmeno}: Srovnat s loňskem načte ${lonsky} a souhrn říká změnu proti stejnému období loni (+15 %)`, dotazy2.includes(lonsky) && /\+15 % proti stejnému období loni/.test(await text(p, 'finance.souhrn_mesice')), dotazy2.join(' | ') + ' ' + (await text(p, 'finance.souhrn_mesice')).slice(0, 200));
     const pre = await pretece(p, 'finance.souhrn_mesice');
     tvrdi(`C ${jmeno}: nic nepřetéká`, !pre, pre);
