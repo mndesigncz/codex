@@ -176,6 +176,8 @@ tvrdi('E4 (390): host vidí „Razítka připsána" a „+2" (razítko + razítk
   const t = await list.innerText().catch(() => '');
   return /Razítka připsána/.test(t) && /\+2/.test(t);
 }, 9000), (await list.innerText().catch(() => '')).slice(0, 400));
+// Host se ptá každé 2,5 s: dotaz může padnout mezi razítko navíc a uplatnění, které pak dojde až tím dalším.
+await dokud(async () => /Uplatněno: /.test(await list.innerText().catch(() => '')), 6000);
 const textOdezvy = await list.innerText().catch(() => '');
 tvrdi('E4: karta ukazuje stav po všech zápisech „7 / 8"', /7 \/ 8/.test(textOdezvy), textOdezvy.slice(0, 400));
 tvrdi('E4: v tom samém listu „Uplatněno: Filtr dne jako odměna"', /Uplatněno: Filtr dne jako odměna/.test(textOdezvy), textOdezvy.slice(0, 400));
