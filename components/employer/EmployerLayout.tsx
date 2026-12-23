@@ -29,7 +29,7 @@ import { usePlan, MaxGate } from '../Pro';
 import { useObal } from '../ObalProvider';
 import { TRIAL_DAYS } from '@/lib/plan';
 import { textZkousky } from '@/lib/predplatneTexty';
-import { useModal } from '@/lib/useModal';
+import { poZavreniOkna, useModal } from '@/lib/useModal';
 import { DiscardGuard } from '../ui/DiscardGuard';
 import dynamic from 'next/dynamic';
 import { PageSkeleton } from '../ui';
@@ -251,7 +251,7 @@ export default function EmployerLayout({ user }: Props) {
     if (view === 'pokladna') return naviguj('settings', 'pos', zapsat);
     // Terminál z mobilu (kolo 6) je vlastní route mimo tenhle SPA shell (bez doku a bočního panelu —
     // na kase nemá co rozptylovat), stejně jako u zaměstnance (viz EmployeeLayout).
-    if (view === 'terminal') { router.push('/employer/terminal'); return; }
+    if (view === 'terminal') { poZavreniOkna(() => router.push('/employer/terminal')); return; }
     if (view === 'tasks') predejUkolum(arg);
     setInventoryCat(view === 'inventory' ? arg : undefined);
     if (view === 'inventory') setInventoryN(n => n + 1);

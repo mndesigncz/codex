@@ -1,5 +1,6 @@
 'use client';
 
+import { poZavreniOkna } from '@/lib/useModal';
 import { akceProHledani } from '@/components/widgety/akceHledani';
 import { predejUkolum } from '@/lib/ukolyFiltr';
 import { GlobalniHledani, useZkratkaHledani } from '../GlobalniHledani';
@@ -126,7 +127,7 @@ export default function EmployeeLayout({ user }: Props) {
   const naviguj = (view: string, arg?: string, zapsat = true) => {
     // Terminál z mobilu (kolo 5) je vlastní route mimo tenhle SPA shell (bez doku a bočního panelu —
     // na kase nemá co rozptylovat); dlaždice v hotbaru proto vede skutečnou navigací, ne přepnutím pohledu.
-    if (view === 'terminal') { router.push('/employee/terminal'); return; }
+    if (view === 'terminal') { poZavreniOkna(() => router.push('/employee/terminal')); return; }
     if (view === 'tasks') predejUkolum(arg);
     setSettingsTab(view === 'settings' ? zalozkaNastaveni(arg) : undefined);
     if (view === 'settings') setSettingsNonce(n => n + 1);
