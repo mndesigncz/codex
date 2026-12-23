@@ -71,6 +71,21 @@ const vlastniZpet: number[] = [];
 const poVlastnimZpet: (() => void)[] = [];
 let posluchacHistorie = false;
 
+/**
+ * Skutečná navigace (`router.push`) z položky v okně, které se tím zároveň zavírá.
+ * Zavřené okno odebírá svůj záznam přes `history.back()` a to by právě zahájený
+ * přechod zrušilo — klepnutí by nikam nevedlo. Přechod proto počká na náš popstate.
+ */
+export function poZavreniOkna(prejdi: () => void): void {
+  if (!otevrenaOkna.length && !vlastniZpet.length) { prejdi(); return; }
+  // Další tik: teprve po překreslení je vidět, jestli se okno opravdu zavřelo.
+  setTimeout(() => {
+    // V popstate má svůj posluchač i router, přechod proto až po něm.
+    if (vlastniZpet.length) poVlastnimZpet.push(() => { setTimeout(prejdi, 0); });
+    else prejdi();
+  }, 0);
+}
+
 function zapisOknoDoHistorie(token: string): void {
   try {
     window.history.pushState({ okno: token }, '', `${window.location.pathname}${adresaOkna(window.location.search, true)}`);

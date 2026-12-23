@@ -152,6 +152,41 @@ if (sekce('1')) {
   }
 }
 
+// ---- 1e) Terminál z listu Více a z doku: list se zavírá přes history.back(), které nesmí zrušit přechod na jinou stránku ----
+// Bez databáze server neví o směně, takže na konci je zámek „Nejsi na směně" — i ten dokazuje, že se stránka otevřela.
+if (sekce('1')) {
+  const cesta = (p) => new URL(p.url()).pathname;
+  for (const [popis, role, adresa, plocha, cil, pres] of [
+    ['vedení, Více', 'employer', '/employer/overview', 'vedeni.prehled', '/employer/terminal', 'vice'],
+    ['zaměstnanec, Více', 'employee', '/employee/shifts?view=home', 'zamestnanec.domu', '/employee/terminal', 'vice'],
+    ['zaměstnanec, dok', 'employee', '/employee/shifts?view=home', 'zamestnanec.domu', '/employee/terminal', 'dok'],
+  ]) {
+    // Zaměstnanec má Terminál v doku; do listu Více se dostane, když si podnik dok přeskládá.
+    const vlastniDok = (req, json) => {
+      if (role === 'employee' && pres === 'vice' && new URL(req.url()).pathname === '/api/teams' && req.method() === 'GET') {
+        const d = nacti('k69-b6a-teams');
+        d.team.nav_config = { v: 1, zamestnanec: { dok: ['home', 'my-shifts', 'inventory', 'tasks', 'closing'] } };
+        return json(d);
+      }
+      return podvrh(req, json);
+    };
+    const { ctx, p } = await kontext({ viewport: { width: 390, height: 844 }, mobil: true, role, mineData: roleMine(role === 'employer' ? 'vedeni' : 'barista'), dalsi: vlastniDok });
+    await otevri(p, adresa, plocha);
+    if (pres === 'vice') {
+      await p.getByRole('navigation', { name: 'Spodní navigace' }).getByRole('button', { name: 'Více' }).click();
+      const list = p.getByRole('dialog').first();
+      await list.waitFor({ timeout: 4000 });
+      await list.getByRole('button', { name: 'Terminál', exact: true }).click();
+    } else await p.getByRole('navigation', { name: 'Spodní navigace' }).getByRole('button', { name: 'Terminál', exact: true }).click();
+    const zamek = await dokud(() => p.getByRole('heading', { name: 'Nejsi na směně' }).isVisible().catch(() => false), 10000);
+    await p.waitForTimeout(500); // opožděné Zpět by stránku vrátilo až teď
+    tvrdi(`1e: ${popis} → Terminál se otevře a zůstane`, zamek && cesta(p) === cil, cesta(p));
+    await p.goBack();
+    tvrdi(`1e: ${popis} — Zpět vrátí aplikaci bez otevřeného listu`, await dokud(async () => cesta(p) === adresa.split('?')[0] && await p.getByRole('dialog').count() === 0, 8000), p.url());
+    await ctx.close();
+  }
+}
+
 // ---- 2) Rychlý filtr v hlavičce widgetu ----
 const dnes = pragueToday();
 const podvrhFinanci = (req, json) => {
