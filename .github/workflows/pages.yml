@@ -233,8 +233,10 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      # Bez --with-deps: knihovny pro Chromium stroj už má, doinstalovávala se jen písma (japonština,
+      # čínština, thajština) z Ubuntu a to trvalo podle zrcadla 15 s až 18 min (PR #397).
       - name: Chromium
-        run: npx playwright-core install --with-deps chromium
+        run: npx playwright-core install chromium
       - name: Start aplikace
         run: |
           nohup npx next start -p 3000 > next.log 2>&1 &
