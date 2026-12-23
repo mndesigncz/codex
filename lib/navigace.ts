@@ -48,6 +48,10 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
       { id: 'finance', label: 'Finance', icon: 'coins' },
       // Podklady pro účetní (ZIP s tabulkami a fotkami, odkaz, měsíční e-mail) — jen finance.exportovat.
       { id: 'ucetni', label: 'Pro účetní', icon: 'receipt' },
+      // Kolo 6 (Martin 2026-12-23: dlaždice vidí i mimo směnu, jen zamčená — viz lib/terminalMobilPravidla.ts):
+      // Terminál z vlastního mobilu dřív měl nárok jen zaměstnanec; vedení ho vidělo vždycky, i na směně,
+      // protože tahle položka v jeho navigaci vůbec nebyla. Vlastní route /employer/terminal, jako u zaměstnance.
+      { id: 'terminal', label: 'Terminál', icon: 'coins' },
       { id: 'suggestions', label: 'Nápady', icon: 'bulb' },
       { id: 'attendance', label: 'Docházka', icon: 'clock' },
       { id: 'my-shifts', label: 'Moje směny', icon: 'swap' },
@@ -56,7 +60,7 @@ export const VYCHOZI_NAV: Record<Rozhrani, VychoziNav> = {
     sekce: [
       { id: 'prehled', title: null, ids: ['overview'] },
       { id: 'smeny', title: 'Směny', ids: ['shifts', 'my-shifts', 'attendance'] },
-      { id: 'kasa', title: 'Kasa & sklad', ids: ['reports', 'pokladna', 'finance', 'ucetni', 'inventory', 'recipes'] },
+      { id: 'kasa', title: 'Kasa & sklad', ids: ['reports', 'pokladna', 'finance', 'ucetni', 'terminal', 'inventory', 'recipes'] },
       { id: 'prace', title: 'Práce', ids: ['tasks', 'procedures', 'planning'] },
       { id: 'tym', title: 'Tým', ids: ['rewards', 'chat', 'guides', 'suggestions'] },
     ],
