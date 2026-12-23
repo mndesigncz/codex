@@ -79,6 +79,8 @@ export interface NastaveniDema {
   role: RoleDema;
   /** ?rezim=okno: bez zbytečného chromu (postranní panel), jen obsah. */
   okno: boolean;
+  /** ?mobil=1 (jen role kiosk): Terminál z vlastního telefonu člověka na směně, jako /employee/terminal. */
+  mobil: boolean;
 }
 
 /** Přečte ?scena=, ?role= a ?rezim= z adresy; neznámé hodnoty spadnou na přehled a jeho roli. */
@@ -88,7 +90,7 @@ export function nastaveniZAdresy(search: string): NastaveniDema {
   const scena: IdScenyDema = jeScena(s) ? s : 'prehled';
   const r = q.get('role');
   const role: RoleDema = jeRole(r) ? r : SCENY[scena].vychoziRole;
-  return { scena, role, okno: q.get('rezim') === 'okno' };
+  return { scena, role, okno: q.get('rezim') === 'okno', mobil: role === 'kiosk' && q.get('mobil') === '1' };
 }
 
 /** Pohled aplikace (`?view=`) pro scénu v dané roli, nebo null = přehled. */

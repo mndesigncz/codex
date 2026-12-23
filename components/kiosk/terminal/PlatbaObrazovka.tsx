@@ -4,7 +4,7 @@
 // (jen ty, které má podnik zapnuté, F7), u hotovosti bankovky „Přijato od hosta" a vrácení, u QR Platby velký QR na
 // přesnou částku (při změně částky se vygeneruje znovu). Víc způsobů za sebou: „Další způsob platby" uloží část a zbytek
 // se doplatí jinak. Vpravo rekapitulace účtu a klávesnice, dole inkoustová lišta s „Dokončit platbu".
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Chip } from '../../ui';
 import { Icon } from '../../Icons';
 import { usePrice, useSymbol } from '../../CurrencyProvider';
@@ -14,6 +14,7 @@ import { klavesnice, castkaZTextu, nazevUctu, aktivniPolozky, type TUcet } from 
 import { spocitejPlatby, normalizujZaokrouhleni, zaokrouhliHalere, naHalere, naKoruny, radekCelkem, soucetVybranych, NAZVY_METOD, type MetodaPlatby } from '@/lib/terminalUcet';
 import type { terminalStore, TerminalSnap } from '@/lib/terminalStore';
 import { QrKod } from './QrKod';
+import { celeJmeno } from './PlanObrazovka';
 import { IKONA_METODY, BANKOVKY_CZK } from './terminalUi';
 import { InkoustovaLista, ListaTlacitko } from './spolecne';
 
@@ -49,6 +50,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
   const [castkaText, setCastkaText] = useState<string | null>(null);
   const [prijatoText, setPrijatoText] = useState<string | null>(null);
   const [cil, setCil] = useState<'castka' | 'prijato'>('castka');
+  const [klavesniceNahore, setKlavesniceNahore] = useState(false);
   const [cekam, setCekam] = useState(false);
   const [chyba, setChyba] = useState('');
   // Rozdělení účtu na platbě: výběr položek, které se odloží do nového dílčího účtu a zaplatí samy o sobě
@@ -82,9 +84,16 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
     return () => { zrusit = true; clearTimeout(c); };
   }, [metoda, castka, bill?.uid, bill?.summary.total, snap.offline]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Telefon: host skenuje rovnou z obrazovky, QR proto musí být vidět celý (na malém displeji leží pod částkou).
+  const qrKarta = useRef<HTMLElement>(null);
+  const maQr = !!qr && 'spayd' in qr;
+  useEffect(() => {
+    if (maQr && window.matchMedia('(max-width: 639px)').matches) qrKarta.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [maQr]);
+
   if (!bill) return null;
 
-  const zmenMetodu = (m: MetodaPlatby) => { setMetoda(m); setPrijatoText(null); setCil('castka'); setChyba(''); };
+  const zmenMetodu = (m: MetodaPlatby) => { setMetoda(m); setKlavesniceNahore(false); setPrijatoText(null); setCil('castka'); setChyba(''); };
   const nastavCastku = (n: number) => { setCastkaText(String(naKoruny(naHalere(n))).replace('.', ',')); setCil('castka'); };
   const klic = (k: string) => {
     if (cil === 'prijato') { setPrijatoText(c => klavesnice(c ?? '', k)); return; }
@@ -121,6 +130,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
   const vybranyPocet = radky.filter(r => vybrane.has(r.uid)).length;
   const vybranySoucet = soucetVybranych(radky, vybrane);
   const vseVybrano = vybranyPocet > 0 && vybranyPocet === radky.length;
+  const vyberCasti = vybranyPocet > 0 && !vseVybrano;
   const smiZaplatitVybrane = vybranyPocet > 0 && !cekamRozdeleni && !cekam;
 
   const zaplatitVybrane = async () => {
@@ -141,45 +151,46 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
-      <header className="flex items-center gap-3 flex-wrap">
-        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Zpět na účet')}</Button>
-        <h2 className="text-[26px] font-bold tracking-tight truncate">{t('Platba · {ucet}', { ucet: nazevUctu(bill, t('Rychlý účet')) })}</h2>
-        {bill.guests != null && <span className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="users" size={16} />{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: bill.guests })}</span>}
+      <header className="flex items-center gap-3 sm:flex-wrap">
+        <Button variant="secondary" icon="chevronLeft" onClick={onZpet} className="max-sm:!w-11 max-sm:!px-0 max-sm:shrink-0"><span className="max-sm:sr-only">{t('Zpět na účet')}</span></Button>
+        <h2 className="text-[26px] max-sm:text-xl max-sm:flex-1 max-sm:min-w-0 font-bold tracking-tight truncate">{t('Platba · {ucet}', { ucet: celeJmeno(nazevUctu(bill, t('Rychlý účet')), t) })}</h2>
+        {bill.guests != null && <span className="max-sm:hidden chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5"><Icon name="users" size={16} />{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: bill.guests })}</span>}
       </header>
 
       {/* Na šířku: vlevo ovládání, vpravo účet s klávesnicí. Na výšku (pod 1000 px) ovládání přes celou šířku a pod ním účet
           vedle klávesnice, obojí natažené do zbytku výšky, aby dole nezůstala prázdná plocha. */}
-      <div className="flex-1 min-h-0 grid gap-3 grid-cols-[minmax(0,1fr)_380px] max-[999px]:grid-cols-2 max-[999px]:grid-rows-[auto_minmax(0,1fr)]">
+      <div className="flex-1 min-h-0 grid gap-3 grid-cols-[minmax(0,1fr)_380px] max-[999px]:grid-cols-2 max-[999px]:grid-rows-[auto_minmax(0,1fr)] max-sm:flex max-sm:flex-col max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:-mx-3 max-sm:px-3 max-sm:pb-1 max-sm:[&>*]:shrink-0">
         <div className="min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5 max-[999px]:col-span-2 max-[999px]:overflow-visible">
-          <section className="card p-5 space-y-3">
+          <section className="card p-5 max-sm:p-4 space-y-3 max-sm:space-y-2.5">
             <div className="flex items-baseline justify-between gap-3">
               <p className="t-label">{casti.length ? t('Zbývá doplatit') : t('K úhradě')}</p>
               <p className="font-semibold tabular-nums">{price(naKoruny(zbyvaH))}</p>
             </div>
-            <button type="button" onClick={() => setCil('castka')} aria-label={t('Částka, kterou host platí')}
-              className={`w-full rounded-[var(--r-md)] px-5 h-[88px] flex items-center justify-between gap-3 transition ${cil === 'castka' ? 'bg-[var(--surface)] border-2 border-[#16181A]' : 'bg-black/[0.04] border-2 border-transparent'}`}>
-              <span className="text-[56px] font-bold tabular-nums tracking-tight leading-none" aria-live="polite">{castkaText == null ? String(vychozi).replace('.', ',') : (castkaText || '0')}</span>
-              <span className="text-2xl text-black/50">{symbol}</span>
+            <button type="button" onClick={() => { setCil('castka'); setKlavesniceNahore(true); }} aria-label={t('Částka, kterou host platí')}
+              className={`w-full rounded-[var(--r-md)] px-5 h-[88px] max-sm:h-[68px] max-sm:px-4 flex items-center justify-between gap-3 transition ${cil === 'castka' ? `bg-[var(--surface)] border-2 border-[#16181A] ${klavesniceNahore ? '' : 'max-sm:border-black/15'}` : 'bg-black/[0.04] border-2 border-transparent'}`}>
+              <span className="text-[56px] max-sm:text-[44px] font-bold tabular-nums tracking-tight leading-none" aria-live="polite">{castkaText == null ? String(vychozi).replace('.', ',') : (castkaText || '0')}</span>
+              <span className="text-2xl text-black/50 inline-flex items-center gap-3">{symbol}<Icon name="pencil" size={18} className="sm:hidden" /></span>
             </button>
             <div className="flex items-center gap-2 flex-wrap">
-              <button type="button" onClick={() => nastavCastku(vychozi + navrhDyska)} className="h-11 rounded-full px-4 inline-flex items-center gap-1.5 font-semibold bg-[var(--ok-bg)] text-[var(--ok-ink)] transition active:scale-[0.97]">
+              <button type="button" onClick={() => nastavCastku(vychozi + navrhDyska)} className="h-11 rounded-full px-4 max-sm:px-3 whitespace-nowrap inline-flex items-center gap-1.5 font-semibold bg-[var(--ok-bg)] text-[var(--ok-ink)] transition active:scale-[0.97]">
                 <Icon name="plus" size={16} />{t('Dýško {castka}', { castka: price(navrhDyska) })}
               </button>
-              <button type="button" onClick={() => nastavCastku(castka + 10)} className="h-11 rounded-full px-4 font-semibold bg-black/[0.05] hover:bg-black/[0.08] tabular-nums">+10</button>
-              <button type="button" onClick={() => nastavCastku(nahoru)} className="h-11 rounded-full px-4 font-semibold bg-black/[0.05] hover:bg-black/[0.08] tabular-nums">{t('Na {castka}', { castka: price(nahoru) })}</button>
+              <button type="button" onClick={() => nastavCastku(castka + 10)} className="h-11 rounded-full px-4 max-sm:px-3 font-semibold bg-black/[0.05] hover:bg-black/[0.08] tabular-nums">+10</button>
+              <button type="button" onClick={() => nastavCastku(nahoru)} className="h-11 rounded-full px-4 max-sm:px-3 whitespace-nowrap font-semibold bg-black/[0.05] hover:bg-black/[0.08] tabular-nums">{t('Na {castka}', { castka: price(nahoru) })}</button>
               {castkaText != null && <button type="button" onClick={() => setCastkaText(null)} className="h-11 rounded-full px-4 font-semibold bg-black/[0.05] hover:bg-black/[0.08]">{t('Bez dýška')}</button>}
-              <p className="text-sm text-black/60 text-pretty flex-1 min-w-[160px]">
+              <p className={`text-sm text-black/60 text-pretty flex-1 min-w-[160px] max-sm:basis-full ${dysko > 0 ? '' : 'max-sm:hidden'}`}>
                 {dysko > 0 ? <b className="text-[var(--ok-ink)] tabular-nums">{t('Dýško {castka}', { castka: price(dysko) })}</b> : t('Přepiš částku, rozdíl je dýško.')}
               </p>
             </div>
           </section>
 
-          <div role="radiogroup" aria-label={t('Způsob platby')} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.max(2, metody.length)}, minmax(0, 1fr))` }}>
+          <div role="radiogroup" aria-label={t('Způsob platby')} className="grid gap-2 grid-cols-[repeat(var(--sloupce),minmax(0,1fr))] max-sm:grid-cols-[repeat(var(--sloupce-tel),minmax(0,1fr))]"
+            style={{ '--sloupce': Math.max(2, metody.length), '--sloupce-tel': metody.length === 3 || metody.length > 4 ? 3 : 2 } as React.CSSProperties}>
             {metody.map(m => (
               <button key={m.key} type="button" role="radio" aria-checked={metoda === m.key} onClick={() => zmenMetodu(m.key)}
-                className={`min-h-[88px] rounded-[var(--r-md)] px-2 py-3 flex flex-col items-center justify-center gap-1.5 font-semibold text-center transition active:scale-[0.97] ${metoda === m.key ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
-                <span className={`h-9 w-9 rounded-full grid place-items-center ${metoda === m.key ? 'bg-[#C8F542] text-[#16181A]' : 'bg-black/[0.05]'}`}><Icon name={IKONA_METODY[m.key] ?? 'coins'} size={18} /></span>
-                <span className="leading-tight">{nazevMetody(m.key)}</span>
+                className={`min-h-[88px] max-sm:min-h-[52px] rounded-[var(--r-md)] px-2 max-sm:px-1.5 py-3 max-sm:py-1.5 max-sm:text-[15px] max-[359px]:text-[14px] flex flex-col max-sm:flex-row items-center justify-center gap-1.5 font-semibold text-center transition active:scale-[0.97] ${metoda === m.key ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
+                <span className={`h-9 w-9 max-sm:h-5 max-sm:w-5 max-[359px]:hidden shrink-0 rounded-full grid place-items-center ${metoda === m.key ? 'bg-[#C8F542] on-accent max-sm:bg-transparent max-sm:text-[#C8F542]' : 'bg-black/[0.05] max-sm:bg-transparent'}`}><Icon name={IKONA_METODY[m.key] ?? 'coins'} size={18} /></span>
+                <span className="leading-tight max-sm:min-w-0 max-sm:truncate">{nazevMetody(m.key)}</span>
               </button>
             ))}
           </div>
@@ -192,7 +203,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
                 {bankovky.map(b => (
                   <BankovkaTlacitko key={b} vybrano={prijato === b && cil !== 'prijato'} onClick={() => { setPrijatoText(String(b)); setCil('castka'); }}>{price(b)}</BankovkaTlacitko>
                 ))}
-                {bankovky.length < 5 && <BankovkaTlacitko vybrano={cil === 'prijato'} onClick={() => { setCil('prijato'); setPrijatoText(''); }}>{t('Jiná')}</BankovkaTlacitko>}
+                {bankovky.length < 5 && <BankovkaTlacitko vybrano={cil === 'prijato'} onClick={() => { setCil('prijato'); setPrijatoText(''); setKlavesniceNahore(true); }}>{t('Jiná')}</BankovkaTlacitko>}
               </div>
               {prijato == null && (
                 <div className="rounded-[var(--r-md)] px-5 py-3 flex items-center justify-between gap-3 bg-black/[0.04]">
@@ -211,14 +222,14 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
           )}
 
           {metoda === 'qr' && (
-            <section className="card p-5 flex items-center gap-5 flex-wrap" aria-label={t('QR Platba')}>
+            <section ref={qrKarta} className="card p-5 max-sm:p-4 flex items-center gap-5 max-sm:gap-3 flex-wrap max-sm:flex-col max-sm:text-center" aria-label={t('QR Platba')}>
               <div className="w-[248px] h-[248px] shrink-0 grid place-items-center rounded-[var(--r-md)] bg-white border border-[var(--surface-line)]">
                 {qr && 'spayd' in qr ? <QrKod text={qr.spayd} popisek={t('QR Platba')} className="w-full h-full" />
                   : qr && 'chyba' in qr ? <Icon name="warning" size={40} className="text-black/40" />
                   : <span className="t-meta">{t('Připravuji QR…')}</span>}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <p className="text-[40px] font-bold tabular-nums leading-none">{price(qr && 'spayd' in qr ? qr.amount : castka)}</p>
+                <p className="text-[40px] max-sm:hidden font-bold tabular-nums leading-none">{price(qr && 'spayd' in qr ? qr.amount : castka)}</p>
                 {qr && 'spayd' in qr && <p className="t-meta tabular-nums">{t('Variabilní symbol: {vs}', { vs: qr.vs })}</p>}
                 {qr && 'spayd' in qr && qr.offline && <Chip tone="wait" icon="warning">{t('QR sestaven na tabletu bez internetu')}</Chip>}
                 {qr && 'chyba' in qr && <p role="alert" className="note note-wait">{ibanChybi ? t('Podnik nemá v nastavení účet pro QR Platbu. Vedení ho doplní v Nastavení → Pokladna; hotovost jde dál.') : qr.chyba}</p>}
@@ -236,9 +247,9 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
         </div>
 
         <div className="min-h-0 flex flex-col gap-3 max-[999px]:contents">
-          <section className="card p-4 min-h-0 flex-1 flex flex-col max-[999px]:col-start-1" aria-label={t('Účet')}>
+          <section className="card p-4 min-h-0 flex-1 flex flex-col max-[999px]:col-start-1 max-sm:flex-none" aria-label={t('Účet')}>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <p className="t-label">{nazevUctu(bill, t('Rychlý účet'))}</p>
+              <p className="t-label">{celeJmeno(nazevUctu(bill, t('Rychlý účet')), t)}</p>
               {/* Rozdělení na platbě má smysl jen s víc řádky — jediná položka se dá platit jen celá. */}
               {radky.length > 1 && (
                 <button type="button" onClick={() => setVybrane(vseVybrano ? new Set() : new Set(radky.map(r => r.uid)))}
@@ -289,32 +300,58 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
               <div className="flex justify-between items-baseline"><dt className="font-semibold">{t('Účet')}</dt><dd className="font-bold text-lg">{price(total)}</dd></div>
             </dl>
           </section>
-          <div className="grid grid-cols-3 gap-2 max-[999px]:col-start-2 max-[999px]:grid-rows-4 max-[999px]:min-h-0" role="group" aria-label={t('Klávesnice')}>
-            {klavesy.map(k => (
-              <button key={k} type="button" onClick={() => klic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
-                className={`h-[60px] max-[999px]:h-auto max-[999px]:min-h-[60px] rounded-[var(--r-md)] text-2xl font-semibold tabular-nums transition active:scale-95 ${k === 'C' || k === '<' ? 'bg-black/[0.06] hover:bg-black/[0.09]' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
-                {k === '<' ? <Icon name="chevronLeft" size={22} className="mx-auto" /> : k}
-              </button>
-            ))}
-          </div>
+          <Klavesy klavesy={klavesy} onKlic={klic} className="max-sm:hidden max-[999px]:col-start-2 max-[999px]:grid-rows-4 max-[999px]:min-h-0" klavesa="h-[60px] max-[999px]:h-auto max-[999px]:min-h-[60px]" />
         </div>
       </div>
 
+      {/* Telefon: číslice vyjedou jen když se píše částka, vždy u palce nad lištou — jako systémová klávesnice. */}
+      {klavesniceNahore && (
+        <div className="sm:hidden -mx-3 px-3 pt-2 border-t border-[var(--surface-line)] space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-sm text-black/60 truncate">{cil === 'prijato' ? t('Přijato od hosta') : t('Částka, kterou host platí')}</p>
+            <p className="shrink-0 text-xl font-bold tabular-nums">{price(cil === 'prijato' ? prijato ?? 0 : castka)}</p>
+            <button type="button" onClick={() => setKlavesniceNahore(false)} className="min-h-11 px-3 -mr-3 font-semibold">{t('Hotovo')}</button>
+          </div>
+          <Klavesy klavesy={klavesy} onKlic={klic} klavesa="h-[52px]" />
+        </div>
+      )}
+
       <InkoustovaLista label={t('Dokončení platby')}>
-        <div className="px-2 min-w-0 mr-auto">
+        {/* Telefon: s výběrem položek ukazuje lišta, kolik se zaplatí za ně (tlačítko vpravo platí jen vybrané). */}
+        {vyberCasti && (
+          <div className="sm:hidden px-2 min-w-0 mr-auto">
+            <p className="text-sm text-white/65 leading-tight truncate">{t('Vybráno: {n}', { n: vybranyPocet })}</p>
+            <p className="text-2xl max-[359px]:text-lg font-bold tabular-nums tracking-tight leading-tight whitespace-nowrap">{price(vybranySoucet)}</p>
+          </div>
+        )}
+        <div className={`px-2 min-w-0 mr-auto ${vyberCasti ? 'max-sm:hidden' : ''}`}>
           <p className="text-sm text-white/65 leading-tight truncate">
             {nazevMetody(metoda)}{prijato != null && metoda === 'cash' ? ` · ${t('přijato {castka}', { castka: price(prijato) })}` : ''}{casti.length ? ` · ${t('+ {n} další', { n: casti.length })}` : ''}
           </p>
-          <p className="text-[28px] font-bold tabular-nums tracking-tight leading-tight">{price(vysledek.ok ? vysledek.prijato : naKoruny(zaplacenoH + naHalere(castka)))}</p>
+          <p className="text-[28px] max-sm:text-2xl max-[359px]:!text-lg font-bold tabular-nums tracking-tight leading-tight whitespace-nowrap">{price(vysledek.ok ? vysledek.prijato : naKoruny(zaplacenoH + naHalere(castka)))}</p>
         </div>
-        {metody.length > 1 && <ListaTlacitko icon="plus" disabled={!castecne} onClick={dalsiZpusob}><span className="max-[1099px]:sr-only">{t('Další způsob platby')}</span></ListaTlacitko>}
-        {vybranyPocet > 0 && !vseVybrano && (
-          <ListaTlacitko icon="swap" pocet={vybranyPocet} disabled={!smiZaplatitVybrane} onClick={() => { void zaplatitVybrane(); }}>
+        {metody.length > 1 && <ListaTlacitko icon="plus" disabled={!castecne} onClick={dalsiZpusob} label={t('Další způsob platby')} className={castecne && vybranyPocet === 0 ? 'max-sm:!px-4' : 'max-sm:hidden'}><span className="max-[1099px]:sr-only">{t('Další způsob platby')}</span></ListaTlacitko>}
+        {vyberCasti && (
+          <ListaTlacitko icon="swap" pocet={vybranyPocet} disabled={!smiZaplatitVybrane} onClick={() => { void zaplatitVybrane(); }} className="max-sm:!px-4 max-[359px]:[&>svg]:hidden max-sm:!bg-[#C8F542] max-sm:!text-[#16181A] max-sm:[&>span:last-child]:!bg-[#16181A] max-sm:[&>span:last-child]:!text-[#C8F542]">
             {cekamRozdeleni ? t('Rozděluji…') : t('Zaplatit vybrané')}
           </ListaTlacitko>
         )}
-        <ListaTlacitko hlavni icon="check" disabled={!smiDokoncit} onClick={() => { void dokoncit(); }}>{cekam ? t('Ukládám…') : t('Dokončit platbu')}</ListaTlacitko>
+        <ListaTlacitko hlavni icon="check" disabled={!smiDokoncit} onClick={() => { void dokoncit(); }} className={vyberCasti ? 'max-sm:hidden' : 'max-sm:!px-4'}>{cekam ? t('Ukládám…') : t('Dokončit platbu')}</ListaTlacitko>
       </InkoustovaLista>
+    </div>
+  );
+}
+
+function Klavesy({ klavesy, onKlic, className = '', klavesa }: { klavesy: string[]; onKlic: (k: string) => void; className?: string; klavesa: string }) {
+  const t = useT('kiosk');
+  return (
+    <div className={`grid grid-cols-3 gap-2 ${className}`} role="group" aria-label={t('Klávesnice')}>
+      {klavesy.map(k => (
+        <button key={k} type="button" onClick={() => onKlic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
+          className={`${klavesa} rounded-[var(--r-md)] text-2xl font-semibold tabular-nums transition active:scale-95 ${k === 'C' || k === '<' ? 'bg-black/[0.06] hover:bg-black/[0.09]' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
+          {k === '<' ? <Icon name="chevronLeft" size={22} className="mx-auto" /> : k}
+        </button>
+      ))}
     </div>
   );
 }
@@ -322,7 +359,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
 function BankovkaTlacitko({ vybrano, onClick, children }: { vybrano: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={vybrano} onClick={onClick}
-      className={`h-[64px] rounded-[var(--r-md)] px-2 text-lg font-bold tabular-nums transition active:scale-[0.97] ${vybrano ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
+      className={`h-[64px] max-sm:h-[52px] rounded-[var(--r-md)] px-2 text-lg font-bold tabular-nums transition active:scale-[0.97] ${vybrano ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
       {children}
     </button>
   );

@@ -34,7 +34,7 @@ export function stolyMistnosti<T extends { roomId?: number | null }>(stoly: T[],
 }
 
 /** „5" → „Stůl 5" (čisté číslo je mimo dlaždici nejasné), ostatní jména beze změny. */
-const celeJmeno = (n: string, t: PrekladFn) => (/^\d+$/.test(n.trim()) ? t('Stůl {n}', { n: n.trim() }) : n);
+export const celeJmeno = (n: string, t: PrekladFn) => (/^\d+$/.test(n.trim()) ? t('Stůl {n}', { n: n.trim() }) : n);
 
 /** Rozdělí stoly podle místnosti (stůl bez místnosti patří do první); každá sekce je seřazená podle `poradiDlazdic`. */
 export function sekceStolu(stoly: StavStolu[], mistnosti: TMistnost[]): { id: number | null; name: string | null; stoly: StavStolu[] }[] {
@@ -60,9 +60,10 @@ export default function PlanObrazovka({ snap, stoly, onStul, onUcet, onEditor }:
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-4">
-      <div className="flex items-center gap-2 flex-wrap">
+      {/* Telefon: jeden posuvný řádek až k hraně obrazovky (upozornění napřed, úprava stolů na konci); prázdný řádek nedrží místo. */}
+      <div className="flex items-center gap-2 sm:flex-wrap max-sm:overflow-x-auto scrollbar-none max-sm:-mx-4 max-sm:px-4 max-sm:[&>*]:shrink-0">
         <EetZnacka eet={snap.stav?.eet} />
-        <div className="flex-1" />
+        <div className="flex-1 max-sm:hidden" />
         {chtejiPlatit.slice(0, 2).map(s => (
           <button key={`p${s.stul.id}`} type="button" onClick={() => onStul(s)} className="chip chip-ok !h-11 !px-3.5 !text-[15px] gap-2">
             <Icon name="receipt" size={16} />{t('{stul} chce platit', { stul: celeJmeno(s.stul.name, t) })}
@@ -86,7 +87,7 @@ export default function PlanObrazovka({ snap, stoly, onStul, onUcet, onEditor }:
           {sekce.map(sk => (
             <section key={sk.id ?? 'x'} aria-label={sk.name ?? t('Stoly')}>
               {sk.name && <h2 className="t-label mb-2">{sk.name}<span className="ml-2 tabular-nums text-black/60">{sk.stoly.reduce((a, s) => a + s.ucty.length, 0) ? t('{n, plural, one {# účet} few {# účty} other {# účtů}}', { n: sk.stoly.reduce((a, s) => a + s.ucty.length, 0) }) : ''}</span></h2>}
-              <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(164px,1fr))]">
+              <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(164px,1fr))] max-sm:grid-cols-2">
                 {sk.stoly.map(s => <li key={s.stul.id}><Dlazdice s={s} now={now} price={price} minuty={minuty} onStul={onStul} /></li>)}
               </ul>
             </section>
@@ -150,10 +151,10 @@ function Dlazdice({ s, now, price, minuty, onStul }: { s: StavStolu; now: number
               <Icon name="clock" size={14} />{hodinMinut(min)}
               {s.hoste != null && s.hoste > 0 && <><Icon name="users" size={14} className="ml-1.5" />{s.hoste}</>}
             </span>
-            {s.obsluha && <span aria-hidden className="h-7 w-7 shrink-0 rounded-full bg-white border border-[#16181A]/40 text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>}
+            {s.obsluha && <span aria-hidden className="h-7 w-7 shrink-0 max-[359px]:hidden rounded-full bg-white border border-[#16181A]/40 text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>}
           </span>
           {(stav === 'platit' || stav === 'odeslat') && (
-            <span aria-hidden className={`chip !text-sm !py-0.5 self-start gap-1 ${chipTrida}`}>
+            <span aria-hidden className={`chip !text-sm !py-0.5 self-start gap-1 max-w-full max-[359px]:!px-2 max-[359px]:!text-[13px] max-[359px]:[&>svg]:hidden ${chipTrida}`}>
               <Icon name={stav === 'platit' ? 'receipt' : 'send'} size={14} />{stav === 'platit' ? t('Chce platit') : t('Neodesláno: {n}', { n: s.kOdeslani })}
             </span>
           )}

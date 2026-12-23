@@ -11,6 +11,7 @@ odpovídá z paměti (`lib/demo/stav.ts`).
 |---|---|---|
 | `scena` | `prehled` `rozvrh` `uzaverka` `sklad` `ukoly` `tym` `kiosk` `terminal` | Otevře pohled aplikace (překlad na `?view=` v `lib/demo/sceny.ts`). Výchozí `prehled`. |
 | `role` | `vedeni` `zamestnanec` `kiosk` | Za koho je ukázka přihlášená. Výchozí podle scény (uzávěrka = zaměstnanec, kiosk = tablet, jinak vedení). |
+| `mobil` | `1` | Jen se scénou `terminal`: Terminál na telefonu zaměstnance na směně (jinak se ukáže tablet). Příklad `/demo?scena=terminal&mobil=1`. |
 | `rezim` | `okno` | Bez postranního panelu (styl, ne změna aplikace). |
 
 Příklady: `/demo?scena=rozvrh&rezim=okno`, `/demo?scena=uzaverka&role=vedeni`.

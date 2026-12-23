@@ -1356,6 +1356,10 @@ na délku paže, mezi dvěma hosty a často jednou rukou.
   není to její vina.
 - **`tap-target-sm` (36 px) na kiosku neplatí.** Hustý seznam pro myš,
   ne pro prst; uvnitř kiosku se roztahuje na 44.
+- **Terminál na telefonu má vlastní rozvržení, ne zmenšený tablet.** Drží se
+  jedna věc na obrazovku, hlavní akce dole u palce a systémové Zpět po
+  jednom kroku. Štítky spodní lišty smí pod 14 px (12,5; do 360 px 10,5),
+  protože je nese ikona; cíle zůstávají ≥ 44 px. Měří `terminal-telefon`.
 
 ## Sdílený tablet a identita
 

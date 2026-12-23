@@ -102,7 +102,7 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) 
   await okno.getByRole('button', { name: /0,5 l/ }).click();
   await okno.getByRole('button', { name: /^Přidat na účet/ }).click();
   await panel.getByText('Japonský zelený – 0,5 l').waitFor();
-  tvrdi('T2 tři položky na účtu, součet 69 + 75 + 98 = 242', (await panel.locator('li').count()) === 3 && await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(242)).isVisible());
+  tvrdi('T2 tři položky na účtu, součet 69 + 75 + 98 = 242', (await panel.locator('li').count()) === 3 && await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(242)).filter({ visible: true }).isVisible());
   await mereni(p, 'účet');
 
   // T3 odeslat na bar
@@ -120,7 +120,7 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) 
   await p.screenshot({ path: SNIMKY + 'terminal-rozdelit-1180x820.png' });
   await okno.getByRole('button', { name: 'Rozdělit na 2' }).click();
   await panel.getByText('1/2').first().waitFor();
-  tvrdi('T4 dva díly Kombuchy po 37,50 Kč, součet zůstává 242 Kč', (await panel.getByRole('button', { name: /^Kombucha · 37,50/ }).count()) === 2 && await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(242)).isVisible());
+  tvrdi('T4 dva díly Kombuchy po 37,50 Kč, součet zůstává 242 Kč', (await panel.getByRole('button', { name: /^Kombucha · 37,50/ }).count()) === 2 && await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(242)).filter({ visible: true }).isVisible());
 
   // T5 platba hotově: host dá 260 (dýško 18), platí pětistovkou → vrátit 240
   await p.getByRole('button', { name: /^Zaplatit/ }).click();
@@ -181,7 +181,7 @@ const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) 
   await p.getByText('Bez internetu').first().waitFor({ timeout: 8000 });
   const ofl = await p.locator('body').innerText();
   tvrdi('T7 offline: pruh „Bez internetu" a počet čekajících', /Bez internetu/.test(ofl) && /Čeká na odeslání: \d+/.test(ofl));
-  tvrdi('T7 offline: položka je na účtu hned (2× Karkade = 138 Kč)', await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(138)).isVisible());
+  tvrdi('T7 offline: položka je na účtu hned (2× Karkade = 138 Kč)', await p.getByRole('region', { name: 'Akce účtu' }).getByText(cena(138)).filter({ visible: true }).isVisible());
   await p.getByRole('button', { name: /^Zaplatit/ }).click();
   await p.getByRole('button', { name: /Dokončit platbu/ }).click();
   await p.getByRole('heading', { name: /čeká na odeslání/i }).waitFor({ timeout: 8000 });

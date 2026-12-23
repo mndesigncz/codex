@@ -590,7 +590,7 @@
   "{n, plural, one {# chod} few {# chody} other {# chodů}}": "{n, plural, one {# Gang} other {# Gänge}}",
   "Přidávat do": "Hinzufügen zu",
   "Chod pro nové položky": "Gang für neue Artikel",
-  "S sebou": "Zum Mitnehmen",
+  "S sebou": "Mitnahme",
   "{n}. chod": "{n}. Gang",
   "Odesláno {cas}": "Gesendet {cas}",
   "k odeslání": "zu senden",
@@ -619,6 +619,14 @@
   "Vybráno: {n}": "Ausgewählt: {n}",
   "Rozděluji…": "Wird aufgeteilt…",
   "Zaplatit vybrané": "Ausgewählte bezahlen",
-  "Nastavení": "Einstellungen",
-  "Odhlásit se": "Abmelden"
+  "Zpět do aplikace": "Zurück zur App",
+  "Přidat hosty": "Gäste angeben",
+  "Zpět na nabídku": "Zurück zum Angebot",
+  "Přidat položky": "Artikel hinzufügen",
+  "Zobrazit účet": "Rechnung anzeigen",
+  "Nejsi na směně": "Du bist nicht im Dienst",
+  "Terminál se odemkne, jakmile si píchneš příchod. Účty a stoly na tebe počkají.": "Das Terminal wird freigeschaltet, sobald du dich einstempelst. Rechnungen und Tische warten auf dich.",
+  "Podnik teď přes Terminál neprodává. Zapíná ho vedení v Nastavení → Pokladna.": "Der Betrieb verkauft derzeit nicht über das Terminal. Die Leitung schaltet es unter Einstellungen → Kasse ein.",
+  "Zpátky na přehled": "Zurück zur Übersicht",
+  "Zpátky na směny": "Zurück zu den Schichten"
 }

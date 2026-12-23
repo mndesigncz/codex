@@ -619,6 +619,14 @@
   "Vybráno: {n}": "Vybrané: {n}",
   "Rozděluji…": "Rozdeľujem…",
   "Zaplatit vybrané": "Zaplatiť vybrané",
-  "Nastavení": "Nastavenia",
-  "Odhlásit se": "Odhlásiť sa"
+  "Zpět do aplikace": "Späť do aplikácie",
+  "Přidat hosty": "Pridať hostí",
+  "Zpět na nabídku": "Späť na ponuku",
+  "Přidat položky": "Pridať položky",
+  "Zobrazit účet": "Zobraziť účet",
+  "Nejsi na směně": "Nie si na zmene",
+  "Terminál se odemkne, jakmile si píchneš příchod. Účty a stoly na tebe počkají.": "Terminál sa odomkne, hneď ako si zapíšeš príchod. Účty a stoly na teba počkajú.",
+  "Podnik teď přes Terminál neprodává. Zapíná ho vedení v Nastavení → Pokladna.": "Podnik teraz cez Terminál nepredáva. Zapína ho vedenie v Nastavenia → Pokladňa.",
+  "Zpátky na přehled": "Späť na prehľad",
+  "Zpátky na směny": "Späť na zmeny"
 }

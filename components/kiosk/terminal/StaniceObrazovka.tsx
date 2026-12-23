@@ -98,22 +98,22 @@ export default function StaniceObrazovka({ snap, store, onZpet }: { snap: Termin
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
       <header className="flex items-center gap-2 flex-wrap">
-        <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
-        <h2 className="text-[26px] font-bold tracking-tight ml-1 mr-2">{t('Stanice')}</h2>
+        <Button variant="secondary" icon="chevronLeft" onClick={onZpet} className="max-sm:!w-11 max-sm:!px-0"><span className="max-sm:sr-only">{t('Plán', undefined, 'stoly')}</span></Button>
+        <h2 className="text-[26px] font-bold tracking-tight ml-1 mr-2 max-sm:text-[22px] max-[359px]:!text-lg max-[359px]:!ml-0 max-sm:mr-auto">{t('Stanice')}</h2>
         {stanice.length > 1 && (
-          <div role="tablist" aria-label={t('Stanice')} className="flex gap-2">
+          <div role="tablist" aria-label={t('Stanice')} className="flex gap-2 max-sm:order-last max-sm:basis-full max-sm:[&>*]:flex-1">
             {stanice.map(s => (
               <button key={s.id} type="button" role="tab" aria-selected={stId === s.id} onClick={() => setStId(s.id)}
                 className={`min-h-[52px] rounded-full px-5 font-semibold transition ${stId === s.id ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>{s.name}</button>
             ))}
           </div>
         )}
-        <div className="flex-1" />
+        <div className="flex-1 max-sm:hidden" />
         {posledni && pohled === 'fronta' && (
           <Button variant="secondary" icon="undo" onClick={() => { void oznac(posledni, false); }}>{t('Vrátit: {kde}', { kde: posledni.tableName ?? posledni.billName ?? `#${posledni.billId}` })}</Button>
         )}
-        <Volba vybrano={pohled === 'hotove'} onClick={() => setPohled(p => (p === 'fronta' ? 'hotove' : 'fronta'))}>{t('Hotové')}</Volba>
-        <Volba vybrano={zvuk} onClick={prepniZvuk} aria-label={zvuk ? t('Zvuk zapnutý') : t('Zvuk vypnutý')}><Icon name={zvuk ? 'bell' : 'close'} size={18} />{t('Zvuk')}</Volba>
+        <Volba vybrano={pohled === 'hotove'} onClick={() => setPohled(p => (p === 'fronta' ? 'hotove' : 'fronta'))} className="max-[359px]:!px-4">{t('Hotové')}</Volba>
+        <Volba vybrano={zvuk} onClick={prepniZvuk} className="max-[359px]:!px-3.5" aria-label={zvuk ? t('Zvuk zapnutý') : t('Zvuk vypnutý')}><Icon name={zvuk ? 'bell' : 'close'} size={18} /><span className="max-sm:sr-only">{t('Zvuk')}</span></Volba>
       </header>
 
       {chyba && !bony ? <ErrorState title={t('Bony se nenačetly')} hint={chyba} onRetry={() => { void nacti(true); }} />

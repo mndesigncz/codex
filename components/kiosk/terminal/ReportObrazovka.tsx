@@ -91,14 +91,14 @@ export default function ReportObrazovka({ snap, store, by, jdiNaUzaverku }: { sn
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-3">
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="mr-auto">
+      <div className="flex items-center gap-2 flex-wrap max-sm:grid max-sm:grid-cols-2">
+        <div className="mr-auto max-sm:col-span-2">
           <h2 className="t-section">{t('X report · směna č. {n}', { n: x.shiftNumber })}</h2>
           <p className="t-meta tabular-nums">{r.from ? t('Od {cas} do teď', { cas: fmtCas(r.from, { jazyk }) }) : t('Celý obchodní den do teď')}</p>
         </div>
         {can.cash && <Button variant="secondary" icon="download" onClick={() => setPohyb('in')}>{t('Vklad')}</Button>}
         {can.cash && <Button variant="secondary" icon="upload" onClick={() => setPohyb('out')}>{t('Výběr')}</Button>}
-        <Button variant="primary" icon="lock" onClick={() => { setZOkno(true); setChybaZ(''); }}>{t('Uzavřít směnu (Z report)')}</Button>
+        <Button variant="primary" icon="lock" className="max-sm:col-span-2" onClick={() => { setZOkno(true); setChybaZ(''); }}>{t('Uzavřít směnu (Z report)')}</Button>
       </div>
 
       <section className="card p-5">
@@ -110,7 +110,7 @@ export default function ReportObrazovka({ snap, store, by, jdiNaUzaverku }: { sn
         </StatRow>
       </section>
 
-      <div className="grid gap-3 min-[1000px]:grid-cols-2 items-start">
+      <div className="grid gap-3 grid-cols-1 min-[1000px]:grid-cols-2 items-start">
         <section className="card p-5" aria-label={t('Rozpis směny')}>
           <h3 className="t-card mb-2">{t('Rozpis směny')}</h3>
           <ul className="divide-y divide-[var(--surface-line)]">

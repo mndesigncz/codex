@@ -619,6 +619,14 @@
   "Vybráno: {n}": "Wybrano: {n}",
   "Rozděluji…": "Dzielę…",
   "Zaplatit vybrané": "Zapłać za zaznaczone",
-  "Nastavení": "Ustawienia",
-  "Odhlásit se": "Wyloguj się"
+  "Zpět do aplikace": "Wróć do aplikacji",
+  "Přidat hosty": "Dodaj gości",
+  "Zpět na nabídku": "Wróć do oferty",
+  "Přidat položky": "Dodaj pozycje",
+  "Zobrazit účet": "Pokaż rachunek",
+  "Nejsi na směně": "Nie jesteś na zmianie",
+  "Terminál se odemkne, jakmile si píchneš příchod. Účty a stoly na tebe počkají.": "Terminal odblokuje się, gdy tylko odbijesz wejście. Rachunki i stoliki poczekają.",
+  "Podnik teď přes Terminál neprodává. Zapíná ho vedení v Nastavení → Pokladna.": "Lokal nie sprzedaje teraz przez Terminal. Włącza go kierownictwo w Ustawienia → Kasa.",
+  "Zpátky na přehled": "Wróć do przeglądu",
+  "Zpátky na směny": "Wróć do zmian"
 }

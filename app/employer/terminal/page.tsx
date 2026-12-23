@@ -10,25 +10,14 @@ import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { authOptions } from '@/lib/auth';
-import { smiNaTerminalMobil, type DuvodNesmi } from '@/lib/terminalMobil';
+import { smiNaTerminalMobil } from '@/lib/terminalMobil';
 import KioskApp from '@/components/kiosk/KioskApp';
+import ZamekTerminalu from '@/components/kiosk/terminal/ZamekTerminalu';
 import { CurrencyProvider } from '@/components/CurrencyProvider';
 import { PlanProvider } from '@/components/Pro';
-import { Icon } from '@/components/Icons';
 
 export const metadata: Metadata = { title: 'Terminál', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
-
-const ZPRAVA: Record<DuvodNesmi, { nadpis: string; text: string }> = {
-  'mimo-smenu': {
-    nadpis: 'Nejsi na směně',
-    text: 'Terminál z mobilu jde otevřít jen v době, kdy jsi odpíchnutý na směnu. Zkus to znovu po příchodu.',
-  },
-  'terminal-vypnuty': {
-    nadpis: 'Terminál není zapnutý',
-    text: 'Podnik nemá Terminál zapnutý jako zdroj tržeb, takže mobil se nemá k čemu připojit.',
-  },
-};
 
 export default async function EmployerTerminalPage() {
   const session = await getServerSession(authOptions);
@@ -39,32 +28,7 @@ export default async function EmployerTerminalPage() {
   const meId = parseInt(String(u.id), 10);
   const vysledek = await smiNaTerminalMobil(meId, u.teamId ?? null);
 
-  if (!vysledek.ok) {
-    const z = ZPRAVA[vysledek.duvod];
-    return (
-      <main className="min-h-[100dvh] relative overflow-hidden">
-        {/* Rozmazaný náhled Terminálu v pozadí — tlačítko v hotbaru nemizí, jen se zamkne a řekne proč. */}
-        <div aria-hidden inert className="absolute inset-0 blur-md scale-105 opacity-60 pointer-events-none select-none">
-          <CurrencyProvider>
-            <PlanProvider>
-              <KioskApp user={{ id: 0, name: u.name ?? 'Terminál', role: 'employer', avatar: u.avatar ?? '📱' }} mobile />
-            </PlanProvider>
-          </CurrencyProvider>
-        </div>
-        <div className="absolute inset-0 bg-black/40" aria-hidden />
-        <div className="relative min-h-[100dvh] flex items-center justify-center p-6">
-          <div className="card max-w-md w-full p-8 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-black/5">
-              <Icon name="lock" size={22} />
-            </div>
-            <h1 className="t-page">{z.nadpis}</h1>
-            <p className="t-meta mt-2.5 text-pretty">{z.text}</p>
-            <a href="/employer/overview" className="btn btn-primary mt-6 inline-flex">Zpátky na přehled</a>
-          </div>
-        </div>
-      </main>
-    );
-  }
+  if (!vysledek.ok) return <ZamekTerminalu duvod={vysledek.duvod} domu="/employer/overview" />;
 
   return (
     <CurrencyProvider>

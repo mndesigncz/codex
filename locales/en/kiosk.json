@@ -619,6 +619,14 @@
   "Vybráno: {n}": "Selected: {n}",
   "Rozděluji…": "Splitting…",
   "Zaplatit vybrané": "Pay selected",
-  "Nastavení": "Settings",
-  "Odhlásit se": "Sign out"
+  "Zpět do aplikace": "Back to the app",
+  "Přidat hosty": "Add guests",
+  "Zpět na nabídku": "Back to menu",
+  "Přidat položky": "Add items",
+  "Zobrazit účet": "Show bill",
+  "Nejsi na směně": "You're not on shift",
+  "Terminál se odemkne, jakmile si píchneš příchod. Účty a stoly na tebe počkají.": "The Terminal unlocks once you clock in. Bills and tables will be waiting for you.",
+  "Podnik teď přes Terminál neprodává. Zapíná ho vedení v Nastavení → Pokladna.": "The business isn't selling through the Terminal right now. Management turns it on in Settings → Till.",
+  "Zpátky na přehled": "Back to overview",
+  "Zpátky na směny": "Back to shifts"
 }
