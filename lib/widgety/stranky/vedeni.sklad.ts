@@ -40,11 +40,14 @@ export const STRANKA: DefiniceStranky = {
     // Audit 2026-10 (V20, vzor MarketMan / Sortly): seznam položek je hlavní obsah Skladu —
     // hned pod dvojicí malých čísel (Bez ceny, Hlášení), ne až pod třemi středními kartami.
     // Docházející zásoby, objednávky a výroba jsou pod ním. Uložená rozložení se nemění.
+    // Kolo 2 štafety (Martin: „první položky na první obrazovce“): seznam je úplně nahoře. Dvojice malých
+    // čísel nad ním brala na telefonu 180 px nejcennějšího místa; hlášení od týmu je i v „···“ s počtem
+    // a ve zvonku. Uložená rozložení se nemění.
     'typ:vedeni': [
+      { w: 'nastroj' },
       { w: 'sklad.navrhy', s: 'M' },
       { w: 'sklad.chybi_udaje', s: 'S' },
       { w: 'sklad.hlaseni', s: 'S' },
-      { w: 'nastroj' },
       { w: 'sklad.dochazi', s: 'M' },
       { w: 'sklad.objednavky', s: 'M' },
       { w: 'vyroba.k_vyrobe', s: 'L' },
