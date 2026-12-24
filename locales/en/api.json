@@ -342,5 +342,13 @@
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "There are unpaid bills in the Terminal. Close them, or close the shift anyway.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "The shift could not be closed. Try again.",
   "Hotovost k účtu už nezbývá.": "No cash is left to pay on the bill.",
-  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "This bill has already been reopened (or refunded). Only a paid bill can be reopened."
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "This bill has already been reopened (or refunded). Only a paid bill can be reopened.",
+  "Zadej platnou e-mailovou adresu.": "Enter a valid email address.",
+  "Účtenku jde poslat až po zaplacení účtu.": "A receipt can be sent only after the bill is paid.",
+  "Odesílání e-mailů není nastavené. Ukaž hostovi QR kód účtenky.": "Email sending is not set up. Show the guest the receipt QR code.",
+  "Tahle účtenka se dnes už poslala třikrát. Ukaž hostovi QR kód účtenky.": "This receipt has already been sent three times today. Show the guest the receipt QR code.",
+  "Podnik poslal za poslední hodinu příliš mnoho účtenek. Zkus to později, nebo ukaž hostovi QR kód.": "The business has sent too many receipts in the last hour. Try again later, or show the guest the QR code.",
+  "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "The email could not be sent. Try again, or show the guest the receipt QR code.",
+  "Neznámá šířka papíru.": "Unknown paper width.",
+  "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "The print settings could not be saved. Try again."
 }

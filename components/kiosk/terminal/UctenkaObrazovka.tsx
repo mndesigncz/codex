@@ -8,13 +8,15 @@ import { Icon } from '../../Icons';
 import { usePrice } from '../../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
 import { okJson, apiMessage } from '@/lib/api';
-import type { TerminalSnap } from '@/lib/terminalStore';
+import type { TerminalSnap, terminalStore } from '@/lib/terminalStore';
 import { UctenkaView, type VerejnaUctenkaData } from '../../terminal/UctenkaView';
 import { QrKod } from './QrKod';
 import { IKONA_METODY } from './terminalUi';
+import { PoslatUctenku, useTisk } from './Tisk';
 
-export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { snap: TerminalSnap; uid: string; onKeStolum: () => void; onNovy: () => void }) {
+export default function UctenkaObrazovka({ snap, store, uid, onKeStolum, onNovy }: { snap: TerminalSnap; store: typeof terminalStore; uid: string; onKeStolum: () => void; onNovy: () => void }) {
   const t = useT('kiosk');
+  const tisk = useTisk(snap, store);
   const price = usePrice();
   const z = snap.zaplacene[uid];
   const [nahled, setNahled] = useState(false);
@@ -66,24 +68,27 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
           )}
           {z.cekaNaOdeslani && <p className="note note-wait">{t('Účet je uložený na tabletu. Odešle se po připojení a číslo účtenky s odkazem se pak objeví tady.')}</p>}
           {z.loyalty && <p className={`note ${z.loyalty.ok ? 'note-ok' : 'note-wait'}`}>{z.loyalty.message ?? z.loyalty.error}</p>}
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-2 max-[359px]:grid-cols-1 gap-2 pt-1">
             <Button variant="primary" size="lg" icon="plus" onClick={onNovy}>{t('Nový účet')}</Button>
             <Button variant="secondary" size="lg" onClick={onKeStolum}>{t('Zpět na plán')}</Button>
-            {z.receiptUrl && <Button variant="ghost" size="lg" icon="receipt" className="col-span-2" onClick={() => setNahled(true)}>{t('Náhled účtenky')}</Button>}
+            {/* Tisk jde i u platby, která čeká na odeslání: vytiskne se to, co tablet o účtu ví (číslo přidělí server). */}
+            <Button variant="secondary" size="lg" icon="print" loading={tisk.tisknu} className={z.receiptUrl ? '' : 'min-[360px]:col-span-2'} onClick={() => { void tisk.uctenka(b, z.receiptUrl ?? null); }}>{t('Vytisknout')}</Button>
+            {z.receiptUrl && <Button variant="ghost" size="lg" icon="receipt" className="!px-3 max-[419px]:[&>svg]:hidden" onClick={() => setNahled(true)}>{t('Náhled účtenky')}</Button>}
           </div>
+          <PoslatUctenku billUid={z.receiptUrl ? b.uid : null} store={store} offline={snap.offline} className="pt-1" />
         </div>
         <div className="w-64 shrink-0 mx-auto text-center space-y-2">
           {odkaz ? (
             <>
               <QrKod text={odkaz} popisek={t('Odkaz na účtenku')} className="w-64 h-64 border border-[var(--surface-line)]" />
-              <p className="t-meta text-pretty">{t('Účtenka pro hosta: naskenuje QR telefonem. Tisk není potřeba.')}</p>
+              <p className="t-meta text-pretty">{t('Účtenka pro hosta: naskenuje QR telefonem. Jde i vytisknout nebo poslat e-mailem.')}</p>
             </>
           ) : (
             <div className="w-64 h-64 rounded-[var(--r-md)] bg-black/[0.04] grid place-items-center p-4"><Chip tone="wait" icon="clock">{t('Odkaz na účtenku čeká na odeslání')}</Chip></div>
           )}
         </div>
       </div>
-      <Modal open={nahled} onClose={() => setNahled(false)} className="terminal-okno" size="md" title={t('Náhled účtenky')} subtitle={t('Takhle ji uvidí host.')} footer={<Button variant="secondary" onClick={() => setNahled(false)}>{t('Zavřít')}</Button>}>
+      <Modal open={nahled} onClose={() => setNahled(false)} className="terminal-okno" size="md" title={t('Náhled účtenky')} subtitle={t('Takhle ji uvidí host.')} footer={<><Button variant="secondary" onClick={() => setNahled(false)}>{t('Zavřít')}</Button><Button variant="primary" icon="print" loading={tisk.tisknu} onClick={() => { void tisk.uctenka(b, z.receiptUrl ?? null); }}>{t('Vytisknout')}</Button></>}>
         {data ? <UctenkaView u={data} className="!shadow-none" /> : chyba ? <p role="alert" className="note note-danger">{chyba}</p> : <Skeleton className="h-72" />}
       </Modal>
     </div>

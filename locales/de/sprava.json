@@ -3288,5 +3288,16 @@
   "Bere se po částech? Doplnit obsah": "Teilentnahme? Inhalt angeben",
   "před uzávěrkou": "vor dem Abschluss",
   "Další volby": "Weitere Optionen",
-  "Základní údaje": "Grunddaten"
+  "Základní údaje": "Grunddaten",
+  "Po odeslání objednávky nabídnout tisk bonu": "Nach dem Senden der Bestellung Bondruck anbieten",
+  "Pro bar nebo kuchyň bez obrazovky stanice. Po „Odeslat“ se na účtu objeví tlačítko Vytisknout bon; z obrazovky stanice jde bon vytisknout vždy.": "Für Bar oder Küche ohne Stationsbildschirm. Nach „Senden“ erscheint auf der Rechnung die Schaltfläche „Bon drucken“; vom Stationsbildschirm lässt sich ein Bon immer drucken.",
+  "Po odeslání se nabídne tisk bonu.": "Nach dem Senden wird der Bondruck angeboten.",
+  "Tisk bonu se po odeslání nenabízí.": "Nach dem Senden wird kein Bondruck angeboten.",
+  "Papír pro tisk účtenek a bonů": "Papier für Belege und Bons",
+  "Tiskne se přes prohlížeč na tiskárnu připojenou k tabletu nebo počítači. Účtenka i bon se přizpůsobí šířce papíru.": "Gedruckt wird über den Browser auf einem Drucker, der mit dem Tablet oder Computer verbunden ist. Beleg und Bon passen sich der Papierbreite an.",
+  "Papír pro tisk je uložený.": "Druckpapier gespeichert.",
+  "Páska 80 mm (výchozí)": "Rolle 80 mm (Standard)",
+  "Páska 58 mm": "Rolle 58 mm",
+  "List A5": "Blatt A5",
+  "List A4": "Blatt A4"
 }

@@ -99,6 +99,7 @@ after(async () => {
    - `certifikat.brzyVyprsi` (do 21 dnů) a `certifikat.prosly`: upozornění na obnovu certifikátu v CA EET.
 3. Otevřené okno Terminálu má co dvě minuty zavolat `GET /api/eet/tick` (dožene čekající tržby; řeší to i omezení denního cronu na Hobby).
 4. **Účtenka**: EET 2.0 netiskne povinně nic. Volitelně lze uložit/ukázat POK (`eet_records.pok`) jako doklad o evidenci; z playgroundu končí `-ff`, tedy neplatný.
+   Hotovo v Terminálu (docs/TERMINAL.md, F10): u tržby, kterou Finanční správa potvrdila, tiskne účtenka větu o evidenci, provozovnu, pokladnu a POK; POK z playgroundu je označený jako zkušební režim. Tržba, která ve frontě teprve čeká, na účtence nic nemá.
 
 ### Neověřeno a rizika
 

@@ -123,6 +123,9 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
 
   return (
     <div data-terminal className={`flex flex-col gap-3 ${cela ? 'flex-1 min-h-0' : 'flex-1'}`}>
+      {/* N55: pás tabletu „Bez internetu — píchnutí se uloží…“ v Terminálu mluví o něčem jiném než o účtech. Když žádné
+          píchnutí nečeká, Terminál ho schová a o výpadku mluví jen jeho vlastní pruh (StavSite: účty se odešlou po připojení). */}
+      <style>{'[data-offline-pas][data-ceka="0"]{display:none!important}'}</style>
       <StavSite snap={snap} store={store} />
       {pohled.druh === 'plan' && (
         <PlanObrazovka snap={snap} stoly={stoly}
@@ -146,7 +149,7 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
           onZaplaceno={uid => ke({ druh: 'uctenka', uid, zpet: pohled.zpet })} />
       )}
       {pohled.druh === 'uctenka' && (
-        <UctenkaObrazovka snap={snap} uid={pohled.uid} onKeStolum={() => ke({ druh: pohled.zpet })}
+        <UctenkaObrazovka snap={snap} store={store} uid={pohled.uid} onKeStolum={() => ke({ druh: pohled.zpet })}
           onNovy={() => ke({ druh: 'ucet', uid: novyUuid(), tableId: null, name: null, zpet: pohled.zpet })} />
       )}
 

@@ -8,6 +8,15 @@ import { Icon } from '../../Icons';
 import { useT } from '@/lib/i18n/client';
 import type { DuvodNesmi } from '@/lib/terminalMobilPravidla';
 
+/**
+ * Odkaz „zpátky do aplikace“. V ukázce (/demo) vede zpět do ukázky a načte ji celou: skutečná aplikace je za
+ * přihlášením a návštěvník ukázky by skončil na /login (D1).
+ */
+export function OdkazDomu({ href, children, ...rest }: { href: string; children: React.ReactNode } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+  if (href.startsWith('/demo')) return <a href={href} {...rest}>{children}</a>;
+  return <Link href={href} prefetch={false} {...rest}>{children}</Link>;
+}
+
 /** Vzor dlaždic v pozadí: o = obsazený stůl, w = čeká na odeslání, v = volný. */
 const VZOR = ['o', 'v', 'o', 'w', 'v', 'o', 'o', 'v', 'w', 'o', 'v', 'o'] as const;
 const PLOCHA = { o: 'bg-[var(--surface)] border-2 border-[#16181A]', w: 'bg-[var(--wait-bg)] border-[3px] border-[var(--wait-ink)]', v: 'border-2 border-dashed border-[#7B817E]' };
@@ -38,9 +47,9 @@ function Karta({ duvod, domu }: { duvod: DuvodNesmi; domu: string }) {
       <p className="mt-2 text-black/65 text-pretty">{mimo
         ? t('Terminál se odemkne, jakmile si píchneš příchod. Účty a stoly na tebe počkají.')
         : t('Podnik teď přes Terminál neprodává. Zapíná ho vedení v Nastavení → Pokladna.')}</p>
-      <Link href={domu} className="btn btn-primary mt-6 w-full h-[52px] rounded-full inline-flex items-center justify-center font-semibold">
+      <OdkazDomu href={domu} className="btn btn-primary mt-6 w-full h-[52px] rounded-full inline-flex items-center justify-center font-semibold">
         {domu.startsWith('/employer') ? t('Zpátky na přehled') : t('Zpátky na směny')}
-      </Link>
+      </OdkazDomu>
     </div>
   );
 }

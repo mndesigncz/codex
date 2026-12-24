@@ -342,5 +342,13 @@
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "Im Terminal gibt es unbezahlte Rechnungen. Schließe sie oder beende die Schicht trotzdem.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Die Schicht konnte nicht beendet werden. Versuche es noch einmal.",
   "Hotovost k účtu už nezbývá.": "Für die Rechnung wird kein Bargeld mehr benötigt.",
-  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Diese Rechnung wurde bereits wieder geöffnet (oder erstattet). Nur eine bezahlte Rechnung kann wieder geöffnet werden."
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Diese Rechnung wurde bereits wieder geöffnet (oder erstattet). Nur eine bezahlte Rechnung kann wieder geöffnet werden.",
+  "Zadej platnou e-mailovou adresu.": "Gib eine gültige E-Mail-Adresse ein.",
+  "Účtenku jde poslat až po zaplacení účtu.": "Der Beleg lässt sich erst nach Bezahlung der Rechnung senden.",
+  "Odesílání e-mailů není nastavené. Ukaž hostovi QR kód účtenky.": "Der E-Mail-Versand ist nicht eingerichtet. Zeig dem Gast den QR-Code des Belegs.",
+  "Tahle účtenka se dnes už poslala třikrát. Ukaž hostovi QR kód účtenky.": "Dieser Beleg wurde heute schon dreimal gesendet. Zeig dem Gast den QR-Code des Belegs.",
+  "Podnik poslal za poslední hodinu příliš mnoho účtenek. Zkus to později, nebo ukaž hostovi QR kód.": "Der Betrieb hat in der letzten Stunde zu viele Belege gesendet. Versuch es später oder zeig dem Gast den QR-Code.",
+  "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "Die E-Mail konnte nicht gesendet werden. Versuch es noch einmal oder zeig dem Gast den QR-Code des Belegs.",
+  "Neznámá šířka papíru.": "Unbekannte Papierbreite.",
+  "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "Die Druckeinstellungen konnten nicht gespeichert werden. Versuch es noch einmal."
 }

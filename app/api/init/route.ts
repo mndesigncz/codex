@@ -1477,6 +1477,9 @@ export async function GET(request: Request) {
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS pay_account_name TEXT`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS vat_payer BOOLEAN NOT NULL DEFAULT FALSE`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS receipt_footer TEXT`);
+    // Tisk účtenek a bonů (kolo štafety 3): šířka papíru ('80' | '58' | 'a5' | 'a4', NULL = 80 mm) a nabídka tisku bonu po odeslání.
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS receipt_width TEXT`);
+    await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS terminal_bon_print BOOLEAN NOT NULL DEFAULT FALSE`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_enabled BOOLEAN NOT NULL DEFAULT FALSE`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_provozovna TEXT`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS eet_pokladna TEXT`);

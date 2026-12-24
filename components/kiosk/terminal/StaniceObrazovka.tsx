@@ -11,6 +11,8 @@ import type { TerminalSnap, terminalStore } from '@/lib/terminalStore';
 import { minutOd } from '@/lib/terminalKlient';
 import { useNow } from '../KioskShiftGate';
 import { useNazevChodu, Volba } from './spolecne';
+import { useTisk } from './Tisk';
+import { bonZeStanice } from '@/lib/terminalTisk';
 
 interface Bon {
   id: number; billId: number; billName: string | null; tableId: number | null; tableName: string | null; waiter: string | null; stationId: number;
@@ -39,6 +41,7 @@ export default function StaniceObrazovka({ snap, store, onZpet }: { snap: Termin
   const t = useT('kiosk');
   const chodNazev = useNazevChodu();
   const now = useNow(15_000);
+  const tisk = useTisk(snap, store);
   const stanice = snap.stav?.stations ?? [];
   const [stId, setStId] = useState<number | null>(stanice[0]?.id ?? null);
   const [pohled, setPohled] = useState<'fronta' | 'hotove'>('fronta');
@@ -145,10 +148,12 @@ export default function StaniceObrazovka({ snap, store, onZpet }: { snap: Termin
                       </li>
                     ))}
                   </ul>
-                  <div className="p-3 pt-0">
+                  <div className="p-3 pt-0 flex gap-2">
+                    <Button variant="secondary" size="lg" icon="print" iconOnly loading={tisk.tisknu} aria-label={t('Vytisknout bon: {kde}', { kde: b.tableName ?? b.billName ?? `#${b.billId}` })}
+                      onClick={() => { void tisk.bony([bonZeStanice(b, { stanice: stanice.find(s => s.id === b.stationId)?.name ?? null, chod: chodNazev(b.course), pasmo: snap.stav?.settings.timeZone ?? null })]); }} />
                     {pohled === 'fronta'
-                      ? <Button variant="primary" size="lg" icon="check" className="w-full" onClick={() => { void oznac(b, true); }}>{t('Hotovo')}</Button>
-                      : <Button variant="secondary" size="lg" icon="undo" className="w-full" onClick={() => { void oznac(b, false); }}>{t('Vrátit do fronty')}</Button>}
+                      ? <Button variant="primary" size="lg" icon="check" className="flex-1 min-w-0" onClick={() => { void oznac(b, true); }}>{t('Hotovo')}</Button>
+                      : <Button variant="secondary" size="lg" icon="undo" className="flex-1 min-w-0" onClick={() => { void oznac(b, false); }}>{t('Vrátit do fronty')}</Button>}
                   </div>
                 </li>
               );

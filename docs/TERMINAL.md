@@ -12,7 +12,8 @@ Rozhodnutí Martina:
 - Pangea je **neplátce DPH**; **EET 2.0** (zák. 180/2026 Sb., od 1. 1. 2027) se posílá z Terminálu
   (fáze 2, viz níž; v1 připraví data: DIČ, provozovna, pokladna, souvislé pořadové číslo).
 - Položky mají **varianty (velikosti) i příplatky (modifikátory)** + poznámku.
-- Účtenky **bez tisku**: na tabletu + QR odkaz / e-mail hostovi.
+- Účtenky původně **bez tisku**: na tabletu + QR odkaz / e-mail hostovi. Od kola štafety 3 (2026-12-24, Martinův plán „tisk účtenek“) jde účtenku i bon
+  **vytisknout přes prohlížeč** a účtenku **poslat e-mailem** — viz „Kolo štafety 3 — F10“.
 
 ## Datový model (DDL v `app/api/init/route.ts`, mimo DO bloky, `IF NOT EXISTS`)
 
@@ -122,7 +123,8 @@ Napojení (`lib/terminalEet.ts`, volá `zaplatUcet` a `vratUcet` až PO commitu 
 ## Budoucí kroky (návrh)
 
 - Automatické párování QR plateb z banky (Fio API po 30 s podle VS a částky; potvrzení obsluhou zůstane).
-- Tisk účtenek (Epson ePOS / Star WebPRNT) a bony na bar.
+- Přímý tisk bez dialogu prohlížeče (Epson ePOS / Star WebPRNT, ESC/POS po síti): dnes se tiskne přes `window.print` (F10), obsluha tisk potvrzuje v dialogu.
+- Automatický tisk bonu na tiskárnu stanice (dnes ruční: tlačítko na obrazovce stanice a nabídka po odeslání).
 
 ## API
 
@@ -186,7 +188,7 @@ Po zaplacení účet nejde měnit (409) — použij vrácení.
 
 - **`eet`** (EET 2.0, `docs/EET2.md`): `null` = EET vypnuté; `{ state: 'sent', pok, test }` = Finanční správa potvrdila (`pok` = potvrzení, z playgroundu končí `-ff` a `test: true`);
   `{ state: 'queued', reason }` = uloženo a odešle se, až to půjde (výpadek, timeout 2,5 s, chybí certifikát); `{ state: 'error', reason }` = uloženo, ale odeslání vázne a chce zásah (špatný certifikát, číslo evidenční jednotky).
-  **Platba je v každém případě hotová**, `eet` je jen informace. Volá se až po commitu platby. Stejné pole je v `bill.eet` u `GET /api/terminal/bills/<id>` zaplaceného účtu (u vráceného je to stav vratky), v odpovědi `bill.pay` v dávce a v `refund`. Veřejná účtenka `/api/u/<token>` nic navíc neukazuje (POK se netiskne).
+  **Platba je v každém případě hotová**, `eet` je jen informace. Volá se až po commitu platby. Stejné pole je v `bill.eet` u `GET /api/terminal/bills/<id>` zaplaceného účtu (u vráceného je to stav vratky), v odpovědi `bill.pay` v dávce a v `refund`. Veřejná účtenka `/api/u/<token>` nese `eet` jen u potvrzené tržby (F10): POK, provozovna a pokladna se pak tisknou na účtence.
 
 - `cash`: hotově; částka se zaokrouhlí na celé koruny podle `teams.cash_rounding` (`nearest` | `up` | `down` | `none`), QR a spropitné se nezaokrouhlují.
 - `qr`: platba QR Platbou (obsluha potvrdí „Zaplaceno“); `mixed`: `qr` = část QR, zbytek hotově (nebo pošli `cash` a `qr` se dopočítá).
@@ -209,7 +211,8 @@ Tržba, hotovost (`expectedCash`) a QR dne vrácení se o ni snižují, počet �
 Věrnost za účet vezme zpět stávající `stornujUctenky`; **sklad se nevrací** (zboží je vydané, návrat zapíše obsluha ručně). Opakované vrácení se stejným `reason` vrátí hotový účet. Odpověď `{ bill, eet }`: u EET se pošle záporný záznam s vlastním číslem `S<číslo účtenky>` (viz EET 2.0).
 
 `GET /api/u/<token>` — **veřejná účtenka**, bez přihlášení; token má 32 náhodných znaků. `{ receipt: { podnik: { nazev, ico, dic, adresa }, cislo, zaplaceno, mena, metoda,
-polozky: [{ nazev, mnozstvi, cena, priplatky, poznamka (vždy null, poznámky k položkám jsou soukromé), celkem }], mezisoucet, sleva, zaokrouhleni, spropitne, celkem, dph, paticka, vracena } }`. Žádná jména ani id; nenalezeno = 404.
+polozky: [{ nazev, mnozstvi, cena, priplatky, poznamka (vždy null, poznámky k položkám jsou soukromé), celkem, slevaPct, dil }], mezisoucet, sleva, zaokrouhleni, spropitne, celkem, dph, paticka, vracena,
+platby: [{ klic, nazev, castka }], prijato, vraceno, stul, eet: { pok, test, provozovna, pokladna } | null, pasmo, tisk: { sirka } } }` (pole od `platby` dál přidalo F10 pro tisk). Žádná jména ani id; nenalezeno = 404.
 Stránku `/u/<token>` kreslí UI nad tímhle JSON (e-mail hostovi pošle UI ze stejné adresy).
 
 ### Hotovost
@@ -286,7 +289,7 @@ Skupiny u položky mají **pořadí**: `menu_item_modifier_groups.position`, po�
 | `GET /api/terminal/station/<id>/bons?status=pending\|done\|all&since=<ISO>` | **Obrazovka stanice (KDS)**, `terminal.stanice`: `{ station, bons: [{ id, billId, billName, tableId, tableName, waiter, stationId, course, sentAt, doneAt, doneBy, cancelled, items: [{ id, itemId, name, qty, modifiers, note, voided }] }], serverTime, pending }`. `pending` (výchozí) = nehotové (bony se všemi položkami stornovanými, `cancelled`, v něm nejsou), `done` = hotové za posledních 8 h, `all`. **Polling:** další dotaz s `since = serverTime` vrátí jen bony, které vznikly nebo se změnily (odškrtnutí / vrácení). Bony starší než 3 dny se nevrací. |
 | `PATCH /api/terminal/bons/<id>` | `{ done: boolean }` → `{ bon }`, `terminal.stanice`; `done: false` vrátí bon do fronty, opakování nic nemění. |
 
-`GET /api/terminal/state` navíc nese `stations: [{ id, name, kind }]` (aktivní) a `can.station`. **Oprávnění `terminal.stanice`** („Obrazovka stanice (bar, kuchyň)“): je v bílé listině kiosku (`KIOSK_BILA_LISTINA`), v systémových rolích Majitel / Vedení, Provozní, Barista a Kiosk. Tisk bonu zatím není (jen obrazovka).
+`GET /api/terminal/state` navíc nese `stations: [{ id, name, kind }]` (aktivní) a `can.station`. **Oprávnění `terminal.stanice`** („Obrazovka stanice (bar, kuchyň)“): je v bílé listině kiosku (`KIOSK_BILA_LISTINA`), v systémových rolích Majitel / Vedení, Provozní, Barista a Kiosk. Tisk bonu: tlačítko na každém bonu na obrazovce stanice a volitelná nabídka po odeslání (F10).
 
 ### Kolo 3 — F5: místnosti, plán stolů, spojení stolů, hosté a obsluha
 
@@ -350,6 +353,57 @@ Zámek (`components/kiosk/terminal/ZamekTerminalu.tsx`) má kreslený rozmazaný
 
 Ukázka bez databáze: `/demo?scena=terminal&mobil=1`. Sonda `terminal-telefon` měří 390 × 844, 320 × 568 a němčinu na 320 px (viditelnost Zaplatit, cíle ≥ 44 px, přetékání textu, krok zpět, platbu vybraných položek).
 
+### Kolo štafety 3 — F10: tisk účtenek a bonů, účtenka e-mailem
+
+**Jak se tiskne.** Přes prohlížeč (`window.print`) s tiskovým stylem podle papíru. Obsah i styl skládá čistý modul `lib/terminalTisk.ts` (test `scripts/testy/terminal-tisk.ts`), na tiskárnu ho pošle `lib/terminalTiskOkno.ts`:
+výtisk se vloží do živé stránky do prvku `#mgr-tisk` (na obrazovce mimo plochu), pro tisk se zbytek stránky schová (`@media print`) a zavolá se `window.print()` téže stránky.
+Ne vyskakovací okno jako `lib/printDoc.ts`: Terminál běží na tabletu a telefonu jako nainstalovaná aplikace, kde `window.open` okno nepustí, a páska potřebuje stránku vysokou přesně jako obsah.
+Před tiskem se proto výtisk změří a `@page` dostane `size: <šířka>mm <výška obsahu + 4>mm; margin: 0` (PDF má jednu stránku, pokladní tiskárna nevysouvá prázdný papír). V nativním obalu (`ManageroApp/…`), kde `window.print()` nedělá nic,
+jde dokument do sdílecího listu jako soubor HTML (stejně jako `openPrint`). Když zařízení tisknout neumí, obrazovka to řekne hláškou.
+
+**Papír.** `teams.receipt_width TEXT` (`'80'` | `'58'` | `'a5'` | `'a4'`, `NULL` = 80 mm), volí se v Nastavení › Pokladna › „Papír pro tisk účtenek a bonů“ (`GET|PUT /api/terminal/settings` → `receiptWidth`, neznámá hodnota 400; audit `terminal.tisk_nastaveni`).
+Páska 80 mm tiskne 72 mm (okraj 4 mm, písmo 10 pt), páska 58 mm 48 mm (okraj 5 mm, písmo 8,5 pt); A5 a A4 mají formát papíru s okrajem 12 / 15 mm a účtenku ve sloupci nejvýš 120 mm.
+Černobíle: žádné pozadí ani šedá, důraz nese velikost, tučnost a čára; stav („Účet byl vrácen“, „STORNO“) je vždy slovem. Dlouhý název se láme (`overflow-wrap: anywhere`), částka vpravo nikdy.
+Tablet šířku zná ze `state.settings.receiptWidth`, veřejná účtenka z `receipt.tisk.sirka`.
+Na 58mm pásku se tabulka DPH se čtyřmi částkami nevejde: úzká páska má tytéž údaje pod sebou (Základ / DPH / Celkem po sazbách) a číslo účtenky s datem na dvou řádcích.
+Třídy výtisku žijí jen pod `.mgr-tisk` a nesmí se jmenovat jako třídy aplikace: výtisk je vložený do živé stránky a `.list` z `globals.css` mu kreslilo mezi řádky šedé linky (obal se proto jmenuje `.arch`; hlídá sonda).
+Výchozí názvy způsobů platby (Hotově, QR Platba…) se na výtisku a v e-mailu překládají do jazyka výtisku; název, který si podnik přepsal, zůstává, jak ho napsal.
+Sonda `scripts/sondy/terminal-tisk.mjs` projde tisk účtenky a bonu (80 i 58 mm), e-mail, Vrátit zpět a Historii na tabletu a telefonu 390 a 320; se `SONDY_SNIMKY` uloží i PDF.
+
+**Účtenka** (`uctenkaTelo`): název a údaje podniku (adresa, IČO, DIČ), „Účet byl vrácen“ u vrácené, číslo účtenky a datum s časem **v časové zóně podniku** (`teams.timezone`, pole `pasmo`; neplatné pásmo = pražské), stůl,
+položky (množství, název s variantou, příplatky, cena za kus u víc kusů, sleva na položku v %, díl `1/N`), mezisoučet / sleva / zaokrouhlení / dýško (jen když nejsou nulové), celkem,
+způsob platby (jeden = název; kombinace = řádky s částkami; vlastní názvy způsobů z nastavení podniku), přijatá a vrácená hotovost, rozpis DPH po sazbách u plátce (jinak „Neplátce DPH“),
+**EET jen u potvrzené tržby** (`eet_records.state = 'sent'`: věta, provozovna, pokladna, POK; POK z playgroundu `-ff` = „zkušební režim“; vrácená účtenka EET netiskne) a patička podniku.
+Poznámky k položkám se na účtenku netisknou (jména, alergie). Data jsou `GET /api/u/<token>` (rozšířený tvar výš).
+
+- **Terminál, po zaplacení** (`UctenkaObrazovka`): tlačítko „Vytisknout“ (i v náhledu účtenky). Platba, která čeká ve frontě bez internetu, se vytiskne z dat tabletu (`uctenkaZUctu`): bez IČO, adresy a EET a s větou „Číslo účtenky přidělí server“.
+- **Historie** (detail účtu): „Vytisknout“ v patičce okna.
+- **Stránka `/u/<token>`**: „Vytisknout nebo uložit jako PDF“ tiskne stejný výtisk ve stejné šířce; je připravený od načtení, takže stejně dopadne i tisk z nabídky prohlížeče.
+
+**Bon** (`bonyTelo`): stůl (jinak jméno účtu, jinak `#číslo`) velkým písmem, čas odeslání, stanice a chod, obsluha a datum, položky `2× Název` velkým písmem, příplatky, **poznámka v rámečku**, stornovaná položka přeškrtnutá se slovem STORNO.
+Víc bonů najednou (po odeslání na bar i do kuchyně) je jeden pás s čárou k odtržení. Tiskne se ve stejné šířce jako účtenka.
+
+- **Obrazovka stanice**: tlačítko s tiskárnou na každém bonu (fronta i hotové).
+- **Po odeslání objednávky** (volitelné): `teams.terminal_bon_print BOOLEAN DEFAULT FALSE`, Nastavení › Pokladna › „Po odeslání objednávky nabídnout tisk bonu“ (`bonPrint` v `settings` i `state.settings`).
+  Po „Odeslat“ se nad spodní lištou účtu na 12 s objeví „Odesláno: 1. chod · Vytisknout bon“ (místo běžné hlášky). Bon se skládá z právě odeslaných řádků: po potvrzení serverem jeden na stanici
+  (`items[].bon.stationName`), bez internetu jeden společný bez názvu stanice. Nic se netiskne samo.
+
+**Účtenka e-mailem.** `POST /api/terminal/bills/<id|uid>/email` — `{ email, actingAs? }` → `{ sent: true, to: 'j•••@domena.cz' }` (`terminal.prodavat`, tarif Pro; účet musí být zaplacený nebo vrácený a mít odkaz, jinak 409).
+E-mail je **v jazyce podniku** (`teams.default_lang`, věty ze slovníku `kiosk`), odesílá `lib/email.ts` (`sendUctenkaEmail`, Resend; odesílatel „Managero — <podnik>“), obsah skládá `lib/terminalEmail.ts`:
+poděkování, číslo a čas, položky se součtem a způsobem platby, tlačítko na `/u/<token>` a patička podniku. Pole pro e-mail a „Poslat“ je na obrazovce po zaplacení a v detailu účtu v Historii.
+
+- **Ochrana proti zneužití** (`lib/rateLimit.ts`): nejvýš **3 odeslání na účtenku za 24 h** (`uct-mail:b:<podnik>:<účet>`) a **60 za hodinu na podnik** (`uct-mail:t:<podnik>`); překročení 429 `code: 'limit'`.
+- **Bez nastaveného odesílání** (chybí `RESEND_API_KEY`): 503 `code: 'email_off'` s větou „Odesílání e-mailů není nastavené. Ukaž hostovi QR kód účtenky.“ — nikdy „odesláno“; pokus z limitu se nespotřebuje.
+  Když odeslání odmítne služba: 502 `code: 'send_failed'`. Bez internetu tablet nic nefrontuje a řekne, že to půjde z Historie.
+- **Co se děje s adresou hosta:** přijde v těle požadavku, předá se odesílací službě (Resend) a zahodí se. **K účtu, hostovi ani nikam jinam do databáze se neukládá** a klíče limitů ji neobsahují.
+  V auditu (`terminal.uctenka_email`, i neúspěšný pokus) je jen zamaskovaná (`j•••@seznam.cz`). Adresa zůstává v záznamech odesílací služby po dobu, kterou určuje Resend; aplikace ji odtud nečte.
+  E-mail to hostovi říká poslední větou. Ukázka (`/demo`) nic neposílá: odpověď nese `demo: true` a obrazovka to napíše.
+
+**Drobnosti kola (nálezy testera).** N42: dlaždice stolu „Chce platit“ má na limetce vždy inkoustový text (`on-accent`), i v tmavém motivu. N53: po potvrzení přesunu, rozdělení a odebrání plocha Terminálu 450 ms nebere klepnutí
+(`ztlumKlepnuti`), takže druhé klepnutí z dvojitého klepnutí nepropadne na tlačítko pod oknem. N54: odebrání **už odeslané** položky nemá potvrzení navíc, ale 6 s pruh „Odebráno: … · Vrátit zpět“; obrazovka hned ukazuje účet bez položky
+(`bezPolozky`), operace odejde až po lhůtě, před další akcí s účtem (další odebrání, odeslání, přesun, storno účtu) nebo při odchodu z obrazovky — vrácení tedy na server nic neposílá a stanice storno neuvidí. Zavře-li se prohlížeč během těch 6 s, položka na účtu zůstane.
+N55: pás tabletu „Bez internetu — píchnutí se uloží…“ se v Terminálu schová, když žádné píchnutí nečeká; o výpadku tam mluví pruh Terminálu („účty se odešlou po připojení“). D1: v ukázce vede „zpět do aplikace“ i tlačítko zámku zpět do ukázky, ne na `/login`.
+
 ### Napojení na zbytek aplikace
 
 - **Zdroj tržeb**: `lib/zdrojTrzeb.ts` (`zdrojTrzeb`, `pripojeniTrzeb`); pro `terminal` se Storyous synchronizace (cron, tick, webhook, ruční) přeskočí, odpis skladu se dožene,
@@ -367,7 +421,7 @@ Ukázka bez databáze: `/demo?scena=terminal&mobil=1`. Sonda `terminal-telefon` 
 - **Menu**: `pos_products` se zrcadlí při uložení menu, při změně nastavení a při čtení katalogu (nejvýš 1× za minutu).
 - **Demo**: `lib/demo/routy/terminal.ts` odpovídá stejným tvarem na všechny koncové body výše; `/api/pos/summary` vrací terminálový tvar jen ve scéně `terminal` (`demoPosSouhrn`), ostatní scény dál Storyous.
 - **EET 2.0**: platba i vrácení se evidují (viz „EET 2.0“); sloupce `terminal_bills.eet_*` se nepoužívají, stav je v `eet_records`.
-- **Zatím není**: e-mail s účtenkou, tisk účtenek i bonů (bony jen na obrazovce stanice), odpis surovin podle příplatků (příplatek je jen cena).
+- **Zatím není**: odpis surovin podle příplatků (příplatek je jen cena); přímý tisk bez dialogu prohlížeče a automatický tisk bonu na tiskárnu stanice (viz „Budoucí kroky“). E-mail s účtenkou a tisk účtenek i bonů jsou hotové (F10).
 
 ## Dohánění EET, vratky a více podniků na tabletu
 

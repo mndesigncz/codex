@@ -139,9 +139,10 @@ function Dlazdice({ s, now, price, minuty, onStul }: { s: StavStolu; now: number
     volny: 'well',
     otevreny: 'bg-[var(--surface)] border border-[var(--surface-line)] shadow-[shadow:var(--shadow-card)]',
     odeslat: 'bg-[var(--wait-bg)] border border-[var(--wait-ink)]/40 shadow-[shadow:var(--shadow-card)]',
-    platit: 'bg-[var(--lime)] shadow-[shadow:var(--shadow-card)]',
+    // N42: limetka má vždy inkoustový text — v tmavém motivu by zděděná světlá barva na limetce nebyla čitelná.
+    platit: 'bg-[var(--lime)] on-accent shadow-[shadow:var(--shadow-card)]',
   }[stav];
-  const tlumeny = stav === 'platit' ? 'text-black/80' : stav === 'odeslat' ? 'text-[var(--wait-ink)]' : 'text-black/65';
+  const tlumeny = stav === 'platit' ? 'on-accent' : stav === 'odeslat' ? 'text-[var(--wait-ink)]' : 'text-black/65';
   return (
     <button type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
       className={`w-full h-[116px] rounded-[var(--r-lg)] px-3.5 py-3 text-left flex flex-col transition active:scale-[0.97] ${plocha}`}>

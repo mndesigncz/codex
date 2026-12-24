@@ -355,6 +355,15 @@ export async function sendVoucherEmail(to: string, businessName: string, obsah: 
 }
 
 /**
+ * Účtenka z Terminálu hostovi (app/api/terminal/bills/[id]/email). Obsah skládá lib/terminalEmail.ts
+ * v jazyce podniku; odesílatelem je podnik, stejně jako u poukazu.
+ */
+export async function sendUctenkaEmail(to: string, businessName: string, obsah: { subject: string; html: string }): Promise<SendResult> {
+  const jmeno = businessName.replace(/[<>"\r\n]/g, '').trim().slice(0, 60) || 'podnik';
+  return send({ label: `Managero — ${jmeno}`, to, subject: obsah.subject, html: obsah.html });
+}
+
+/**
  * Zpráva členům klubu e-mailem (rozesílka, automatizace). Hlavičky List-Unsubscribe (včetně
  * jednoho kliknutí) nechají poštovní klienty nabídnout „Odhlásit“ vedle odesílatele; bez nich
  * lidé klikají na „Spam“ a to poškozuje doručitelnost všem podnikům.

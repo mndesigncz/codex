@@ -23,7 +23,7 @@ export default async function Uctenka(props: { params: Promise<{ token: string }
   return (
     <main className="min-h-[100dvh] bg-[#F6F7F3] px-4 py-8 sm:py-12 print:bg-white print:p-0" style={{ colorScheme: 'light' }}>
       <UctenkaView u={u} />
-      <div className="mt-6 flex justify-center print:hidden"><TiskTlacitko /></div>
+      <div className="mt-6 flex justify-center print:hidden"><TiskTlacitko u={u} /></div>
     </main>
   );
 }
