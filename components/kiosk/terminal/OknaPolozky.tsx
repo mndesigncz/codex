@@ -213,7 +213,7 @@ export function RadekOkno({ radek, can, hoste, onClose, akce }: {
           <section>
             <p className="t-label mb-2">{t('Chod')}</p>
             <div className="grid grid-cols-4 gap-2">
-              {CHODY.map(c => <Volba key={c} vybrano={(radek.course ?? '1') === c} onClick={() => akce.onChod(c)}>{chodNazev(c)}</Volba>)}
+              {CHODY.map(c => <Volba key={c} vybrano={(radek.course ?? '1') === c} onClick={() => akce.onChod(c)} className="!px-1 whitespace-nowrap max-sm:!text-[15px]">{chodNazev(c)}</Volba>)}
             </div>
           </section>
         )}
@@ -228,7 +228,7 @@ export function RadekOkno({ radek, can, hoste, onClose, akce }: {
 
         {deleni == null ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <Button variant="secondary" size="lg" icon="users" onClick={() => setDeleni(vychozi)}>{t('Rozdělit mezi hosty')}</Button>
+            <Button variant="secondary" size="lg" icon="users" className="max-sm:col-span-2" onClick={() => setDeleni(vychozi)}>{t('Rozdělit mezi hosty')}</Button>
             <Button variant="secondary" size="lg" icon="tag" disabled={!can.discount} onClick={akce.onSleva}>{(radek.discountPct ?? 0) > 0 && !zdarma ? t('Sleva {n} %', { n: radek.discountPct }) : t('Sleva')}</Button>
             <Button variant="secondary" size="lg" icon="gift" disabled={!can.discount} onClick={() => akce.onZdarma(!zdarma)}>{zdarma ? t('Zrušit zdarma') : t('Zdarma')}</Button>
             <Button variant="secondary" size="lg" icon="swap" disabled={!can.move} onClick={akce.onPresun}>{t('Přesunout jinam')}</Button>

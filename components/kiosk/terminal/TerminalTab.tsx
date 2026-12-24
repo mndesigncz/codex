@@ -6,11 +6,13 @@
 // inkoustová lišta dole s „Nový účet". Účet, platba, stanice a editor plánu jsou celá obrazovka (hlavička a záložky
 // tabletu zmizí). Všechno čte z lib/terminalStore: účty a katalog se drží na tabletu, změny jdou do fronty a na server
 // dávkou, takže obsluha pracuje dál i bez internetu a obrazovka nikdy netvrdí „hotovo", když se nic neodeslalo.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, ErrorState, Modal, Skeleton, Toast } from '../../ui';
+import { useMistoProListu } from './spolecne';
 import { Icon } from '../../Icons';
 import { useT } from '@/lib/i18n/client';
 import { novyUuid, nazevUctu, stavyStolu, otevreneUcty, type StavStolu } from '@/lib/terminalKlient';
+import { useKrokZpet } from '@/lib/useModal';
 import { useTerminal } from './useTerminal';
 import PlanObrazovka from './PlanObrazovka';
 import UctyObrazovka from './UctyObrazovka';
@@ -35,24 +37,48 @@ export type PohledTerminalu =
 const ODKAZ_NASTAVENI = '/employer/overview?view=settings&tab=pos';
 const CELA: PohledTerminalu['druh'][] = ['ucet', 'platba', 'stanice', 'editor'];
 
-export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCelaObrazovka: (cela: boolean) => void; jdiNaUzaverku: () => void }) {
+/** `mobile`: vlastní telefon — gesto Zpět vrací o obrazovku místo odchodu ze stránky (tablet historii nepoužívá). */
+export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzaverku }: { mobile?: boolean; onCelaObrazovka: (cela: boolean) => void; jdiNaUzaverku: () => void }) {
   const t = useT('kiosk');
   const { snap, by, store } = useTerminal();
   const [pohled, setPohled] = useState<PohledTerminalu>({ druh: 'plan' });
   const [vyber, setVyber] = useState<StavStolu | null>(null);
-  const [mistnost, setMistnost] = useState<number | null>(null);
+  // Na telefonu je účet samostatný pohled přes nabídku (vedle sebe se nevejdou); od `sm` jsou vidět oba.
+  const [ucetOtevren, setUcetOtevren] = useState(false);
 
   // Účet, platba, stanice a editor jsou celá obrazovka: hlavička a záložky tabletu zmizí a plocha dostane celou výšku.
   const cela = CELA.includes(pohled.druh);
+  // Spodní navigace (plán, účty, historie…): hláška patří nad ni. Účet a platba si místo hlídají samy.
+  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 88);
   useEffect(() => {
     onCelaObrazovka(cela);
     return () => onCelaObrazovka(false);
   }, [cela, onCelaObrazovka]);
 
+  // Telefon posouvá celou stránku: jiná obrazovka začíná nahoře a návrat na plán u stolu, od kterého se odešlo.
+  const posunPlanu = useRef(0);
+  useEffect(() => {
+    if (!mobile || pohled.druh !== 'plan') return;
+    const zapis = () => { posunPlanu.current = window.scrollY; };
+    window.addEventListener('scroll', zapis, { passive: true });
+    return () => window.removeEventListener('scroll', zapis);
+  }, [mobile, pohled.druh]);
+  useLayoutEffect(() => {
+    if (mobile) window.scrollTo(0, pohled.druh === 'plan' ? posunPlanu.current : 0);
+  }, [mobile, pohled.druh]);
+
   const stoly = useMemo(() => stavyStolu(snap.stav?.tables ?? [], snap.ucty, snap.preducet), [snap.stav, snap.ucty, snap.preducet]);
-  const ke = useCallback((p: PohledTerminalu) => setPohled(p), []);
+  const ke = useCallback((p: PohledTerminalu) => { setPohled(p); setUcetOtevren(false); }, []);
   const hlavni: Hlavni = pohled.druh === 'ucet' || pohled.druh === 'platba' || pohled.druh === 'uctenka' ? pohled.zpet : pohled.druh === 'editor' ? 'plan' : pohled.druh;
   const otevriUcet = (uid: string, tableId: number | null = null, name: string | null = null) => ke({ druh: 'ucet', uid, tableId: snap.ucty[uid]?.tableId ?? tableId, name, zpet: hlavni });
+
+  useKrokZpet(mobile && pohled.druh !== 'plan', () => {
+    if (pohled.druh === 'ucet' && ucetOtevren) { setUcetOtevren(false); return true; }
+    if (pohled.druh === 'platba') { ke({ druh: 'ucet', uid: pohled.uid, tableId: snap.ucty[pohled.uid]?.tableId ?? null, name: null, zpet: pohled.zpet }); return true; }
+    const cil: Hlavni = pohled.druh === 'ucet' || pohled.druh === 'uctenka' ? pohled.zpet : 'plan';
+    ke({ druh: cil });
+    return cil !== 'plan';
+  });
 
   const otevriStul = (s: StavStolu) => {
     if (s.ucty.length === 0) otevriUcet(novyUuid(), s.stul.id);
@@ -107,6 +133,7 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
       {pohled.druh === 'editor' && <EditorPlanu store={store} onHotovo={() => { void store.pozadujObnovu(); ke({ druh: 'plan' }); }} />}
       {pohled.druh === 'ucet' && (
         <UcetObrazovka snap={snap} by={by} store={store} uid={pohled.uid} tableId={pohled.tableId} name={pohled.name} ucetExistuje={!!snap.ucty[pohled.uid]}
+          ucetOtevren={ucetOtevren} onUcetOtevren={setUcetOtevren}
           onZpet={() => ke({ druh: pohled.zpet })}
           onPlatba={() => ke({ druh: 'platba', uid: pohled.uid, zpet: pohled.zpet })}
           onJinyUcet={uid => ke({ druh: 'ucet', uid, tableId: snap.ucty[uid]?.tableId ?? null, name: null, zpet: pohled.zpet })} />
@@ -122,20 +149,21 @@ export default function TerminalTab({ onCelaObrazovka, jdiNaUzaverku }: { onCela
       )}
 
       {lista && (
-        <nav aria-label={t('Terminál')} className="sticky bottom-3 z-30 mt-auto flex justify-center pointer-events-none">
-          <div className="chrom-inkoust pointer-events-auto rounded-full p-1.5 flex items-center gap-1 max-w-full overflow-x-auto scrollbar-none">
+        <nav aria-label={t('Terminál')} className="sticky bottom-3 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pb-px z-30 mt-auto flex justify-center pointer-events-none">
+          {/* Telefon: všechny obrazovky vedle sebe s ikonou a štítkem, „Nový účet“ jako kruh u palce — nic se neposouvá do strany. */}
+          <div className="chrom-inkoust pointer-events-auto rounded-full max-sm:rounded-[28px] max-sm:w-full p-1.5 max-[359px]:px-1 flex items-center gap-1 max-sm:gap-0 max-w-full overflow-x-auto scrollbar-none">
             {polozky.filter(p => p.zobraz).map(p => (
               <button key={p.id} type="button" aria-current={hlavni === p.id ? 'page' : undefined} onClick={() => ke({ druh: p.id })}
-                className={`h-[52px] shrink-0 rounded-full px-4 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] ${hlavni === p.id ? 'bg-white text-[#16181A]' : 'text-white/85 hover:bg-white/10'}`}>
+                className={`relative h-[52px] shrink-0 rounded-full px-4 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] max-sm:flex-auto max-sm:min-w-[44px] max-sm:justify-center max-sm:rounded-[22px] max-sm:px-0.5 max-sm:flex-col max-sm:gap-0.5 max-sm:text-[12.5px] max-sm:leading-none max-[359px]:text-[10.5px] max-[359px]:tracking-tighter max-[359px]:px-0 ${hlavni === p.id ? 'bg-white text-[#16181A]' : 'text-white/85 hover:bg-white/10'}`}>
                 <Icon name={p.ikona} size={20} className="shrink-0" />
-                <span className={hlavni === p.id ? '' : 'max-[1000px]:sr-only'}>{p.text}</span>
-                {p.pocet ? <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums ${hlavni === p.id ? 'bg-[#16181A] text-[#C8F542]' : 'bg-white/15 text-white'}`}>{p.pocet}</span> : null}
+                <span className={hlavni === p.id ? '' : 'sm:max-[1000px]:sr-only'}>{p.text}</span>
+                {p.pocet ? <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums max-sm:absolute max-sm:top-0.5 max-sm:left-1/2 max-sm:ml-1 max-sm:min-w-5 max-sm:h-5 max-sm:px-1 max-sm:!text-[12px] ${hlavni === p.id ? 'bg-[#16181A] text-[#C8F542]' : 'bg-white/15 max-sm:bg-[#3A3D42] text-white'}`}>{p.pocet}</span> : null}
               </button>
             ))}
             {can.sell && (
               <button type="button" onClick={() => otevriUcet(novyUuid())}
-                className="h-[52px] shrink-0 ml-1 rounded-full px-5 inline-flex items-center gap-2 text-base font-semibold bg-[#C8F542] text-[#16181A] transition active:scale-[0.97] hover:brightness-105">
-                <Icon name="plus" size={20} className="shrink-0" />{t('Nový účet')}
+                className="h-[52px] shrink-0 ml-1 max-[359px]:ml-0.5 rounded-full px-5 max-sm:w-[52px] max-[359px]:!w-[46px] max-[359px]:!h-[46px] max-[359px]:self-center max-sm:px-0 max-sm:justify-center inline-flex items-center gap-2 text-base font-semibold bg-[#C8F542] on-accent transition active:scale-[0.97] hover:brightness-105">
+                <Icon name="plus" size={20} className="shrink-0" /><span className="max-sm:sr-only">{t('Nový účet')}</span>
               </button>
             )}
           </div>

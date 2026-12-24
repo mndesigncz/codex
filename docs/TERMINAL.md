@@ -334,9 +334,21 @@ Kdo je právě odpíchnutý na směnu (`time_entries`, bez `clock_out`), dostane
 1. je právě na směně,
 2. podnik má Terminál zapnutý jako zdroj tržeb (jinak by se tržby počítaly dvakrát).
 
-Chybí-li některá z nich, `app/employee/terminal/page.tsx` (a obdobně `app/employer/terminal/page.tsx`) to neschová za tiché přesměrování — dlaždice v hotbaru nezmizí, ale stránka ukáže zámek na rozmazaném náhledu Terminálu s přesným důvodem („Nejsi na směně“ / „Terminál není zapnutý“) a odkaz zpátky na směny/přehled. Chyba při zjišťování kteréhokoli vstupu (DB, zdroj tržeb) se chová jako „ne“ — nikdy se nepovolí naslibo. `EmployeeLayout` a `EmployerLayout` dlaždici `terminal` neschovávají za žádné oprávnění (není v `KLICE_POHLEDU`) a klik na ni přesměruje skutečnou navigací (`router.push`) místo přepnutí SPA pohledu — Terminál běží mimo dok a boční panel.
+Chybí-li některá z nich, `app/employee/terminal/page.tsx` (a obdobně `app/employer/terminal/page.tsx`) to neschová za tiché přesměrování — dlaždice v hotbaru nezmizí, ale stránka ukáže zámek na kresleném náhledu plánu stolů s přesným důvodem („Nejsi na směně“ / „Terminál není zapnutý“) a odkaz zpátky na směny/přehled. Chyba při zjišťování kteréhokoli vstupu (DB, zdroj tržeb) se chová jako „ne“ — nikdy se nepovolí naslibo. `EmployeeLayout` a `EmployerLayout` dlaždici `terminal` neschovávají za žádné oprávnění (není v `KLICE_POHLEDU`) a klik na ni přesměruje skutečnou navigací (`router.push`) místo přepnutí SPA pohledu — Terminál běží mimo dok a boční panel.
 
-`KioskApp` dostane navíc `mobile` a interně `soloId` (id přihlášeného zaměstnance): `KioskShiftProvider` pak zúží rozpis směny jen na jeho vlastní řádek, takže se nikdy neukáže volič „kdo teď stojí u tabletu“ — na sdíleném tabletu jde bez PINu přepnout na kohokoli na směně, což by z osobního telefonu udělalo nástroj na zaúčtování akcí pod cizím jménem. Zbytek obrazovky (prodej, platba, rozdělení účtu) je identický s tabletem; popisky v hlavičce se jen přejmenují („Nastavení“ / „Odhlásit se“ místo „Nastavení tabletu“ / „Odhlásit tablet“ — odhlášení je tu vlastní účet zaměstnance, ne slepá ulička jako u sdíleného tabletu).
+`KioskApp` dostane navíc `mobile` a interně `soloId` (id přihlášeného zaměstnance): `KioskShiftProvider` pak zúží rozpis směny jen na jeho vlastní řádek, takže se nikdy neukáže volič „kdo teď stojí u tabletu“ — na sdíleném tabletu jde bez PINu přepnout na kohokoli na směně, což by z osobního telefonu udělalo nástroj na zaúčtování akcí pod cizím jménem. Data, API a pravidla prodeje jsou stejná jako na tabletu; rozvržení je pro telefon vlastní (viz níž).
+
+Zámek (`components/kiosk/terminal/ZamekTerminalu.tsx`) má kreslený rozmazaný plán stolů, takže mimo směnu nenačítá žádná data podniku. Stejný zámek (`MimoSmenuNaMobilu`) se ukáže, když směna skončí při otevřeném Terminálu.
+
+**Rozvržení na telefonu** (pod 640 px, `max-sm:`; pod 360 px zmenšené přes `max-[359px]:`):
+
+- Otevře se rovnou plán stolů. Hlavička je jeden řádek: zpět do aplikace, název, jméno. Záložky tabletu (Směna, Úkoly, Sklad…) tu nejsou, tytéž věci má člověk v aplikaci.
+- Spodní lišta: obrazovky vedle sebe s ikonou a štítkem, „Nový účet“ jako limetkové kolečko u palce.
+- Účet má dva pohledy, **nabídku** a **účet**. Přepíná je tlačítko s částkou ve spodní liště, Odeslat a Zaplatit zůstávají vidět v obou.
+- Placení je jeden sloupec; klávesnice se otevře až klepnutím na částku. Po výběru položek je limetkové „Zaplatit vybrané“.
+- Systémové Zpět vrací po jedné obrazovce (okno → účet → nabídka → plán → aplikace): `useKrokZpet` v `lib/useModal.ts`, jeden záznam v historii, dokud je člověk hlouběji než na plánu.
+
+Ukázka bez databáze: `/demo?scena=terminal&mobil=1`. Sonda `terminal-telefon` měří 390 × 844, 320 × 568 a němčinu na 320 px (viditelnost Zaplatit, cíle ≥ 44 px, přetékání textu, krok zpět, platbu vybraných položek).
 
 ### Napojení na zbytek aplikace
 

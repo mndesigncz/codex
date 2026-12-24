@@ -142,6 +142,7 @@ export const ZELENE = [
   'k78-spolecne',
   'k73-sirky',
   'terminal',
+  'terminal-telefon',
   'tisk-nahled',
   'ctecka',
   'k88-ctecka',

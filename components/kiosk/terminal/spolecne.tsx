@@ -17,13 +17,21 @@ export function useNazevChodu() {
   };
 }
 
-export function InkoustovaLista({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
-  // Toast si bere spodní odsazení z `--lista-vyska` (jako u PlovouciLista): hláška nesmí ležet přes lištu.
+/**
+ * Toast si bere spodní odsazení z `--lista-vyska` (jako u PlovouciLista): hláška nesmí ležet přes spodní lištu.
+ * Přes navigaci by navíc zůstala viset — ukazatel nad toastem mu zastaví odpočet.
+ */
+export function useMistoProListu(vyska: number | null) {
   useEffect(() => {
+    if (vyska === null) return;
     const root = document.documentElement;
-    root.style.setProperty('--lista-vyska', '100px');
+    root.style.setProperty('--lista-vyska', `calc(${vyska}px + env(safe-area-inset-bottom, 0px))`);
     return () => { root.style.removeProperty('--lista-vyska'); };
-  }, []);
+  }, [vyska]);
+}
+
+export function InkoustovaLista({ children, label, className = '' }: { children: React.ReactNode; label: string; className?: string }) {
+  useMistoProListu(100);
   return (
     <div role="region" aria-label={label} className={`chrom-inkoust rounded-[var(--r-lg)] px-3 py-2.5 flex items-center gap-2 min-h-[72px] ${className}`}>
       {children}
@@ -37,11 +45,11 @@ export function ListaTlacitko({ icon, children, onClick, disabled, hlavni, pocet
 }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-label={label}
-      className={`h-[52px] shrink-0 rounded-full px-5 inline-flex items-center justify-center gap-2 text-base font-semibold whitespace-nowrap transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 ${hlavni ? 'bg-[#C8F542] text-[#16181A] hover:brightness-105' : 'bg-white/10 text-white hover:bg-white/[0.16]'} ${className}`}>
+      className={`h-[52px] shrink-0 rounded-full px-5 inline-flex items-center justify-center gap-2 text-base font-semibold whitespace-nowrap transition active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100 ${hlavni ? 'bg-[#C8F542] on-accent hover:brightness-105' : 'bg-white/10 text-white hover:bg-white/[0.16]'} ${className}`}>
       {icon && <Icon name={icon} size={20} className="shrink-0" />}
       <span className="truncate">{children}</span>
       {pocet != null && pocet > 0 && (
-        <span className="min-w-7 h-7 px-2 rounded-full bg-[#C8F542] text-[#16181A] text-sm font-bold grid place-items-center tabular-nums">{pocet}</span>
+        <span className="min-w-7 h-7 px-2 rounded-full bg-[#C8F542] on-accent text-sm font-bold grid place-items-center tabular-nums">{pocet}</span>
       )}
     </button>
   );

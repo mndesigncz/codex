@@ -521,7 +521,8 @@ export function KioskShiftProvider({ children, soloId }: { children: React.React
  * Everything behind the gate is only reachable once somebody is on shift, so
  * the tablet always knows whose account to record work under.
  */
-export function KioskShiftGate({ children }: { children: React.ReactNode }) {
+/** `zamek`: co ukázat místo zamčeného tabletu (telefon zaměstnance nemá koho vybírat). */
+export function KioskShiftGate({ children, zamek }: { children: React.ReactNode; zamek?: React.ReactNode }) {
   const { loading, onShift } = useKioskShift();
 
   if (loading) {
@@ -531,7 +532,7 @@ export function KioskShiftGate({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (onShift.length === 0) return <LockScreen />;
+  if (onShift.length === 0) return <>{zamek ?? <LockScreen />}</>;
   return <>{children}</>;
 }
 

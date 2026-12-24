@@ -122,6 +122,48 @@ function unlockScroll() {
   if (lockCount === 0) document.body.style.overflow = lockedFrom;
 }
 
+/**
+ * Obrazovka uvnitř stránky, která se má chovat jako krok (Terminál na telefonu: plán → účet → platba):
+ * dokud je `aktivni`, drží v historii jeden záznam, takže gesto Zpět vrátí o obrazovku a neopustí stránku.
+ * Sdílí zásobník s okny, proto Zpět nad otevřeným oknem zavře nejdřív okno. `naZpet` provede jeden krok
+ * a vrátí true, když je pod ním ještě další (záznam se obnoví).
+ */
+export function useKrokZpet(aktivni: boolean, naZpet: () => boolean): void {
+  const zpetRef = useRef(naZpet);
+  zpetRef.current = naZpet;
+  useEffect(() => {
+    if (!aktivni) return;
+    const token = `k${++citacOken}`;
+    let zivy = true;
+    const krok: OtevreneOkno = {
+      id: Symbol('krok'), token: null,
+      zpet: () => {
+        krok.token = null;
+        if (zpetRef.current()) { krok.token = token; zapisOknoDoHistorie(token); }
+      },
+    };
+    otevrenaOkna.push(krok);
+    zajistiPosluchaceHistorie();
+    const zapis = () => { if (zivy) { krok.token = token; zapisOknoDoHistorie(token); } };
+    if (vlastniZpet.length) poVlastnimZpet.push(zapis); else zapis();
+    return () => {
+      zivy = false;
+      const i = otevrenaOkna.indexOf(krok);
+      if (i >= 0) otevrenaOkna.splice(i, 1);
+      const mel = krok.token;
+      krok.token = null;
+      if (!mel) return;
+      const odeber = () => {
+        if (window.history.state?.okno !== mel) return;
+        vlastniZpet.push(Date.now());
+        try { window.history.back(); } catch { vlastniZpet.pop(); }
+      };
+      // Okno nad obrazovkou se zavřelo ve stejném tiku: nejdřív doběhne jeho back(), pak teprve náš.
+      if (vlastniZpet.length) poVlastnimZpet.push(odeber); else odeber();
+    };
+  }, [aktivni]);
+}
+
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled])',
   'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])',

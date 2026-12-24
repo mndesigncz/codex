@@ -24,14 +24,16 @@ import { VyberPolozkyOkno, RychlaUpravaOkno, RadekOkno, HosteOkno, PreducetOkno 
 import { AkceUctuOkno, PresunOkno, KartaHostaOkno, operaceZPresunu, type ZadaniPresunu } from './OknaUctu';
 import { SlevaOkno, type ZadaniSlevy } from './SlevaOkno';
 import { VolnaPolozkaOkno, NasobekPanel, type ZadaniVolne } from './OknaProdej';
-import { useTrvani } from './PlanObrazovka';
+import { celeJmeno, useTrvani } from './PlanObrazovka';
 import { InkoustovaLista, ListaTlacitko, PocetOdznak, useNazevChodu } from './spolecne';
 import EetZnacka from './EetZnacka';
 
 const OBLIBENE = -1;
 
-export default function UcetObrazovka({ snap, by, store, uid, tableId, name, ucetExistuje, onZpet, onPlatba, onJinyUcet }: {
+export default function UcetObrazovka({ snap, by, store, uid, tableId, name, ucetExistuje, ucetOtevren, onUcetOtevren, onZpet, onPlatba, onJinyUcet }: {
   snap: TerminalSnap; by: number | null; store: typeof terminalStore; uid: string; tableId: number | null; name: string | null; ucetExistuje: boolean;
+  /** Telefon: místo nabídky je vidět účet (od `sm` stojí vedle sebe a nic se nepřepíná). */
+  ucetOtevren: boolean; onUcetOtevren: (otevreno: boolean) => void;
   onZpet: () => void; onPlatba: () => void; onJinyUcet: (uid: string) => void;
 }) {
   const t = useT('kiosk');
@@ -173,9 +175,55 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
   const titul = nazevUctu(bill, t('Rychlý účet'));
   const pocetHostu = bill.guests ?? null;
 
+  // Dvakrát v rozvržení (telefon × tablet), vidět je vždy jen jedno.
+  const pasNejvic = top.length > 0 ? (
+      <div className="flex items-center gap-2 min-w-0 max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5">
+        <p className="t-label shrink-0 w-[92px] max-sm:w-auto leading-tight">{t('Dnes nejvíc prodáno')}</p>
+        <ul className="flex gap-2 overflow-x-auto scrollbar-none min-w-0">
+          {top.map(({ p, qty: kusu }) => (
+            <li key={p.id} className="shrink-0">
+              <button type="button" onClick={() => klepnuti(p)} disabled={p.soldOut} aria-label={t('{nazev}, dnes {n}×', { nazev: p.name, n: kusu })}
+                className="h-11 rounded-full bg-[var(--surface)] border border-[var(--surface-line)] pl-3 pr-1.5 inline-flex items-center gap-2 font-semibold transition active:scale-[0.97] hover:bg-black/[0.03] disabled:opacity-45">
+                <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${barvaSekce.get(p.id) ? `cat-dot-${barvaSekce.get(p.id)}` : 'bg-black/30'}`} />
+                <span className="whitespace-nowrap">{p.name}</span>
+                <span className="h-8 min-w-8 px-2 rounded-full bg-black/[0.06] text-sm font-bold grid place-items-center tabular-nums">{kusu}×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+  ) : null;
+  const prepinacChodu = (
+    <div role="radiogroup" aria-label={t('Chod pro nové položky')} className="grid grid-cols-4 max-sm:grid-cols-[1fr_1fr_1fr_auto] gap-1 max-[359px]:gap-0 rounded-full bg-black/[0.05] p-1">
+      {(['1', '2', '3', 'takeaway'] as const).map(c => (
+        <button key={c} type="button" role="radio" aria-checked={chod === c} onClick={() => setChod(c)}
+          className={`h-11 rounded-full max-sm:px-2 max-[359px]:px-1 text-[15px] max-[359px]:text-[13px] font-semibold leading-tight whitespace-nowrap transition ${chod === c ? 'bg-[var(--surface)] shadow-[shadow:var(--shadow-card)] text-[#16181A]' : 'text-black/65'}`}>
+          {c === 'takeaway' ? t('S sebou') : t('{n}. chod', { n: c })}
+        </button>
+      ))}
+    </div>
+  );
+
+  const podtitul = [
+    pocetHostu != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: pocetHostu }) : t('Přidat hosty'),
+    obsazeno ? minuty(minutOd(bill.openedAt, now)) : '',
+    bill.waiterName ?? bill.openedByName ?? '',
+  ].filter(Boolean).join(' · ');
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-3">
-      <header className="flex items-center gap-2 flex-wrap">
+    <div className="flex-1 min-h-0 flex flex-col gap-3 max-sm:gap-2.5">
+      {/* Telefon: jeden řádek. Hosté, čas a obsluha jsou pod jménem stolu, ostatní akce v pohledu účtu. */}
+      <header className="sm:hidden flex items-center gap-1.5">
+        <Button variant="secondary" icon="chevronLeft" iconOnly aria-label={ucetOtevren ? t('Zpět na nabídku') : t('Zpět na plán')} onClick={() => (ucetOtevren ? onUcetOtevren(false) : onZpet())} />
+        <button type="button" onClick={() => setHoste(true)} className="flex-1 min-w-0 min-h-11 px-1.5 text-left rounded-[var(--r-sm)] active:bg-black/[0.05]">
+          <span className="block text-xl leading-tight font-bold tracking-tight truncate">{celeJmeno(titul, t)}</span>
+          <span className="block text-[14px] leading-tight text-black/60 truncate tabular-nums">{podtitul}</span>
+        </button>
+        <EetZnacka eet={snap.stav?.eet} />
+        {!ucetOtevren && <Button variant="secondary" icon="search" iconOnly aria-label={t('Hledat')} aria-pressed={hledam} onClick={() => { setHledam(h => !h); setDotaz(''); }} />}
+        <Button variant="secondary" icon="more" iconOnly onClick={() => setAkce(true)} disabled={!obsazeno && bill.id == null} aria-label={t('Další akce účtu')} />
+      </header>
+      <header className="flex items-center gap-2 flex-wrap max-sm:hidden">
         <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
         <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{titul}</h2>
         <button type="button" onClick={() => setHoste(true)} className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
@@ -193,14 +241,14 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
 
       <div className="flex-1 min-h-0 flex flex-col sm:flex-row gap-3">
         {/* Katalog */}
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-3">
+        <div className={`flex-1 min-w-0 min-h-0 flex flex-col gap-3 max-sm:gap-2.5 ${ucetOtevren ? 'max-sm:hidden' : ''}`}>
           {hledam ? (
             <div className="flex items-center gap-2">
               <div className="flex-1 min-w-0"><SearchField value={dotaz} onChange={setDotaz} autoFocus placeholder={t('Hledat v nabídce')} ariaLabel={t('Hledat v nabídce')} /></div>
               <Button variant="secondary" onClick={() => { setHledam(false); setDotaz(''); }}>{t('Zavřít')}</Button>
             </div>
           ) : (
-            <nav aria-label={t('Kategorie')} className="flex gap-2 overflow-x-auto scrollbar-none pb-0.5 -mb-0.5">
+            <nav aria-label={t('Kategorie')} className="flex gap-2 overflow-x-auto scrollbar-none pb-0.5 -mb-0.5 max-sm:shrink-0 max-sm:-mx-3 max-sm:px-3">
               {oblibene.length > 0 && (
                 <KategoriePilulka aktivni={aktivniSekce === OBLIBENE} onClick={() => setSekceId(OBLIBENE)} pocet={0}>
                   <Icon name="star" size={18} className="shrink-0" />{t('Oblíbené')}
@@ -217,25 +265,10 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
             </nav>
           )}
 
-          {!hledam && top.length > 0 && (
-            <div className="flex items-center gap-2 min-w-0">
-              <p className="t-label shrink-0 w-[92px] leading-tight">{t('Dnes nejvíc prodáno')}</p>
-              <ul className="flex gap-2 overflow-x-auto scrollbar-none min-w-0">
-                {top.map(({ p, qty: kusu }) => (
-                  <li key={p.id} className="shrink-0">
-                    <button type="button" onClick={() => klepnuti(p)} disabled={p.soldOut} aria-label={t('{nazev}, dnes {n}×', { nazev: p.name, n: kusu })}
-                      className="h-11 rounded-full bg-[var(--surface)] border border-[var(--surface-line)] pl-3 pr-1.5 inline-flex items-center gap-2 font-semibold transition active:scale-[0.97] hover:bg-black/[0.03] disabled:opacity-45">
-                      <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${barvaSekce.get(p.id) ? `cat-dot-${barvaSekce.get(p.id)}` : 'bg-black/30'}`} />
-                      <span className="whitespace-nowrap">{p.name}</span>
-                      <span className="h-8 min-w-8 px-2 rounded-full bg-black/[0.06] text-sm font-bold grid place-items-center tabular-nums">{kusu}×</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {!hledam && <div className="max-sm:hidden">{pasNejvic}</div>}
 
-          <div className="flex-1 min-h-0 overflow-y-auto -mr-1 pr-1 pb-1 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain -mr-1 pr-1 max-sm:-mr-3 max-sm:pr-3 max-sm:pt-2.5 max-sm:-mt-2.5 pb-1 space-y-4">
+            {!hledam && <div className="sm:hidden">{pasNejvic}</div>}
             {upravyRezim && <p className="note note-info" role="status">{t('Klepni na dlaždici, kterou chceš upravit (cena, vyprodáno, oblíbená).')}</p>}
             {nasobek > 1 && !nasobekOtevreny && <p className="note note-ok" role="status">{t('Další klepnutí přidá {n} kusů.', { n: nasobek })}</p>}
             {!katalog || sekce.length === 0 ? (
@@ -253,7 +286,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
             ) : skupiny.map(g => (
               <section key={g.sekce.id} aria-label={g.sekce.title}>
                 {dotaz && <p className="t-label mb-2">{g.sekce.title}</p>}
-                <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(156px,1fr))] content-start">
+                <ul className="grid gap-2.5 grid-cols-[repeat(auto-fill,minmax(156px,1fr))] content-start max-sm:grid-cols-2">
                   {g.polozky.flatMap((p): { p: TPolozkaMenu; v: TPolozkaMenu['variants'][number] | null }[] => (p.variantsAsTiles && p.variants.length > 1 ? p.variants.map(v => ({ p, v })) : [{ p, v: null }])).map(({ p, v }) => (
                     <li key={`${p.id}-${v?.id ?? 0}`}>
                       <Dlazdice p={p} varianta={v} barva={barvaSekce.get(p.id) ?? null} pocet={v ? radky.filter(r => r.menuItemId === p.id && r.variantId === v.id).reduce((a, r) => a + r.qty, 0) : (naUcte.get(p.id) ?? 0)}
@@ -265,34 +298,29 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               </section>
             ))}
           </div>
-          <div className="relative flex gap-2">
-            <Button variant={nasobek > 1 ? 'primary' : 'secondary'} aria-expanded={nasobekOtevreny} onClick={() => { if (nasobek > 1 && !nasobekOtevreny) setNasobek(0); else setNasobekOtevreny(o => !o); }}
+          <div className="relative flex items-center gap-2">
+            <Button className="shrink-0" variant={nasobek > 1 ? 'primary' : 'secondary'} aria-expanded={nasobekOtevreny} onClick={() => { if (nasobek > 1 && !nasobekOtevreny) setNasobek(0); else setNasobekOtevreny(o => !o); }}
               aria-label={nasobek > 1 ? t('Násobení: {n} kusů, zrušit', { n: nasobek }) : t('Násobení množství')}>
-              <span aria-hidden className="text-xl leading-none">×</span>{nasobek > 1 ? <span className="tabular-nums">{nasobek}</span> : t('Kusů')}
+              <span aria-hidden className="text-xl leading-none">×</span>{nasobek > 1 ? <span className="tabular-nums">{nasobek}</span> : <span className="max-sm:hidden">{t('Kusů')}</span>}
             </Button>
             {nasobekOtevreny && <div className="absolute left-0 bottom-full mb-2 z-20"><NasobekPanel hodnota={nasobek} onZmena={setNasobek} onZavrit={() => setNasobekOtevreny(false)} /></div>}
+            {/* Telefon: chod po ruce pod dlaždicemi; úprava dlaždice je tam podržením, vlastní tlačítko má tablet. */}
+            <div className="sm:hidden flex-1 min-w-0">{prepinacChodu}</div>
             {(can.prices || can.soldOut || can.sell) && (
-              <Button variant={upravyRezim ? 'primary' : 'secondary'} icon="pencil" aria-pressed={upravyRezim} onClick={() => setUpravyRezim(u => !u)}>{upravyRezim ? t('Hotovo') : t('Upravit dlaždice')}</Button>
+              <Button className="max-sm:hidden" variant={upravyRezim ? 'primary' : 'secondary'} icon="pencil" aria-pressed={upravyRezim} onClick={() => setUpravyRezim(u => !u)}>{upravyRezim ? t('Hotovo') : t('Upravit dlaždice')}</Button>
             )}
           </div>
         </div>
 
         {/* Účet */}
-        <aside aria-label={t('Účet')} className="card w-full sm:w-[300px] min-[1000px]:w-[380px] shrink-0 min-h-0 flex flex-col !p-0 overflow-hidden">
+        <aside aria-label={t('Účet')} className={`card w-full sm:w-[300px] min-[1000px]:w-[380px] max-sm:flex-1 sm:shrink-0 min-h-0 flex flex-col !p-0 overflow-hidden ${ucetOtevren ? '' : 'max-sm:hidden'}`}>
           <div className="px-4 pt-4 pb-3 flex items-baseline justify-between gap-2">
             <h3 className="t-section">{t('Účet')}</h3>
             {obsazeno && <p className="text-sm text-black/60 tabular-nums">{t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}{chody.length > 1 ? ` · ${t('{n, plural, one {# chod} few {# chody} other {# chodů}}', { n: chody.length })}` : ''}</p>}
           </div>
-          <div className="px-4 pb-3">
+          <div className="px-4 pb-3 max-sm:hidden">
             <p className="text-sm text-black/60 mb-1.5">{t('Přidávat do')}</p>
-            <div role="radiogroup" aria-label={t('Chod pro nové položky')} className="grid grid-cols-4 gap-1 rounded-full bg-black/[0.05] p-1">
-              {(['1', '2', '3', 'takeaway'] as const).map(c => (
-                <button key={c} type="button" role="radio" aria-checked={chod === c} onClick={() => setChod(c)}
-                  className={`h-11 rounded-full text-[15px] font-semibold whitespace-nowrap transition ${chod === c ? 'bg-[var(--surface)] shadow-[shadow:var(--shadow-card)] text-[#16181A]' : 'text-black/65'}`}>
-                  {c === 'takeaway' ? t('S sebou') : t('{n}. chod', { n: c })}
-                </button>
-              ))}
-            </div>
+            {prepinacChodu}
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-2">
             {!obsazeno ? (
@@ -334,25 +362,44 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
               </section>
             ))}
           </div>
+          <div className="sm:hidden px-3 pb-3">
+            <Button variant="secondary" icon="plus" className="w-full" onClick={() => onUcetOtevren(false)}>{t('Přidat položky')}</Button>
+          </div>
           {bill.summary.sleva > 0 && (
             <dl className="border-t border-[var(--surface-line)] px-4 py-2.5 space-y-0.5 tabular-nums text-[15px]">
               <div className="flex justify-between"><dt className="text-black/60">{t('Mezisoučet')}</dt><dd>{price(bill.summary.mezisoucet)}</dd></div>
               <div className="flex justify-between"><dt className="text-black/60">{t('Sleva')}</dt><dd>−{price(bill.summary.sleva)}</dd></div>
             </dl>
           )}
+          {/* Telefon: akce celého účtu se štítky — v liště dole by se vešly jen jako čtyři ikony bez jména. */}
+          <div className="sm:hidden border-t border-[var(--surface-line)] p-2 grid grid-cols-4 gap-1">
+            <AkceUctu icon="tag" disabled={!obsazeno || !can.discount} onClick={() => setSlevaCil({ druh: 'ucet' })}>{t('Sleva')}</AkceUctu>
+            <AkceUctu icon="users" disabled={!obsazeno || !can.move} onClick={() => setPresun({ rezim: 'rozdel', predvybrano: null })}>{t('Rozdělit')}</AkceUctu>
+            <AkceUctu icon="swap" disabled={!obsazeno || !can.move} onClick={() => setPresun({ rezim: 'presun', predvybrano: null })}>{t('Přesunout')}</AkceUctu>
+            <AkceUctu icon="receipt" disabled={!obsazeno} onClick={() => { setPreducet(true); store.oznacPreducet(uid); }}>{t('Předúčet')}</AkceUctu>
+          </div>
         </aside>
       </div>
 
       <InkoustovaLista label={t('Akce účtu')}>
-        <div className="px-2 min-w-0 mr-auto">
+        {/* Telefon: částka je tlačítko, které přepíná nabídku a účet. */}
+        <button type="button" onClick={() => onUcetOtevren(!ucetOtevren)} aria-expanded={ucetOtevren} aria-label={ucetOtevren ? t('Zpět na nabídku') : t('Zobrazit účet')}
+          className="sm:hidden flex-1 min-w-0 min-h-[52px] rounded-[var(--r-md)] px-2 text-left transition active:bg-white/10">
+          <span className="flex items-center gap-1 text-[14px] text-white/70 leading-tight whitespace-nowrap">
+            <Icon name={ucetOtevren ? 'chevronDown' : 'chevronUp'} size={16} className="shrink-0" />
+            <span className="truncate">{obsazeno ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length }) : t('Účet')}</span>
+          </span>
+          <span className="block text-2xl max-[359px]:text-lg font-bold tabular-nums tracking-tight leading-tight whitespace-nowrap">{price(bill.summary.total)}</span>
+        </button>
+        <div className="px-2 min-w-0 mr-auto max-sm:hidden">
           <p className="text-sm text-white/65 leading-tight">{t('Celkem')}</p>
           <p className="text-[28px] font-bold tabular-nums tracking-tight leading-tight whitespace-nowrap">{price(bill.summary.total)}</p>
         </div>
-        <ListaTlacitko icon="tag" disabled={!obsazeno || !can.discount} onClick={() => setSlevaCil({ druh: 'ucet' })} label={t('Sleva')}><span className="max-[1099px]:sr-only">{t('Sleva')}</span></ListaTlacitko>
-        <ListaTlacitko icon="users" disabled={!obsazeno || !can.move} onClick={() => setPresun({ rezim: 'rozdel', predvybrano: null })} label={t('Rozdělit')}><span className="max-[1099px]:sr-only">{t('Rozdělit')}</span></ListaTlacitko>
-        <ListaTlacitko icon="receipt" disabled={!obsazeno} onClick={() => { setPreducet(true); store.oznacPreducet(uid); }} label={t('Předúčet')}><span className="max-[1099px]:sr-only">{t('Předúčet')}</span></ListaTlacitko>
-        <ListaTlacitko icon="send" disabled={!ceka} pocet={ceka} onClick={odeslat}>{t('Odeslat')}</ListaTlacitko>
-        <ListaTlacitko hlavni icon="coins" disabled={!obsazeno || !can.sell} onClick={onPlatba}>{t('Zaplatit')}</ListaTlacitko>
+        <ListaTlacitko icon="tag" disabled={!obsazeno || !can.discount} onClick={() => setSlevaCil({ druh: 'ucet' })} label={t('Sleva')} className="max-sm:hidden"><span className="max-[1099px]:sr-only">{t('Sleva')}</span></ListaTlacitko>
+        <ListaTlacitko icon="users" disabled={!obsazeno || !can.move} onClick={() => setPresun({ rezim: 'rozdel', predvybrano: null })} label={t('Rozdělit')} className="max-sm:hidden"><span className="max-[1099px]:sr-only">{t('Rozdělit')}</span></ListaTlacitko>
+        <ListaTlacitko icon="receipt" disabled={!obsazeno} onClick={() => { setPreducet(true); store.oznacPreducet(uid); }} label={t('Předúčet')} className="max-sm:hidden"><span className="max-[1099px]:sr-only">{t('Předúčet')}</span></ListaTlacitko>
+        <ListaTlacitko icon="send" disabled={!ceka} pocet={ceka} onClick={odeslat} className={`max-sm:!px-3.5 max-[359px]:!px-2.5 ${ceka ? '' : 'max-sm:hidden'}`}><span className="max-sm:sr-only">{t('Odeslat')}</span></ListaTlacitko>
+        <ListaTlacitko hlavni icon="coins" disabled={!obsazeno || !can.sell} onClick={onPlatba} className="max-sm:!px-4 max-[359px]:!px-3.5 max-[359px]:[&>svg]:hidden">{t('Zaplatit')}</ListaTlacitko>
       </InkoustovaLista>
 
       <VyberPolozkyOkno polozka={vyber?.p ?? null} predvybrano={vyber?.variantId ?? null} onClose={() => setVyber(null)}
@@ -407,7 +454,17 @@ function KategoriePilulka({ aktivni, onClick, pocet, children }: { aktivni: bool
     <button type="button" aria-current={aktivni ? 'true' : undefined} onClick={onClick}
       className={`shrink-0 min-h-[52px] rounded-full pl-4 pr-3 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] ${aktivni ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'} ${pocet ? '' : 'pr-5'}`}>
       {children}
-      {pocet > 0 && <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums ${aktivni ? 'bg-[#C8F542] text-[#16181A]' : 'bg-[#16181A] text-white'}`}>{Math.round(pocet * 100) / 100}</span>}
+      {pocet > 0 && <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums ${aktivni ? 'bg-[#C8F542] on-accent' : 'bg-[#16181A] text-white'}`}>{Math.round(pocet * 100) / 100}</span>}
+    </button>
+  );
+}
+
+/** Akce účtu na telefonu: ikona nad štítkem, čtyři vedle sebe. */
+function AkceUctu({ icon, children, onClick, disabled }: { icon: string; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className="min-w-0 min-h-[56px] rounded-[var(--r-md)] px-0.5 flex flex-col items-center justify-center gap-1 text-[14px] max-[359px]:text-[12.5px] leading-none font-semibold transition active:scale-[0.97] active:bg-black/[0.05] disabled:opacity-40">
+      <Icon name={icon} size={20} className="shrink-0" />{children}
     </button>
   );
 }
@@ -454,7 +511,7 @@ function Dlazdice({ p, varianta, barva, pocet, onKlep, onDlouhy }: {
         <span className="flex-1 min-w-0 text-[17px] font-semibold leading-snug line-clamp-2 text-pretty">{nazev}</span>
         {p.imageUrl && !pocet && <img src={p.imageUrl} alt="" className="h-10 w-10 shrink-0 rounded-[var(--r-sm)] object-cover" loading="lazy" />}
       </span>
-      <span className="flex items-end justify-between gap-2">
+      <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
         <span className="tabular-nums text-black/60 text-[15px]">{od ? `${t('od')} ` : ''}<span className="text-[17px] font-bold text-[#16181A]">{price(cena)}</span></span>
         {p.soldOut ? <span className="chip chip-bad chip-sm">{t('Vyprodáno')}</span>
           : voleb > 1 ? <span className="text-sm text-black/55 tabular-nums inline-flex items-center gap-1" aria-label={t('Velikostí: {n}', { n: voleb })}><Icon name="grid" size={13} />{voleb}</span>

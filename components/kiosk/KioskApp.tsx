@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { odhlasit } from '@/lib/odhlaseni';
 import { Icon, LogoMark } from '../Icons';
 import PosTick from '../PosTick';
@@ -10,6 +12,7 @@ import KioskInventory, { type PredaniSkladuTabletu } from './KioskInventory';
 import KioskNastaveni from './KioskNastaveni';
 import KioskTasks from './KioskTasks';
 import TerminalTab from './terminal/TerminalTab';
+import { MimoSmenuNaMobilu } from './terminal/ZamekTerminalu';
 import { useTerminalStav } from './terminal/useTerminal';
 import Procedures from '../procedures/Procedures';
 import Guides from '../Guides';
@@ -67,7 +70,8 @@ interface KioskUser { id?: string | number; name: string; role: string; avatar?:
  * Omezí rozpis na směně jen na jeho vlastní řádek (viz `soloId` v KioskShiftProvider), ať se volič
  * „kdo teď stojí u tabletu" nikdy neukáže — bez něj by šlo bez PINu zaúčtovat akci pod kolegou na směně.
  * `smiProdavat`: server ověřil, že je na směně, takže smí prodávat bez ohledu na roli (stejně jako pozadujTerminal na API).
- * Jinak jde o stejnou obrazovku jako na tabletu (stejná data, stejné API, jen jiná identita a drobné popisky).
+ * Telefon otevírá rovnou Terminál a místo hlavičky a záložek tabletu má jeden řádek s cestou zpět do aplikace:
+ * směnu, úkoly, sklad i uzávěrku má člověk ve své aplikaci. Data a API jsou stejné jako na tabletu.
  */
 export default function KioskApp({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: boolean; smiProdavat?: boolean }) {
   const t = useT('kiosk');
@@ -134,7 +138,9 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
     return zal ? [{ id: pohled, label: nazevZalozky(zalozka), icon: zal.icon }] : [];
   }), [t, viditelne]);
   const { active, onShift, selectPerson, requireActive } = useKioskShift();
-  const [tab, setTab] = useState<IdZalozky>('shift');
+  const [tab, setTab] = useState<IdZalozky>(mobile ? 'terminal' : 'shift');
+  const router = useRouter();
+  const domu = user.role === 'employer' ? '/employer/overview' : '/employee/shifts';
   // Terminál při otevřeném účtu zabere celou obrazovku (hlavička a záložky tabletu zmizí, ať je víc místa na dlaždice).
   const [terminalCela, setTerminalCela] = useState(false);
   const cela = tab === 'terminal' && terminalCela;
@@ -260,7 +266,7 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
 
   return (
     <NavigaceKontext.Provider value={navigaceWidgetu}>
-    <div className={`kiosk-surface flex flex-col ${cela ? 'h-[100dvh] p-3' : 'min-h-[100dvh] p-5 sm:p-8'}`}>
+    <div className={`kiosk-surface flex flex-col ${cela ? 'terminal-cela h-[calc(100dvh-var(--obal-top,0px))] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : mobile ? 'min-h-[calc(100dvh-var(--obal-top,0px))] px-4 pt-3 sm:p-8' : 'min-h-[100dvh] p-5 sm:p-8'}`}>
       {/* Záložky bez plochy nemají viditelný nadpis — identitu nese jméno
           a hodiny v hlavičce tabletu. Pro odečítač obrazovky ale obrazovka
           jméno mít musí. Směna má vlastní h1 v hlavičce plochy, tam by
@@ -270,7 +276,15 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
       {/* Kiosk běží hlavně na tabletu, ale na úzkém displeji se jméno mačkalo
           mezi značku a velké hodiny na 28 px. Identita si vezme celý řádek
           a hodiny se zalomí pod ni. */}
-      {!cela && <header className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
+      {mobile && !cela && (
+        <header className="flex items-center gap-1 -ml-2">
+          <Link href={domu} prefetch={false} aria-label={t('Zpět do aplikace')} title={t('Zpět do aplikace')}
+            className="h-12 w-12 shrink-0 rounded-full grid place-items-center transition active:scale-[0.95] hover:bg-black/[0.05]"><Icon name="chevronLeft" size={24} /></Link>
+          <p aria-hidden className="flex-1 min-w-0 truncate text-[22px] font-bold tracking-tight text-[#16181A]">{t('Terminál')}</p>
+          <span className="min-w-0 truncate text-sm text-black/60">{user.name}</span>
+        </header>
+      )}
+      {!mobile && !cela && <header className="flex items-center justify-between gap-x-4 gap-y-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0 basis-full sm:basis-0 sm:flex-1">
           <LogoMark size={44} />
           <div className="min-w-0 flex-1">
@@ -290,9 +304,9 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
               mimo provoz do příchodu vedení. Proto se ptáme. Na mobilu
               zaměstnance je to jeho vlastní účet, odhlášení není slepá ulička. */}
           {/* Nastavení tabletu (jazyk, motiv, písmo): jen ikona, ať obsluhu u baru nic nezdržuje. Platí jen pro tenhle tablet. */}
-          <Button variant="ghost" iconOnly icon="globe" aria-label={mobile ? t('Nastavení') : t('Nastavení tabletu')} title={mobile ? t('Nastavení') : t('Nastavení tabletu')}
+          <Button variant="ghost" iconOnly icon="globe" aria-label={t('Nastavení tabletu')} title={t('Nastavení tabletu')}
             className="shrink-0" onClick={() => setNastaveniOtevreno(true)} />
-          <Button variant="secondary" iconOnly icon="logout" aria-label={mobile ? t('Odhlásit se') : t('Odhlásit tablet')} title={mobile ? t('Odhlásit se') : t('Odhlásit tablet')}
+          <Button variant="secondary" iconOnly icon="logout" aria-label={t('Odhlásit tablet')} title={t('Odhlásit tablet')}
             className="shrink-0" onClick={() => setConfirmSignOut(true)} />
         </div>
       </header>}
@@ -306,7 +320,7 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
           náznaku, že tam ještě něco je. U baru se nehledá posuvník. */}
       {/* Na telefonu (pod sm) jeden posuvný řádek: sedm šedých pilulek by se zalomilo do čtyř
           řad nad obsahem. Tablet zalamuje do mřížky dál. */}
-      {!cela && <nav className="mt-5 flex gap-1.5 sm:flex-wrap overflow-x-auto sm:overflow-x-visible scrollbar-none -mx-1 px-1">
+      {!mobile && !cela && <nav className="mt-5 flex gap-1.5 sm:flex-wrap overflow-x-auto sm:overflow-x-visible scrollbar-none -mx-1 px-1">
         {viditelne.map(t => (
           // aria-current: odečítač musí říct, na které obrazovce obsluha je —
           // třída seg-on je jen pro oko (v tmavém režimu ji odliší světlý okraj v globals.css).
@@ -364,15 +378,16 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
       {/* Everything else unlocks once somebody is on shift and records under
           the active person's account. Widgety na Směně hlídá ZapisPodJmenem. */}
       {tab !== 'shift' && (
-        <KioskShiftGate>
+        <KioskShiftGate zamek={mobile ? <MimoSmenuNaMobilu domu={domu} /> : undefined}>
           {/* Audit K03/K04/B12: všechny záložky tabletu mají stejnou hlavičku (nadpis + věta)
               a obsah na stejné hraně L/R. Úkoly, Sklad a Objednávky byly bez nadpisu; Postupy,
               Uzávěrka a Návody měly vlastní kontejner (Postupy max-w-5xl na střed: hrana 102 px
               proti 32 px) — `.kiosk-zalozka` v globals.css ho na tabletu srovná s ostatními. */}
           {tab === 'terminal' && (
             <WhoFirst>
-              <main className={`flex-1 flex flex-col ${cela ? 'min-h-0' : 'mt-5'}`}>
-                <TerminalTab onCelaObrazovka={setTerminalCela} jdiNaUzaverku={() => setTab('closing')} />
+              <main className={`flex-1 flex flex-col ${cela ? 'min-h-0' : mobile ? 'mt-2' : 'mt-5'}`}>
+                <TerminalTab mobile={mobile} onCelaObrazovka={setTerminalCela}
+                  jdiNaUzaverku={() => { if (mobile) router.push(user.role === 'employer' ? '/employer/overview?view=reports' : '/employee/shifts?view=closing'); else setTab('closing'); }} />
               </main>
             </WhoFirst>
           )}
@@ -412,7 +427,7 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
         </KioskShiftGate>
       )}
 
-      {!cela && <MessengerDock user={kioskUser} />}
+      {!mobile && !cela && <MessengerDock user={kioskUser} />}
 
       <KioskNastaveni open={nastaveniOtevreno} onClose={() => setNastaveniOtevreno(false)} />
 

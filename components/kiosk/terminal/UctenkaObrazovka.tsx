@@ -43,7 +43,7 @@ export default function UctenkaObrazovka({ snap, uid, onKeStolum, onNovy }: { sn
   const hotove = casti.some(([k]) => k === 'cash');
   return (
     <div className="flex-1 flex items-start justify-center pt-2">
-      <div className="card w-full max-w-3xl p-6 sm:p-8 grid gap-6 md:grid-cols-[1fr_auto] items-center">
+      <div className="card w-full max-w-3xl p-5 sm:p-8 grid gap-6 md:grid-cols-[1fr_auto] items-center">
         <div className="space-y-4 min-w-0">
           <div className="flex items-center gap-3">
             <span className={`h-12 w-12 rounded-full grid place-items-center ${z.cekaNaOdeslani ? 'bg-[var(--wait-bg)] text-[var(--wait-ink)]' : 'bg-[var(--ok-bg)] text-[var(--ok-ink)]'}`}><Icon name={z.cekaNaOdeslani ? 'clock' : 'check'} size={26} /></span>

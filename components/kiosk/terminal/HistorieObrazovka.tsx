@@ -59,16 +59,16 @@ export default function HistorieObrazovka({ snap, store, onOtevrenUcet }: { snap
           <ul className="card list !p-0 overflow-hidden">
             {data.bills.map(b => (
               <li key={b.uid}>
-                <button type="button" onClick={() => setDetail(b)} className="w-full min-h-[64px] px-4 py-2 flex items-center gap-4 text-left hover:bg-black/[0.03]">
-                  <span className="w-14 shrink-0 font-bold tabular-nums">{b.number != null ? `#${b.number}` : '—'}</span>
-                  <span className="w-14 shrink-0 text-black/60 tabular-nums">{b.paidAt ? fmtCas(b.paidAt, { jazyk }) : ''}</span>
+                <button type="button" onClick={() => setDetail(b)} className="w-full min-h-[64px] px-4 py-2 flex items-center gap-3 sm:gap-4 text-left hover:bg-black/[0.03]">
+                  <span className="w-11 sm:w-14 shrink-0 font-bold tabular-nums">{b.number != null ? `#${b.number}` : '—'}</span>
+                  <span className="hidden sm:block w-14 shrink-0 text-black/60 tabular-nums">{b.paidAt ? fmtCas(b.paidAt, { jazyk }) : ''}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold truncate">{nazevUctu(b, t('Rychlý účet'))}</span>
-                    <span className="block text-sm text-black/60 truncate">{t('{n} ks', { n: b.itemCount ?? 0 })}{b.waiterName ? ` · ${b.waiterName}` : ''}</span>
+                    <span className="block text-sm text-black/60 truncate">{b.paidAt && <span className="sm:hidden tabular-nums">{fmtCas(b.paidAt, { jazyk })} · </span>}{t('{n} ks', { n: b.itemCount ?? 0 })}{b.waiterName ? ` · ${b.waiterName}` : ''}</span>
                   </span>
                   <span className="hidden min-[900px]:inline-flex items-center gap-1.5 text-black/60"><Icon name={IKONA_METODY[b.method ?? ''] ?? 'swap'} size={16} />{nazevMetody(b.method)}</span>
                   {b.status === 'void' && <Chip tone="bad" size="sm">{t('Vráceno')}</Chip>}
-                  <span className={`w-24 text-right font-bold tabular-nums ${b.status === 'void' ? 'line-through text-black/45' : ''}`}>{b.total != null ? price(b.total) : ''}</span>
+                  <span className={`sm:w-24 shrink-0 whitespace-nowrap text-right font-bold tabular-nums ${b.status === 'void' ? 'line-through text-black/45' : ''}`}>{b.total != null ? price(b.total) : ''}</span>
                   <Icon name="chevronRight" size={18} className="shrink-0 text-black/40" />
                 </button>
               </li>

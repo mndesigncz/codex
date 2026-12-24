@@ -20,12 +20,13 @@ const kod = (cesta: string) => zdroj(cesta).split('\n').filter(r => !/^\s*(\/\/|
 export default function ({ eq, ok }: Testy) {
   // ---- scény a role z adresy ----
   eq('scény: hlavní příběhy', ID_SCEN, ['prehled', 'rozvrh', 'uzaverka', 'sklad', 'ukoly', 'tym', 'kiosk', 'terminal']);
-  eq('adresa: bez parametrů je přehled vedení', nastaveniZAdresy(''), { scena: 'prehled', role: 'vedeni', okno: false });
-  eq('adresa: uzávěrka začíná jako zaměstnanec (formulář patří obsluze)', nastaveniZAdresy('?scena=uzaverka'), { scena: 'uzaverka', role: 'zamestnanec', okno: false });
+  eq('adresa: bez parametrů je přehled vedení', nastaveniZAdresy(''), { scena: 'prehled', role: 'vedeni', okno: false, mobil: false });
+  eq('adresa: uzávěrka začíná jako zaměstnanec (formulář patří obsluze)', nastaveniZAdresy('?scena=uzaverka'), { scena: 'uzaverka', role: 'zamestnanec', okno: false, mobil: false });
   eq('adresa: kiosk začíná jako tablet', nastaveniZAdresy('?scena=kiosk').role, 'kiosk');
   eq('adresa: ?role přepíše výchozí roli scény', nastaveniZAdresy('?scena=uzaverka&role=vedeni').role, 'vedeni');
   eq('adresa: ?rezim=okno', nastaveniZAdresy('?rezim=okno').okno, true);
-  eq('adresa: neznámá scéna i role spadnou na přehled vedení', nastaveniZAdresy('?scena=__proto__&role=admin'), { scena: 'prehled', role: 'vedeni', okno: false });
+  eq('adresa: ?mobil=1 platí jen pro Terminál a kiosk', [nastaveniZAdresy('?scena=terminal&mobil=1').mobil, nastaveniZAdresy('?scena=prehled&mobil=1').mobil], [true, false]);
+  eq('adresa: neznámá scéna i role spadnou na přehled vedení', nastaveniZAdresy('?scena=__proto__&role=admin'), { scena: 'prehled', role: 'vedeni', okno: false, mobil: false });
   ok('scéna: prototypové názvy nejsou scéna', !jeScena('constructor') && !jeScena('toString') && !jeScena(undefined));
   ok('role: jen tři známé', jeRole('vedeni') && jeRole('zamestnanec') && jeRole('kiosk') && !jeRole('majitel'));
 

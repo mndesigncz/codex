@@ -1463,6 +1463,15 @@ input[type='search']::-webkit-search-decoration {
   content: ''; position: absolute; top: 50%; left: 50%;
   width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
 }
+/* Rychlé klepání (dlaždice, číslice na klávesnici) nesmí na telefonu přiblížit stránku ani probliknout šedě.
+   :where = nulová váha, `touch-none` na tažených prvcích dál platí. */
+:where(.kiosk-surface) :where(button, a, [role="button"]) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* Telefon naležato: na výšku 390 px se účet ani platba do jedné obrazovky nevejdou. Místo stlačení na nulu
+   (obsah pak ležel pod lištou) se posouvá celá stránka a lišta s částkou zůstává u spodní hrany. */
+@media (max-height: 500px) and (min-width: 640px) {
+  .terminal-cela { height: auto; min-height: 100dvh; }
+  .terminal-cela .chrom-inkoust { position: sticky; bottom: 0.75rem; z-index: 30; }
+}
 .kiosk-surface .field { min-height: 44px; }
 .kiosk-surface .seg-on,
 .kiosk-surface .seg-off { min-height: 44px; }

@@ -76,8 +76,10 @@ function uzivatel(role: RoleDema) {
   return { id: String(c.id), name: c.name, email: c.email, role: c.role, avatar: c.avatar ?? undefined, jobTitle: c.jobTitle ?? undefined };
 }
 
-function Rozhrani({ role }: { role: RoleDema }) {
+function Rozhrani({ role, mobil }: { role: RoleDema; mobil: boolean }) {
   const u = uzivatel(role);
+  // Stejné vlastnosti jako app/employee/terminal/page.tsx: přihlášený je zaměstnanec na směně, ne tablet.
+  if (mobil) { const z = uzivatel('zamestnanec'); return <RozhraniTabletu user={{ id: z.id, name: z.name, role: 'employee', avatar: z.avatar }} mobile smiProdavat />; }
   if (role === 'kiosk') return <RozhraniTabletu user={{ id: u.id, name: u.name, role: 'kiosk', avatar: u.avatar }} />;
   if (role === 'zamestnanec') return <RozhraniZamestnance user={u} />;
   return <RozhraniVedeni user={u} />;
@@ -95,7 +97,7 @@ function adresaSPohledem(n: NastaveniDema): string {
   const q = new URLSearchParams(window.location.search);
   q.set('scena', n.scena);
   q.set('role', n.role);
-  const view = pohledScenyProRoli(n.scena, n.role);
+  const view = n.mobil ? null : pohledScenyProRoli(n.scena, n.role); // telefon otevírá Terminál sám, bez ?view=
   if (view) q.set('view', view); else q.delete('view');
   return `${window.location.pathname}?${q.toString()}`;
 }
@@ -182,7 +184,7 @@ export default function DemoRoot() {
       // Rodič se přihlásil po nás (iframe se načetl dřív než jeho posluchač): zopakovat, co už víme.
       if (z.typ === 'demo-ping') { zopakujPripraveno(); return; }
       const dosavadni = nastaveniRef.current;
-      const n: NastaveniDema = { scena: z.scena, role: z.role ?? dosavadni?.role ?? nastaveniZAdresy(window.location.search).role, okno: dosavadni?.okno ?? false };
+      const n: NastaveniDema = { scena: z.scena, role: z.role ?? dosavadni?.role ?? nastaveniZAdresy(window.location.search).role, okno: dosavadni?.okno ?? false, mobil: dosavadni?.mobil ?? false };
       // Jiná role = jiná relace, oprávnění i rozložení: čisté načtení.
       // Stejná role: stačí znovu namontovat rozhraní na jiný pohled.
       if (dosavadni && n.role !== dosavadni.role) {
@@ -207,7 +209,7 @@ export default function DemoRoot() {
       {nastaveni.okno && <style>{STYL_OKNO}</style>}
       <CurrencyProvider>
         <PlanProvider>
-          <Rozhrani key={`${nastaveni.role}-${klic}`} role={nastaveni.role} />
+          <Rozhrani key={`${nastaveni.role}-${klic}`} role={nastaveni.role} mobil={nastaveni.mobil} />
         </PlanProvider>
       </CurrencyProvider>
     </div>
