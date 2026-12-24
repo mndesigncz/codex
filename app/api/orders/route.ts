@@ -196,6 +196,7 @@ export async function PATCH(req: NextRequest) {
     ? items.map((it, i) => ({ ...it, received: poPolozkach!.radky[i].qty, ...(poPolozkach!.radky[i].unitCost != null ? { unitCost: poPolozkach!.radky[i].unitCost } : {}) }))
     : null;
 
+  // Podmínka na stav i tady: dvojklik na Přijmout by jinak zboží přičetl dvakrát.
   const [row] = noveItems
     ? await sql`
       UPDATE orders
@@ -203,15 +204,16 @@ export async function PATCH(req: NextRequest) {
           total_cost = ${totalCost},
           received_at = ${new Date().toISOString()},
           items = ${JSON.stringify(noveItems)}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`
     : await sql`
       UPDATE orders
       SET status = ${action},
           total_cost = ${totalCost},
           received_at = ${action === 'received' ? new Date().toISOString() : null}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`;
+  if (!row) return NextResponse.json({ error: 'Objednávka už je vyřízená.' }, { status: 409 });
 
   let radek = row;
   if (action === 'received' && (docNumber || docPhotos.length)) {

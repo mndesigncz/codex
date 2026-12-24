@@ -26,6 +26,7 @@ import { uzaverky } from './routy/uzaverky';
 import { sklad } from './routy/sklad';
 import { komunikace } from './routy/komunikace';
 import { ostatni } from './routy/ostatni';
+import { uctenky } from './routy/uctenky';
 import { finance } from './routy/finance';
 import { klient } from './routy/klient';
 import { navic } from './routy/navic';
@@ -48,7 +49,7 @@ declare global {
 }
 
 // Pořadí je důležité: konkrétní handlery před obecným zbytkem.
-const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni];
+const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, uctenky, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni];
 
 let stav: DemoStav | null = null;
 let hlasitel: HlaseniAkce = () => {};

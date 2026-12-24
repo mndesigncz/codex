@@ -111,6 +111,15 @@ export default async function ({ eq, ok }: Testy) {
   const listy = sestavListy(d, plan, s);
   eq('listy: bez mezd', listy.map(l => l.id), ['souhrn', 'uctenky', 'prijemky', 'uzaverky', 'pohyby', 'trzby']);
   const csv = csvListu(listy.find(l => l.id === 'uctenky')!);
+  // Položky účtenek: vlastní list jen když nějaké jsou, sloupce účtenek se nemění.
+  const sPol = data({ uctenky: d.uctenky.map((u, i) => (i === 0 ? { ...u, polozky: [{ nazev: 'Mléko; plnotučné', mnozstvi: 1.5, jednotka: 'l', cena: 35.85 }, { nazev: 'Máta', mnozstvi: 1, jednotka: 'ks', cena: null }] } : u)) });
+  const listyPol = sestavListy(sPol, naplanujFotky(sPol), spocitejSouhrn(sPol, naplanujFotky(sPol)));
+  eq('listy: položky účtenek hned za účtenkami', listyPol.map(l => l.id).slice(0, 4), ['souhrn', 'uctenky', 'polozky-uctenek', 'prijemky']);
+  eq('csv účtenek: položky nic nezměnily', csvListu(listyPol[1]), csv);
+  const radkyPol = csvListu(listyPol[2]).split('\r\n');
+  eq('csv položek: hlavička', radkyPol[0].slice(1), 'Datum;Dodavatel;Položka;Množství;Jednotka;Cena celkem (Kč);Cena za jednotku (Kč);ID účtenky');
+  ok('csv položek: čárka, uvozovky a cena za jednotku', radkyPol[1].includes(';"Mléko; plnotučné";1,5;l;35,85;23,90;'));
+  ok('csv položek: chybějící cena je prázdná, ne nula', radkyPol[2].includes(';Máta;1;ks;;;'));
   ok('csv: BOM na začátku', csv.charCodeAt(0) === 0xfeff);
   const radky = csv.slice(1).split('\r\n');
   eq('csv: hlavička se středníky', radky[0], 'Datum;Dodavatel;Kategorie;Částka (Kč);Poznámka;Soubor;ID');

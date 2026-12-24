@@ -92,7 +92,11 @@ export function mesicProAutomat(dnes: string, posledniOdeslany: string | null | 
 // ---------------------------------------------------------------------------
 // Vstupní data (řádky z databáze, už jen tohoto podniku)
 
-export interface UctenkaVstup { id: number; datum: string; dodavatel: string | null; castka: number | null; kategorie: string | null; poznamka: string | null; foto: string | null }
+export interface UctenkaVstup { id: number; datum: string; dodavatel: string | null; castka: number | null; kategorie: string | null; poznamka: string | null; foto: string | null;
+  /** Položky opsané z účtenky (nepovinné); `cena` je za celý řádek. */
+  polozky?: PolozkaVstup[];
+}
+export interface PolozkaVstup { nazev: string; mnozstvi: number; jednotka: string; cena: number | null }
 export interface PrijemkaVstup { id: number; datum: string; dodavatel: string | null; castka: number | null; cisloDokladu: string | null; fotky: string[]; polozek: number }
 export interface UzaverkaVstup {
   id: number; den: string; popis: string | null; createdBy: number;
@@ -402,6 +406,18 @@ export function sestavListy(d: DataExportu, plan: PlanFotek, souhrn: Souhrn, vol
     ]),
   });
 
+  // Položky účtenek jsou vlastní list: sloupce účtenek zůstávají, jak je účetní zná, a list bez dat se nepřidává.
+  const polozky = [...d.uctenky].sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : a.id - b.id))
+    .flatMap(u => (u.polozky ?? []).map((p): BunkaXlsx[] => [u.datum, u.dodavatel ?? '', p.nazev, p.mnozstvi, p.jednotka, p.cena,
+      p.cena != null && p.mnozstvi > 0 ? r2(p.cena / p.mnozstvi) : null, u.id]));
+  if (polozky.length) {
+    listy.push({
+      id: 'polozky-uctenek', soubor: 'polozky-uctenek.csv', nazev: 'Položky účtenek', // i18n-ok
+      sloupce: [{ nazev: 'Datum' }, { nazev: 'Dodavatel' }, { nazev: 'Položka' }, { nazev: 'Množství', typ: 'cislo' }, { nazev: 'Jednotka' }, castka('Cena celkem'), castka('Cena za jednotku'), { nazev: 'ID účtenky', typ: 'cislo' }], // i18n-ok
+      radky: polozky,
+    });
+  }
+
   listy.push({
     id: 'prijemky', soubor: 'prijemky.csv', nazev: 'Příjemky', // i18n-ok
     sloupce: [{ nazev: 'Datum příjmu' }, { nazev: 'Dodavatel' }, { nazev: 'Číslo dokladu' }, castka('Částka'), { nazev: 'Položek', typ: 'cislo' }, { nazev: 'Soubory' }, { nazev: 'ID objednávky', typ: 'cislo' }], // i18n-ok
@@ -586,6 +602,7 @@ export function precteMe(d: DataExportu, s: Souhrn, listy: readonly ListExportu[
   const popisy: Record<string, string> = {
     souhrn: 'součty za období a co je potřeba dořešit', // i18n-ok
     uctenky: 'účtenky z nákupů (datum nákupu, dodavatel, částka, kategorie, fotka)', // i18n-ok
+    'polozky-uctenek': 'co na účtenkách bylo, řádek po řádku (jen u účtenek s vyplněnými položkami; k účtence patří podle ID)', // i18n-ok
     prijemky: 'přijaté objednávky od dodavatelů (číslo dodacího listu / faktury, cena, fotky)', // i18n-ok
     uzaverky: 'denní uzávěrky kasy (tržby hotově a kartou, spropitné, výdaje, odvody, rozdíly)', // i18n-ok
     pohyby: 'rozpis pohybů v kase (výdaje, odvody, výplaty, vklady)', // i18n-ok

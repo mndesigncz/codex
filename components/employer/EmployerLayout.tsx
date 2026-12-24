@@ -255,6 +255,8 @@ export default function EmployerLayout({ user }: Props) {
     if (view === 'tasks') predejUkolum(arg);
     setInventoryCat(view === 'inventory' ? arg : undefined);
     if (view === 'inventory') setInventoryN(n => n + 1);
+    // „Nová účtenka" z hledání (Ctrl K): okno Účtenky nad Financemi.
+    if (view === 'finance' && arg === 'uctenky' && ma(UCTENKY)) setReceiptsOpen(true);
     setRecipeProduct(view === 'recipes' ? arg : undefined);
     setChatConvId(view === 'chat' && arg ? Number(arg) : null);
     setGuideId(view === 'guides' && arg && /^\d+$/.test(arg) ? Number(arg) : null);

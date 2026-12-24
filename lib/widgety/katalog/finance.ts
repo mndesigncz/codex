@@ -300,4 +300,31 @@ export const WIDGETY: DefiniceWidgetu[] = [
     cil: { pohled: 'finance' },
     stav: 'hotovo',
   },
+  // Data: GET /api/receipts/zdrazilo?dni=30 → items[{name,pct,stara,nova,jednotka,den,novyDen,novyDodavatel}], compared
+  {
+    id: 'finance.zdrazilo',
+    oblast: 'finance',
+    nazev: 'Zdražilo',
+    popis: 'Co jste naposledy koupili o víc než 10 % dráž než předtím: stará a nová cena a dodavatel, z položek účtenek a přijatých objednávek.',
+    ikona: 'trend',
+    velikosti: ['S', 'M', 'L'],
+    vychoziVelikost: 'M',
+    kostra: { S: 'cislo', M: 'seznam', L: 'seznam' },
+    rozhrani: ['vedeni'],
+    stranky: ['vedeni.finance', 'vedeni.sklad'],
+    opravneni: { vse: ['finance.uctenky_zobrazit', 'sklad.ceny'], nektere: [] },
+    tarif: 'zdarma',
+    nastaveni: [
+      {
+        klic: 'dni',
+        nazev: 'Období',
+        typ: 'vyber',
+        moznosti: [{ id: '30', nazev: '30 dní' }, { id: '90', nazev: '90 dní' }],
+        vychozi: '30',
+      },
+    ],
+    cil: { pohled: 'finance' },
+    pridano: '2026-12-24',
+    stav: 'hotovo',
+  },
 ];

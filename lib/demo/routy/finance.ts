@@ -1,5 +1,5 @@
 // Peníze a doplňky: tržby z pokladny po dnech, finance měsíce, marže,
-// účtenky, nápady, plánovací tabule. Čísla se skládají z uzávěrek ve stavu
+// nápady, plánovací tabule. Čísla se skládají z uzávěrek ve stavu
 // (routy/uzaverky.ts), takže odeslaná uzávěrka změní i přehledy financí.
 
 import { chyba, ok, type Obsluha } from '../typy';
@@ -7,6 +7,7 @@ import { NAZEV_PODNIKU, clen } from '../data/lide';
 import { posunDen } from '../cas';
 import type { DemoStav } from '../stav';
 import { posSouhrn } from './zaklad';
+import { uctenkyDema } from './uctenky';
 import { formatMoney } from '@/lib/money';
 import { czForm } from '@/lib/czech';
 import { MENU } from '../data/menu';
@@ -151,10 +152,10 @@ export const finance: Obsluha = (p, k) => {
         laborTargetPct: 30, mzdySkryte: false,
       },
       guest: { orders: 0, total: 0, offPos: 0, offPosTotal: 0, members: 0, newMembers: 0, couponsRedeemed: 0 },
-      ledger: [
-        { date: posunDen(s.dnes, -2), kind: 'receipt', label: 'Pražírna Pod Věží', amount: 6200, receiptId: 1, photoUrl: null, note: 'Káva na dva týdny' },
-        { date: posunDen(s.dnes, -5), kind: 'receipt', label: 'Makro', amount: 3480, receiptId: 2, photoUrl: null, note: 'Mléko, sirupy, ubrousky' },
-      ],
+      ledger: uctenkyDema(s).filter(u => u.purchaseDate.startsWith(mesic + '-')).sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate) || b.id - a.id).map(u => ({
+        date: u.purchaseDate, kind: 'receipt', label: u.supplier ?? 'Účtenka', amount: u.amount ?? 0, receiptId: u.id, photoUrl: u.photoUrl, note: u.note,
+        category: u.category, supplier: u.supplier, receiptItems: u.items, toStock: u.toStock,
+      })),
       insights: [
         { icon: 'trend', title: 'Tržba roste', text: 'Proti minulému měsíci o 7 %, hlavně díky víkendům.', tone: 'good' },
         { icon: 'coins', title: 'Kasa sedí', text: `Za měsíc rozdíl −${formatMoney(60)} celkem.`, tone: 'info' },
@@ -171,11 +172,6 @@ export const finance: Obsluha = (p, k) => {
       blind: ['Marže u položek bez receptury se nedá spočítat.'], counts: { revenue: 1, products: 0, people: 0, stock: 1, guests: 0 },
     });
   }
-  if (cesta === '/api/receipts') return ok({ receipts: [
-    { id: 2, photoUrl: null, supplier: 'Makro', amount: 3480, note: 'Mléko, sirupy, ubrousky', createdAt: new Date(Date.now() - 5 * 86400000).toISOString(), authorName: clen(1).name },
-    { id: 1, photoUrl: null, supplier: 'Pražírna Pod Věží', amount: 6200, note: 'Káva na dva týdny', createdAt: new Date(Date.now() - 2 * 86400000).toISOString(), authorName: clen(1).name },
-  ] });
-
   if (cesta === '/api/suggestions') {
     return ok({
       isEmployer: s.role === 'vedeni', meId: s.role === 'vedeni' ? 1 : 3,

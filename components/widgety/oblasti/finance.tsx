@@ -47,7 +47,7 @@ import { useT } from '@/lib/i18n/client';
 import { aktualniJazyk } from '@/lib/i18n/stav';
 import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import { pragueDaySafe, pragueToday } from '@/lib/pragueTime';
-import { useMoney } from '../../CurrencyProvider';
+import { useMoney, usePrice } from '../../CurrencyProvider';
 import { Icon } from '../../Icons';
 import { Avatar, BarSpark, Button, Chip, ListRow, Modal, Segmented, Sloupec, Stat, StatRow, type ChipTone } from '../../ui';
 import { zmenaZtrat, type ZtrataInventury } from '@/lib/skladPrehled';
@@ -57,7 +57,8 @@ import { useDataWidgetu } from '../useDataWidgetu';
 import { useNavigace, useSmi } from '../NavigaceKontext';
 import { RadyJakoSeznam, type TonPoznamky } from '../../employer/LiveRevenue';
 import { PrvniRady, SkupinyDoporuceni, vyberDoporuceni } from '../../employer/FinanceAdvice';
-import { NovaUctenka, SeznamUctenek, URL_UCTENEK, vyberUctenky } from '../../employer/ReceiptsPanel';
+import { PRAH_ZDRAZENI_PCT, vyberZdrazilo } from '@/lib/uctenkyPolozky';
+import { NovaUctenka, SeznamUctenek, URL_UCTENEK, denUctenky, urlZdrazilo, vyberUctenky } from '../../employer/ReceiptsPanel';
 
 // ---------------------------------------------------------------------------
 // Měsíc stránky a data /api/finance (sdílí je i FinanceView)
@@ -984,7 +985,7 @@ function Uctenky({ velikost, nahled }: WidgetProps) {
           <Stat label={t('Tento měsíc')} value={money(soucet)} note={t('{n, plural, one {# účtenka} few {# účtenky} other {# účtenek}}', { n: mesicni.length })} />
         ) : (
           <SeznamUctenek uctenky={u} limit={velikost === 'M' ? 5 : 30} sFotkou={velikost === 'L'}
-            smiMazat={velikost === 'L' && !nahled && smi('finance.uctenky_upravit')} />
+            smiUpravit={!nahled && smi('finance.uctenky_upravit')} />
         ))}
       </Widget>
       {smiPridat && (
@@ -993,6 +994,50 @@ function Uctenky({ velikost, nahled }: WidgetProps) {
         </Modal>
       )}
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Zdražilo: poslední nákup proti předchozímu
+// ---------------------------------------------------------------------------
+
+function Zdrazilo({ velikost, nastaveni }: WidgetProps<{ dni: string }>) {
+  const t = useT('widgety');
+  const price = usePrice();
+  const { ok, ceka } = useBrana('finance.zdrazilo', ['finance.uctenky_zobrazit', 'sklad.ceny']);
+  const data = useDataWidgetu(ok ? urlZdrazilo(Number(nastaveni.dni) || 30) : null, vyberZdrazilo);
+  const z = data.data;
+  const radky = z?.radky ?? [];
+  const limit = velikost === 'L' ? 30 : 5;
+  const obdobi = z ? t('Za posledních {n} dní', { n: z.dni }) : '';
+
+  let prazdno: ReactNode | undefined;
+  // „Nic nezdražilo" a „nemáme s čím srovnat" jsou dvě různé věty.
+  if (z && z.porovnano === 0) prazdno = <p className="t-meta text-pretty">{t('Zatím není s čím srovnávat. Připisuj k účtenkám položky a od druhého nákupu tu uvidíš, co zdražilo.')}</p>;
+  else if (z && radky.length === 0) prazdno = <p className="t-meta text-pretty">{t('Za posledních {n} dní nic nezdražilo o víc než {pct} %.', { n: z.dni, pct: PRAH_ZDRAZENI_PCT })}</p>;
+
+  return (
+    <Widget nacteni={ceka ? CEKA : data} kostra={velikost === 'S' ? 'cislo' : 'seznam'} prazdno={prazdno}
+      souhrn={radky.length > 0 && velikost !== 'S' ? `${obdobi} · ${t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}` : undefined}>
+      {radky.length > 0 && (velikost === 'S' ? (
+        <Stat label={obdobi} value={t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}
+          note={t('nejvíc {nazev} o {pct} %', { nazev: radky[0].name, pct: radky[0].pct })} />
+      ) : (
+        <>
+          <ul className="list">
+            {radky.slice(0, limit).map(r => (
+              <ListRow key={r.key} title={r.name}
+                detail={<>
+                  <span className="block tabular-nums">{price(r.stara)} → <span className="font-medium text-[#16181A]">{price(r.nova)}</span> / {r.jednotka}</span>
+                  <span className="block">{[r.novyDodavatel, denUctenky(r.novyDen), t('minule {den}', { den: r.dodavatel && r.dodavatel !== r.novyDodavatel ? `${denUctenky(r.den)} ${r.dodavatel}` : denUctenky(r.den) })].filter(Boolean).join(' · ')}</span>
+                </>}
+                value={<span className="tabular-nums">+{r.pct} %</span>} />
+            ))}
+          </ul>
+          {radky.length > limit && <p className="t-meta mt-2">{t('…a dalších {n}', { n: (radky.length - limit).toLocaleString(LOCALE_PRO_JAZYK[aktualniJazyk()]) })}</p>}
+        </>
+      ))}
+    </Widget>
   );
 }
 
@@ -1007,4 +1052,5 @@ export const KOMPONENTY: Record<string, KomponentaWidgetu> = {
   'finance.postrehy': Postrehy,
   'finance.ztraty': ZtratyWidget,
   'finance.uctenky': Uctenky,
+  'finance.zdrazilo': Zdrazilo,
 };

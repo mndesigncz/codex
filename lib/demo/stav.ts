@@ -10,6 +10,7 @@ import { LIDE, PRACUJICI, KDO_JSEM, clen } from './data/lide';
 import type { RoleDema } from './sceny';
 import { RECEPTURY_DEMA } from './data/menu';
 import type { PolozkaRozlozeni } from '@/lib/widgety/typy';
+import type { PolozkaUctenky } from '@/lib/uctenkyPolozky';
 
 export interface Smena {
   id: number; employeeId: number; date: string; startTime: string; endTime: string; type: string;
@@ -52,6 +53,10 @@ export interface ObjednavkaDemo {
   id: number; supplier: string; items: { name: string; qty: number; unit: string; itemId: number }[];
   totalCost: number | null; status: 'ordered' | 'received' | 'cancelled'; note: string | null; createdAt: string; receivedAt: string | null; createdBy: number;
 }
+export interface UctenkaDemo {
+  id: number; clientKey?: string; photoUrl: string | null; supplier: string | null; amount: number | null; note: string | null;
+  createdAt: string; purchaseDate: string; authorId: number; category: string; items: PolozkaUctenky[]; toStock: boolean;
+}
 export interface BehPostupu {
   id: number; procedureId: number; userId: number; checked: number[]; skipped: number[];
   skipReasons: Record<string, unknown>; startedAt: string; completedAt: string | null; status: 'running' | 'completed';
@@ -82,6 +87,8 @@ export interface DemoStav {
   zpravy: ZpravaChatu[];
   dostupnost: DostupnostDemo[];
   objednavky: ObjednavkaDemo[];
+  /** Účtenky z nákupů — založí se líně (routy/uctenky). */
+  uctenky?: UctenkaDemo[];
   hlaseniSkladu: { id: number; items: { id: number; name: string }[]; note: string | null; status: 'new' | 'done'; authorId: number; createdAt: string }[];
   /** Osobní rozložení ploch, které si člověk v ukázce upravil (stránka → položky). */
   rozlozeni?: Record<string, { polozky: PolozkaRozlozeni[]; verze: number }>;

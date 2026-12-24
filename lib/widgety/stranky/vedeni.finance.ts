@@ -36,13 +36,14 @@ export const STRANKA: DefiniceStranky = {
     'finance.ztraty',
     'finance.marze',
     'finance.uctenky',
+    'finance.zdrazilo',
     'sklad.hodnota_zasob',
     'uzaverky.rozdil_kasy',
     'dochazka.mzdy_za_obdobi',
   ],
   vychozi: {
     // Dashboard Financí: co přišlo (souhrn), jaký den kolik (tržba po dnech za měsíc z hlavičky, dny jdou
-    // rozkliknout), čím se platilo a co se prodávalo, jak to vychází proti mzdám a kam peníze šly; pod tím kniha
+    // rozkliknout), čím se platilo a co se prodávalo, jak to vychází proti mzdám, kam peníze šly a co v nákupu zdražilo; pod tím kniha
     // výdajů. Dlouhé karty se zkrátí a jdou sbalit. Doporučení, živá pokladna,
     // marže, ztráty, hosté a hodnota zásob jsou v galerii widgetů, ne v základu.
     'typ:vedeni': [
@@ -53,6 +54,7 @@ export const STRANKA: DefiniceStranky = {
       { w: 'trzby.top_produkty', s: 'M', o: { obdobi: 'tento_mesic' } },
       { w: 'finance.trzby_vs_mzdy', s: 'S' },
       { w: 'finance.kam_sly_penize', s: 'M' },
+      { w: 'finance.zdrazilo', s: 'M' },
       { w: 'nastroj' },
     ],
     'role:ucetni': [
@@ -62,6 +64,7 @@ export const STRANKA: DefiniceStranky = {
       { w: 'uzaverky.rozdil_kasy', s: 'S' },
       { w: 'finance.uctenky', s: 'M' },
       { w: 'finance.kam_sly_penize', s: 'M' },
+      { w: 'finance.zdrazilo', s: 'M' },
       { w: 'finance.ztraty', s: 'M' },
       { w: 'nastroj' },
     ],
