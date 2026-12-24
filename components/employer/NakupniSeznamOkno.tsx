@@ -406,9 +406,12 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                     const vKosiku = odskrtnute.has(i.id);
                     const kat = ctxKategorie(i, ctx);
                     const obj = objednane.get(i.id);
+                    // Naléhavost zůstává vidět i u objednané položky (ve filtru „Kritické" by jinak řádek neříkal, proč tam je);
+                    // „objednáno" stojí vedle ní.
+                    const chipNalehavosti = <Chip tone={druh === 'critical' ? 'bad' : druh === 'low' ? 'wait' : 'info'} size="sm">{popisChipu(druh, t)}</Chip>;
                     const chip = obj
-                      ? <Chip tone="ok" size="sm" icon="check">{obj.kdy ? t('objednáno {datum}', { datum: new Date(obj.kdy).toLocaleDateString(loc, { day: 'numeric', month: 'numeric' }) }) : t('objednáno')}</Chip>
-                      : <Chip tone={druh === 'critical' ? 'bad' : druh === 'low' ? 'wait' : 'info'} size="sm">{popisChipu(druh, t)}</Chip>;
+                      ? <span className="flex flex-wrap items-center justify-end gap-1.5">{chipNalehavosti}<Chip tone="ok" size="sm" icon="check">{obj.kdy ? t('objednáno {datum}', { datum: new Date(obj.kdy).toLocaleDateString(loc, { day: 'numeric', month: 'numeric' }) }) : t('objednáno')}</Chip></span>
+                      : chipNalehavosti;
                     const meta = [
                       t('zbývá {n} {jednotka}', { n: i.zbyva, jednotka: i.unit ?? '' }),
                       stav.seskupit !== 'kategorie' && kat ? kat : null,

@@ -43,6 +43,9 @@ const pocetObjednat = async (p) => {
   const m = /\((\d+)\)/.exec(txt);
   return m ? Number(m[1]) : null;
 };
+// Kolo 2 (N4): položka, která už je na čekající objednávce (fixtura k69-b3-orders: Ovesné mléko a Kelímky
+// u Makra), nese štítek „objednáno …" a do nové objednávky nejde. Tlačítko proto počítá jen řádky bez něj.
+const noveRadky = (p) => radky(p).evaluateAll(els => els.filter(li => ![...li.querySelectorAll('.chip')].some(c => /objednáno/.test(c.textContent))).length);
 const otevriSeznam = async (p) => {
   // Na počítači je „Nakoupit“ tlačítko v hlavičce, na telefonu je schované v menu „Další akce“.
   const prime = p.getByRole('button', { name: /^Nakoupit \(/ }).first();
@@ -66,7 +69,9 @@ for (const [jm, vp, mobil] of [['desk', { width: 1280, height: 950 }, false], ['
     await okno(p).getByLabel('Hledat v nákupním seznamu').isVisible()
     && await okno(p).getByRole('group', { name: 'Kategorie na seznamu' }).isVisible()
     && await okno(p).getByText('Seskupit', { exact: true }).isVisible());
-  tvrdi(`${jm}: tlačítko objednávky nese počet viditelných položek`, (await pocetObjednat(p)) === celkem, `${await pocetObjednat(p)} × ${celkem}`);
+  const objednane = await radky(p).evaluateAll(els => els.filter(li => [...li.querySelectorAll('.chip')].some(c => /objednáno/.test(c.textContent))).map(li => li.innerText.split('\n')[0]));
+  tvrdi(`${jm}: N4 — položky z čekající objednávky mají štítek „objednáno" (${objednane.join(', ')})`, objednane.length === 2 && objednane.some(x => /Ovesné mléko/.test(x)) && objednane.some(x => /Kelímky/.test(x)), objednane.join(' | '));
+  tvrdi(`${jm}: tlačítko objednávky nese počet viditelných položek, které ještě objednané nejsou`, (await pocetObjednat(p)) === celkem - 2 && (await pocetObjednat(p)) === await noveRadky(p), `${await pocetObjednat(p)} × ${celkem} − 2`);
   // Patička se na telefonu zalamuje; žádné tlačítko nesmí ležet za okrajem obrazovky (dřív bylo levé useknuté).
   // Záložky přepínačů se u okraje posouvají prstem (záměr komponenty), proto se nepočítají.
   const mimo = await okno(p).locator('button').evaluateAll((els, sirka) => els
@@ -83,7 +88,7 @@ for (const [jm, vp, mobil] of [['desk', { width: 1280, height: 950 }, false], ['
   await obaly.click();
   tvrdi(`${jm}: vynechané Obaly zmizí ze seznamu`, await dokud(async () => !(await okno(p).innerText()).includes('Kelímky'), 2000));
   tvrdi(`${jm}: …o jednu položku méně`, (await radky(p).count()) === celkem - 1, `${await radky(p).count()} × ${celkem - 1}`);
-  tvrdi(`${jm}: …a tlačítko objednávky to ví`, (await pocetObjednat(p)) === celkem - 1);
+  tvrdi(`${jm}: …a tlačítko objednávky to ví (počítá viditelné neobjednané)`, (await pocetObjednat(p)) === await noveRadky(p), `${await pocetObjednat(p)} × ${await noveRadky(p)}`);
   tvrdi(`${jm}: okno řekne, kolik filtr skrývá, a nabídne zrušení`, (await okno(p).innerText()).includes('Filtr skrývá 1 položku')
     && await okno(p).getByRole('button', { name: 'Zrušit filtry' }).isVisible());
   tvrdi(`${jm}: vynechaná kategorie zůstává v nabídce, jde ji vrátit`, (await obaly.getAttribute('aria-pressed')) === 'false');
@@ -125,7 +130,8 @@ for (const [jm, vp, mobil] of [['desk', { width: 1280, height: 950 }, false], ['
   tvrdi(`${jm}: jen kritické — každý řádek má štítek „kriticky“`, await dokud(async () => {
     const n = await radky(p).count();
     const chips = await okno(p).locator('ul.list .chip').allInnerTexts();
-    return n >= 1 && n < celkem && chips.every(c => /kriticky/i.test(c));
+    const kriticke = await radky(p).evaluateAll(els => els.every(li => [...li.querySelectorAll('.chip')].some(c => /kriticky/i.test(c.textContent))));
+    return n >= 1 && n < celkem && kriticke && chips.every(c => /kriticky|objednáno/i.test(c));
   }, 2000));
   await okno(p).getByRole('tab', { name: /^Vše/ }).click();
   await dokud(async () => (await radky(p).count()) === celkem, 2000);

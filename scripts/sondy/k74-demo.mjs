@@ -199,7 +199,14 @@ const bezPretecni = (p) => p.evaluate(() => document.documentElement.scrollWidth
   tvrdi('D4 návrh je po vygenerování vidět bez scrollování', await p.getByText('Navržený rozvrh').evaluate(el => el.getBoundingClientRect().top < innerHeight));
   const navrh = await p.locator('main').innerText();
   const m = /(\d+) navržen/.exec(navrh);
-  tvrdi('D4 návrh nese směny (skutečný algoritmus, ne prázdný)', !!m && Number(m[1]) > 20, m?.[0] ?? 'bez počtu');
+  // Generátor navrhuje až od zítřka (odpracované dny nepřepisuje), takže počet závisí na tom,
+  // kolik dnů měsíce zbývá: každý zbývající den musí dostat aspoň jednu směnu.
+  const zbyva = await p.evaluate(() => {
+    const dnes = String(window.__demoStav().dnes).slice(0, 10);
+    const [r, mm, d] = dnes.split('-').map(Number);
+    return new Date(Date.UTC(r, mm, 0)).getUTCDate() - d;
+  });
+  tvrdi('D4 návrh nese směny na každý zbývající den měsíce (skutečný algoritmus, ne prázdný)', !!m && Number(m[1]) >= Math.max(1, zbyva), `${m?.[0] ?? 'bez počtu'}, zbývá ${zbyva} dnů`);
   const pred = await p.evaluate(() => window.__demoStav().smeny.length);
   await p.getByRole('button', { name: 'Uložit a publikovat' }).click();
   // Přepsání uložených směn se ještě zeptá: potvrdit.
