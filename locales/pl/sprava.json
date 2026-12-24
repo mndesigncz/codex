@@ -3269,5 +3269,7 @@
   "Po uložení se ze skladu odebere, co účtenka naskladnila.": "Po zapisaniu z magazynu zniknie to, co dodał ten paragon.",
   "Po uložení se přičtou všechny položky.": "Po zapisaniu dodane zostaną wszystkie pozycje.",
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Dodane zostanie tylko to, co prowadzimy w magazynie ({n} z {celkem}).",
-  "bez ceny|uctenka": "bez ceny"
+  "bez ceny|uctenka": "bez ceny",
+  "Nová účtenka": "Nowy paragon",
+  "Vyfoť ji a připiš, kde a za kolik": "Zrób zdjęcie i dopisz, gdzie i za ile"
 }

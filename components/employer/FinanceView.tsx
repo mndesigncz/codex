@@ -38,7 +38,7 @@ import {
 import { aktualniJazyk } from '@/lib/i18n/stav';
 import { okJson } from '@/lib/api';
 import { otevriDen } from '@/lib/denUdalost';
-import { popiskyKategorii } from './ReceiptsPanel';
+import { NovaUctenka, popiskyKategorii } from './ReceiptsPanel';
 import { DetailUctenky } from './uctenka/DetailUctenky';
 import PevneNaklady from '../settings/PevneNaklady';
 import { obnovDataWidgetu } from '../widgety/useDataWidgetu';
@@ -388,6 +388,7 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
   const setFiltr = (f: Filtr) => { setFiltrStav(f); if (f !== 'receipt') setKategorie(null); };
   // Účetní se ptá „kolik jsme loni dali Moninu" — klikat se přes celý měsíc je zdlouhavé.
   const [q, setQ] = useState('');
+  const [nova, setNova] = useState(false);
   const [otevreny, setDetail] = useState<RadekKnihy | null>(null);
   const [toast, setToast] = useState<{ text: string; ton?: 'bad'; id: number } | null>(null);
   const hlaska = (text: string, ton?: 'bad') => setToast({ text, ton, id: Date.now() });
@@ -449,7 +450,8 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
         <ListRow as="div" chevron={false}
           lead={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${druh.tecka}`} />}
           title={r.label}
-          meta={[kratce(r.date), druh.label, r.kind === 'receipt' && r.category ? popiskyKat[r.category] : null,
+          // S rozpisem položek slovo „Účtenka" vypadne (řekne to tečka i kategorie), jinak by se počet na telefonu uřízl.
+          meta={[kratce(r.date), r.kind === 'receipt' && r.category && r.receiptItems?.length ? null : druh.label, r.kind === 'receipt' && r.category ? popiskyKat[r.category] : null,
             r.receiptItems?.length ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: r.receiptItems.length }) : null, r.note, r.photoUrl ? t('s fotkou') : null].filter(Boolean).join(' · ')}
           value={<span className="tabular-nums">−{money(r.amount)}</span>}
           // Výdaj z kasy patří k uzávěrce dne: klepnutí otevře celý den (Finance dne) jako řádek
@@ -464,7 +466,8 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
       : `${vybrane.length.toLocaleString(loc)}${vybrane.length !== kniha.length ? ` ${t('z {n}', { n: kniha.length.toLocaleString(loc) })}` : ''} · ${t('celkem {castka}', { castka: money(soucet) })}`;
 
   return (
-    <Section id="finance-vydaje" title={podleDodavatelu ? t('Výdaje podle dodavatele') : t('Výdaje')} hint={hintSekce}>
+    <Section id="finance-vydaje" title={podleDodavatelu ? t('Výdaje podle dodavatele') : t('Výdaje')} hint={hintSekce}
+      action={smi('finance.uctenky_pridat') ? <Button variant="secondary" icon="plus" onClick={() => setNova(true)}>{t('Nová účtenka')}</Button> : undefined}>
       {!podleDodavatelu && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           <SearchField className="min-w-0 sm:w-64" value={q} onChange={setQ}
@@ -535,6 +538,9 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
             date: detail.date, category: detail.category ?? null, items: detail.receiptItems ?? [], toStock: detail.toStock === true,
           }} />
         )}
+      </Modal>
+      <Modal open={nova} onClose={() => setNova(false)} size="md" title={t('Nová účtenka')} subtitle={t('Vyfoť ji a připiš, kde a za kolik')}>
+        <NovaUctenka onUlozeno={text => { setNova(false); hlaska(text); }} />
       </Modal>
       {toast && <Toast key={toast.id} id={toast.id} message={toast.text} tone={toast.ton} onClose={() => setToast(null)} />}
     </Section>

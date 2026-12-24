@@ -1018,7 +1018,7 @@ function Zdrazilo({ velikost, nastaveni }: WidgetProps<{ dni: string }>) {
 
   return (
     <Widget nacteni={ceka ? CEKA : data} kostra={velikost === 'S' ? 'cislo' : 'seznam'} prazdno={prazdno}
-      souhrn={radky.length > 0 && velikost !== 'S' ? `${obdobi} · ${t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}` : undefined}>
+      souhrn={radky.length > 0 && velikost !== 'S' ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length }) : undefined}>
       {radky.length > 0 && (velikost === 'S' ? (
         <Stat label={obdobi} value={t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: radky.length })}
           note={t('nejvíc {nazev} o {pct} %', { nazev: radky[0].name, pct: radky[0].pct })} />

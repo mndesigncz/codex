@@ -3269,5 +3269,7 @@
   "Po uložení se ze skladu odebere, co účtenka naskladnila.": "Beim Speichern wird aus dem Lager genommen, was der Beleg eingebucht hat.",
   "Po uložení se přičtou všechny položky.": "Beim Speichern werden alle Posten eingebucht.",
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Eingebucht wird nur, was wir im Lager führen ({n} von {celkem}).",
-  "bez ceny|uctenka": "ohne Preis"
+  "bez ceny|uctenka": "ohne Preis",
+  "Nová účtenka": "Neuer Beleg",
+  "Vyfoť ji a připiš, kde a za kolik": "Fotografiere ihn und gib an, wo und für wie viel"
 }

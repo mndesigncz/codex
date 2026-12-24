@@ -112,7 +112,7 @@ export const urlZdrazilo = (dni: number) => `/api/receipts/zdrazilo?dni=${dni}`;
  * obnoví sám. Fotka se zmenší v prohlížeči a nahraje hned po výběru, aby
  * uložení nečekalo na síť dvakrát.
  */
-export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
+export function NovaUctenka({ onUlozeno }: { onUlozeno?: (hlaska: string) => void }) {
   const t = useT('sprava');
   const symbol = useSymbol();
   const navrhy = useNavrhy();
@@ -191,11 +191,12 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
       setPhotoUrl(null); setObchod(''); setCastka(''); setCastkaRucne(false); setPoznamka(''); setDatum(dnes); setKategorie(VYCHOZI_KATEGORIE_UCTENKY);
       setRadky([]); setNaSklad(false); setUkazChyby(false); setKlic(novyKlic());
       const nedoslo: string[] = Array.isArray(d?.stock?.neuplne) ? d.stock.neuplne : [];
-      setHotovo(nedoslo.length ? t('Účtenka uložena, ale do skladu se nepřičetlo: {polozky}.', { polozky: nedoslo.join(', ') })
-        : doSkladu ? t('Účtenka uložena a zboží je ve skladu.') : t('Účtenka uložena.'));
+      const hlaska = nedoslo.length ? t('Účtenka uložena, ale do skladu se nepřičetlo: {polozky}.', { polozky: nedoslo.join(', ') })
+        : doSkladu ? t('Účtenka uložena a zboží je ve skladu.') : t('Účtenka uložena.');
+      setHotovo(hlaska);
       // Kniha výdajů a souhrn měsíce nákupu (podle data nákupu, ne nafocení) se načtou znovu.
       obnovUctenky(den);
-      if (!nedoslo.length) onUlozeno?.();
+      if (!nedoslo.length) onUlozeno?.(hlaska);
     } catch (e) { setChyba(apiMessage(e, t('Uložení se nepodařilo.'))); }
     setUkladam(false);
   };

@@ -118,7 +118,7 @@ export function DetailUctenky({ uctenka: u, smiUpravit, onSmazano, onHlaska }: {
         </a>
       ) : <p className="t-meta">{t('Účtenka je bez fotky.')}</p>}
 
-      {smiUpravit && <Button variant="ghost" icon="trash" className="text-[var(--bad-ink)]" onClick={() => setMazani(true)}>{t('Smazat účtenku')}</Button>}
+      {smiUpravit && <Button variant="ghost" block icon="trash" onClick={() => setMazani(true)}>{t('Smazat účtenku')}</Button>}
       {mazani && <SmazatUctenku u={u} smiSklad={navrhy.data?.smiSklad === true} onZavrit={() => setMazani(false)} onSmazano={onSmazano} onHlaska={onHlaska} />}
     </div>
   );

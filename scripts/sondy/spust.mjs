@@ -175,6 +175,8 @@ export const ZELENE = [
   'k84-uzaverky',
   'k84-tym',
   'k84-finance',
+  // účtenky s položkami: našeptávač, součet, zdražení, sklad jen jednou, úprava, smazání
+  'uctenky-polozky',
   'k85-navic-z',
   'k85-navic-ved',
   'k86-tresty-z',

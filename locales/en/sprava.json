@@ -3269,5 +3269,7 @@
   "Po uložení se ze skladu odebere, co účtenka naskladnila.": "When you save, everything this receipt added is removed from stock.",
   "Po uložení se přičtou všechny položky.": "All items are added when you save.",
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Only what we keep in stock is added ({n} of {celkem}).",
-  "bez ceny|uctenka": "no price"
+  "bez ceny|uctenka": "no price",
+  "Nová účtenka": "New receipt",
+  "Vyfoť ji a připiš, kde a za kolik": "Snap it and add where and for how much"
 }

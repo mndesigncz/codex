@@ -3269,5 +3269,7 @@
   "Po uložení se ze skladu odebere, co účtenka naskladnila.": "Po uložení sa zo skladu odoberie, čo účtenka naskladnila.",
   "Po uložení se přičtou všechny položky.": "Po uložení sa pripočítajú všetky položky.",
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Pripočíta sa len to, čo vedieme na sklade ({n} z {celkem}).",
-  "bez ceny|uctenka": "bez ceny"
+  "bez ceny|uctenka": "bez ceny",
+  "Nová účtenka": "Nová účtenka",
+  "Vyfoť ji a připiš, kde a za kolik": "Odfoť ju a pripíš, kde a za koľko"
 }

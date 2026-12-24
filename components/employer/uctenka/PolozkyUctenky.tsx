@@ -7,7 +7,7 @@
 // Stejný kus používá nová účtenka i úprava v detailu. Enter vede dál: název →
 // množství → cena → nový řádek, takže papír jde opsat bez myši.
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { usePrice, useSymbol } from '../../CurrencyProvider';
 import { Button, Input, Naseptavac, Select, SwitchRow } from '../../ui';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
@@ -28,7 +28,7 @@ export const textZdrazeni = (t: PrekladFn, z: Zdrazeni) => t('o {pct} % dražš�
 
 export function PolozkyUctenky({ radky, onZmena, castka, onPouzitSoucet, den, uctenkaId = null, navrhy, naSklad, onNaSklad, bylaNaSkladu = false, ukazChyby, autoFocus = false }: {
   radky: RadekFormulare[];
-  onZmena: (radky: RadekFormulare[]) => void;
+  onZmena: Dispatch<SetStateAction<RadekFormulare[]>>;
   /** Částka účtenky z formuláře; null = nevyplněná. */
   castka: number | null;
   onPouzitSoucet: () => void;
@@ -54,16 +54,21 @@ export function PolozkyUctenky({ radky, onZmena, castka, onPouzitSoucet, den, uc
   const smiSklad = navrhy?.smiSklad === true;
   const cislo = (n: number) => n.toLocaleString(loc, { maximumFractionDigits: 3 });
 
-  const zmen = (key: string, uprav: (r: RadekFormulare) => RadekFormulare) => onZmena(radky.map(r => (r.key === key ? uprav(r) : r)));
+  const zmen = (key: string, uprav: (r: RadekFormulare) => RadekFormulare) => onZmena(rs => rs.map(r => (r.key === key ? uprav(r) : r)));
   const na = (key: string, pole: 'mnozstvi' | 'cena') => {
     const el = obal.current?.querySelector<HTMLInputElement>(`[data-radek="${key}"] [data-pole="${pole}"]`);
     el?.focus(); el?.select();
   };
+  /** Po výběru návrhu kurzor do množství, ale jen když člověk mezitím neklepl jinam (na pomalém telefonu by se cena psala do množství). */
+  const poVyberu = (key: string) => requestAnimationFrame(() => {
+    const nazev = obal.current?.querySelector(`[data-radek="${key}"] input`);
+    if (document.activeElement === nazev || document.activeElement === document.body) na(key, 'mnozstvi');
+  });
   const pridej = () => {
     if (radky.length >= MAX_POLOZEK_UCTENKY) return;
     const r = novyRadek();
     setNovy(r.key);
-    onZmena([...radky, r]);
+    onZmena(rs => [...rs, r]);
   };
   const dalsi = (key: string) => {
     const i = radky.findIndex(r => r.key === key);
@@ -103,13 +108,13 @@ export function PolozkyUctenky({ radky, onZmena, castka, onPouzitSoucet, den, uc
                   enterKeyHint="next"
                   navrhy={(r.itemId != null ? [] : hledejNavrhy(polozky, r.name)).map(x => ({ klic: x.key, nazev: x.name, popis: popisNavrhu(x), hodnota: x }))}
                   onChange={name => { psano.current.add(r.key); zmen(r.key, x => ({ ...x, name, itemId: null, ...(x.cenaRucne ? {} : { price: '' }) })); }}
-                  onVyber={v => { psano.current.delete(r.key); zmen(r.key, x => radekZNavrhu(x, v.hodnota, den)); requestAnimationFrame(() => na(r.key, 'mnozstvi')); }}
+                  onVyber={v => { psano.current.delete(r.key); zmen(r.key, x => radekZNavrhu(x, v.hodnota, den)); poVyberu(r.key); }}
                   onEnter={() => na(r.key, 'mnozstvi')}
                   // Celý název napsaný rukou je tatáž věc, i když na návrh nikdo neklepl.
                   onBlur={() => { if (psano.current.delete(r.key) && n && r.itemId == null) zmen(r.key, x => radekZNavrhu(x, n, den)); }} />
                 <Button type="button" variant="ghost" iconOnly icon="close" disabled={zamceno} className="shrink-0"
                   aria-label={r.name.trim() ? t('Odebrat {nazev}', { nazev: r.name.trim() }) : t('Odebrat řádek {n}', { n: poradi })}
-                  onClick={() => onZmena(radky.filter(x => x.key !== r.key))} />
+                  onClick={() => onZmena(rs => rs.filter(x => x.key !== r.key))} />
               </div>
               <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,6fr)] gap-2">
                 <Input data-pole="mnozstvi" className="tabular-nums" inputMode="decimal" enterKeyHint="next" value={r.qty} disabled={zamceno} aria-invalid={chyba?.mnozstvi || undefined}
