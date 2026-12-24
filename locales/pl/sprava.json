@@ -3222,5 +3222,7 @@
   "např.": "np.",
   "{n, plural, one {Jedna cena se v menu liší od pokladny} few {# ceny se v menu liší od pokladny} other {# cen se v menu liší od pokladny}}": "{n, plural, one {Jedna cena w menu różni się od kasy} few {# ceny w menu różnią się od kasy} many {# cen w menu różni się od kasy} other {# cen w menu różni się od kasy}}",
   "Doplnit do menu": "Uzupełnij menu",
-  "Doplnit smí jen ten, kdo smí upravovat menu.": "Uzupełnić może tylko osoba, która może edytować menu."
+  "Doplnit smí jen ten, kdo smí upravovat menu.": "Uzupełnić może tylko osoba, która może edytować menu.",
+  "Každá položka ve své jednotce: {jednotky}.": "Każda pozycja w swojej jednostce: {jednotky}.",
+  "Profil": "Profil"
 }

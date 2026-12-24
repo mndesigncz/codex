@@ -1375,6 +1375,8 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
       {showBulk && (
         <BulkEditModal
           count={selected.size}
+          vybrane={items.filter(i => selected.has(i.id))}
+          pk={pk}
           categories={categories}
           symbol={symbol}
           smiCenu={ma('sklad.ceny_upravit')}
@@ -1514,8 +1516,11 @@ const bulkFields = (t: PrekladFn): { key: string; label: string; kind: 'text' | 
   { key: 'supplierUrl', label: t('Odkaz na objednání'), kind: 'url' },
 ];
 
-function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }: {
+function BulkEditModal({ count, vybrane, pk, categories, symbol, smiCenu, onClose, onApply }: {
   count: number;
+  /** Vybrané položky a balení jejich kategorií — podle nich se u čísel ukáže jednotka. */
+  vybrane: Item[];
+  pk: PackagingLookup;
   categories: Category[];
   symbol: string;
   smiCenu: boolean;
@@ -1531,6 +1536,19 @@ function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }:
   const chosen = pole.filter(f => on[f.key]);
 
   const [chyba, setChyba] = useState<string | null>(null);
+
+  // Jednotky, ve kterých se číslo zapíše (stejné pravidlo jako formulář položky); nová jednotka
+  // a kategorie z tohohle okna platí hned. Jedna společná stojí v poli, různé vypíše věta pod ním.
+  const jednotkyPole = (klic: string): string[] => {
+    if (klic === 'unitCost') return [symbol];
+    const novaKat = on.categoryId && values.categoryId ? Number(values.categoryId) : null;
+    const j = vybrane.map(i => {
+      const baleni = pk(novaKat ? { categoryId: novaKat } : i);
+      const v = vedeniPolozky({ ...i, unit: on.unit ? values.unit : i.unit }, baleni);
+      return klic === 'packageSize' ? (v.baleni?.jednotka ?? String(i.contentUnit || baleni?.contentUnit || '').trim()) : v.prahyV;
+    });
+    return [...new Set(j.filter(Boolean))];
+  };
 
   const apply = async () => {
     const patch: Record<string, any> = {};
@@ -1593,21 +1611,23 @@ function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }:
                         <option key={c.id} value={String(c.id)}>{' '.repeat(depth * 2)}{c.name}{c.zOrganizace ? ` · ${t('z organizace')}` : ''}</option>
                       ))}
                     </select>
-                  ) : f.kind === 'multiline' ? (
+                  ) : f.kind === 'number' ? (() => {
+                    const j = jednotkyPole(f.key);
+                    return <>
+                      <PoleMnozstvi id={id} ariaLabel={j.length === 1 ? `${f.label} (${j[0]})` : f.label} desetinne zarovnat="left"
+                        value={values[f.key] ?? ''} onChange={x => setValues(v => ({ ...v, [f.key]: x }))}
+                        jednotka={j.length === 1 ? j[0] : undefined} />
+                      {j.length > 1 && <p className="t-meta mt-1.5 text-pretty">{t('Každá položka ve své jednotce: {jednotky}.', { jednotky: j.join(', ') })}</p>}
+                    </>;
+                  })() : f.kind === 'multiline' ? (
                     <textarea id={id} aria-label={f.label} rows={2} value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                       placeholder={t('Prázdné pole popis smaže')}
                       className={`${inputClass} resize-none`} />
                   ) : (
-                    <div className="relative">
-                      <input id={id} aria-label={f.label} type={f.kind === 'url' ? 'url' : 'text'}
-                        inputMode={f.kind === 'number' ? 'decimal' : undefined}
-                        value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
-                        placeholder={f.kind === 'text' || f.kind === 'url' ? t('Prázdné pole hodnotu smaže') : ''}
-                        className={`${inputClass} ${f.key === 'unitCost' ? 'pr-12' : ''}`} />
-                      {f.key === 'unitCost' && (
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-black/55">{symbol}</span>
-                      )}
-                    </div>
+                    <input id={id} aria-label={f.label} type={f.kind === 'url' ? 'url' : 'text'}
+                      value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
+                      placeholder={t('Prázdné pole hodnotu smaže')}
+                      className={inputClass} />
                   )}
                 </div>
               )}
