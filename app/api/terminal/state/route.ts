@@ -30,6 +30,8 @@ export async function GET(req: Request) {
     settings: {
       teamName: n.nazev, currency: n.mena, vatPayer: n.vatPayer, cashRounding: n.cashRounding,
       qrReady: !!ibanZVstupu(n.payIban), receiptFooter: n.receiptFooter,
+      // Tisk: šířka papíru účtenek a bonů, nabídka tisku bonu po odeslání, časová zóna podniku (datum na papíře).
+      receiptWidth: n.receiptWidth, bonPrint: n.bonPrint, timeZone: n.timeZone,
       // Zapnuté způsoby platby a jejich názvy (F7); hotově je vždy první.
       payMethods: n.payMethods.filter(m => m.enabled).map(m => ({ key: m.key, label: m.label })),
     },

@@ -171,6 +171,8 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'terminal.sloucen_ucet': 'Účty sloučeny v Terminálu',
   'terminal.z_report': 'Směna uzavřena (Z report) v Terminálu',
   'terminal.rozdeleni_polozky': 'Položka rozdělena na díly v Terminálu',
+  'terminal.uctenka_email': 'Účtenka z Terminálu poslána hostovi e-mailem',
+  'terminal.tisk_nastaveni': 'Nastavení tisku účtenek a bonů v Terminálu',
   'menu.polozka_pridana': 'Položka přidána do menu z Terminálu',
   'terminal.schvaleni': 'Schválení vedoucím v Terminálu',
   'terminal.schvaleni_vydano': 'Vedoucí schválil akci PINem v Terminálu',

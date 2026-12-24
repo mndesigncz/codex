@@ -82,7 +82,8 @@ async function tok(sirka, vyska, hm) {
   const v = `${sirka}×${vyska}`;
   tvrdi(`M1 ${v}: otevře se plán stolů, ne Směna`, await stul(p, 'Pódium 1').isVisible() && await p.getByRole('heading', { name: 'Směna' }).count() === 0);
   tvrdi(`M1 ${v}: bez záložek a odhlášení tabletu`, await p.getByRole('button', { name: /Odhlásit|Úkoly|Sklad/ }).count() === 0);
-  tvrdi(`M1 ${v}: Zpět do aplikace vede na směny`, await p.getByRole('link', { name: 'Zpět do aplikace' }).getAttribute('href') === '/employee/shifts');
+  // V ukázce vede zpět do ukázky zaměstnance, ne na skutečné přihlášení (nález D1); naostro na /employee/shifts.
+  tvrdi(`M1 ${v}: Zpět do aplikace vede na směny (v ukázce do ukázky)`, await p.getByRole('link', { name: 'Zpět do aplikace' }).getAttribute('href') === '/demo?scena=rozvrh&role=zamestnanec');
   tvrdi(`M2 ${v}: Nový účet je celý vidět`, await vidimCely(p.getByRole('button', { name: 'Nový účet' })));
   await foto(p, `plan-${sirka}`);
   await mereni(p, `${v} plán`);

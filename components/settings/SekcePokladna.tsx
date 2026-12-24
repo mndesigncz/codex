@@ -33,6 +33,8 @@ interface NastaveniTerminalu {
   posMode: string; zdroj: ZdrojVolba; partnerConnected: boolean;
   payIban: string | null; payAccountName: string | null; vatPayer: boolean; cashRounding: string;
   receiptFooter: string | null; eetEnabled: boolean; eetProvozovna: string | null; eetPokladna: string | null;
+  /** Tisk: šířka papíru účtenek a bonů ('80' | '58' | 'a5' | 'a4') a nabídka tisku bonu po odeslání objednávky. */
+  receiptWidth?: string; bonPrint?: boolean;
   terminalBoardId: number | null; effectiveBoard: { id: number; name: string; currency?: string } | null;
   ico: string | null; dic: string | null;
 }
@@ -243,6 +245,9 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
               <SwitchRow title={t('Jsem plátce DPH')} checked={data.vatPayer} disabled={ukladam}
                 hint={t('Neplátce DPH sazby v menu nevyplňuje a účtenka DPH neuvádí. Zapni to jen jako plátce, u položek menu pak půjde zvolit sazba.')}
                 onChange={v => void uloz({ vatPayer: v }, v ? t('Terminál počítá s DPH.') : t('Terminál počítá bez DPH.'))} />
+              <SwitchRow title={t('Po odeslání objednávky nabídnout tisk bonu')} checked={data.bonPrint === true} disabled={ukladam}
+                hint={t('Pro bar nebo kuchyň bez obrazovky stanice. Po „Odeslat“ se na účtu objeví tlačítko Vytisknout bon; z obrazovky stanice jde bon vytisknout vždy.')}
+                onChange={v => void uloz({ bonPrint: v }, v ? t('Po odeslání se nabídne tisk bonu.') : t('Tisk bonu se po odeslání nenabízí.'))} />
             </ul>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field id="pok-zaokr" label={t('Zaokrouhlení hotovosti')} hint={t('Zaokrouhluje se jen platba hotově; QR Platba a spropitné ne.')}>
@@ -252,6 +257,15 @@ export default function SekcePokladna({ partner }: { partner: ReactNode }) {
                   <option value="up">{t('Vždy nahoru')}</option>
                   <option value="down">{t('Vždy dolů')}</option>
                   <option value="none">{t('Bez zaokrouhlení')}</option>
+                </Select>
+              </Field>
+              <Field id="pok-papir" label={t('Papír pro tisk účtenek a bonů')} hint={t('Tiskne se přes prohlížeč na tiskárnu připojenou k tabletu nebo počítači. Účtenka i bon se přizpůsobí šířce papíru.')}>
+                <Select id="pok-papir" value={data.receiptWidth ?? '80'} disabled={ukladam}
+                  onChange={e => void uloz({ receiptWidth: e.target.value }, t('Papír pro tisk je uložený.'))}>
+                  <option value="80">{t('Páska 80 mm (výchozí)')}</option>
+                  <option value="58">{t('Páska 58 mm')}</option>
+                  <option value="a5">{t('List A5')}</option>
+                  <option value="a4">{t('List A4')}</option>
                 </Select>
               </Field>
               <Field id="pok-menu" label={t('Menu, které se prodává')} hint={t('Výchozí je menu z klientské sekce. Položky se na dlaždice berou odtud.')}>

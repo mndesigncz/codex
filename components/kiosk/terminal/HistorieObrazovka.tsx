@@ -15,6 +15,7 @@ import type { TerminalSnap, terminalStore } from '@/lib/terminalStore';
 import { QrKod } from './QrKod';
 import { IKONA_METODY } from './terminalUi';
 import { Volba } from './spolecne';
+import { PoslatUctenku, useTisk } from './Tisk';
 
 interface Radek extends Omit<TUcet, 'items'> { itemCount?: number }
 
@@ -94,6 +95,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
   const [duvod, setDuvod] = useState('');
   const [cekam, setCekam] = useState(false);
   const can = snap.stav!.can;
+  const tisk = useTisk(snap, store);
   useEffect(() => {
     setBill(null); setOdkaz(null); setChyba(''); setKrok('detail'); setDuvod('');
     if (!radek) return;
@@ -145,6 +147,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
       subtitle={`${nazevUctu(radek, t('Rychlý účet'))}${vracen ? ` · ${t('Vráceno')}` : ''}`}
       footer={<>
         <Button variant="secondary" size="lg" onClick={onClose}>{t('Zavřít')}</Button>
+        <Button variant="secondary" size="lg" icon="print" loading={tisk.tisknu} disabled={!bill} onClick={() => { if (bill) void tisk.uctenka(bill, odkaz); }}>{t('Vytisknout')}</Button>
         {!vracen && <Button variant="secondary" size="lg" icon="undo" disabled={!can.storno || !bill} onClick={() => setKrok('otevrit')}>{t('Znovu otevřít')}</Button>}
         {!vracen && <Button variant="danger" size="lg" icon="trash" disabled={!can.storno || !bill} onClick={() => setKrok('vratit')}>{t('Vrátit')}</Button>}
       </>}>
@@ -167,6 +170,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
               <div className="flex justify-between items-baseline"><dt className="font-semibold">{t('Celkem')}</dt><dd className="text-2xl font-bold">{price(celkem)}</dd></div>
             </dl>
             {!can.storno && !vracen && <p className="t-meta">{t('Vrátit nebo znovu otevřít účet smí obsluha s oprávněním ke stornu.')}</p>}
+            {odkaz && <PoslatUctenku billUid={bill.uid} store={store} offline={snap.offline} className="pt-2 border-t border-[var(--surface-line)]" />}
           </div>
           {odkaz && (
             <div className="w-44 text-center space-y-1 mx-auto">

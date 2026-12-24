@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { odhlasit } from '@/lib/odhlaseni';
 import { Icon, LogoMark } from '../Icons';
@@ -12,7 +11,8 @@ import KioskInventory, { type PredaniSkladuTabletu } from './KioskInventory';
 import KioskNastaveni from './KioskNastaveni';
 import KioskTasks from './KioskTasks';
 import TerminalTab from './terminal/TerminalTab';
-import { MimoSmenuNaMobilu } from './terminal/ZamekTerminalu';
+import { MimoSmenuNaMobilu, OdkazDomu } from './terminal/ZamekTerminalu';
+import { jeCestaDema } from '@/lib/demo/cesta';
 import { useTerminalStav } from './terminal/useTerminal';
 import Procedures from '../procedures/Procedures';
 import Guides from '../Guides';
@@ -140,7 +140,9 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
   const { active, onShift, selectPerson, requireActive } = useKioskShift();
   const [tab, setTab] = useState<IdZalozky>(mobile ? 'terminal' : 'shift');
   const router = useRouter();
-  const domu = user.role === 'employer' ? '/employer/overview' : '/employee/shifts';
+  // D1: v ukázce (/demo) vede „zpět do aplikace“ do ukázky zaměstnance, ne na skutečnou aplikaci za přihlášením.
+  const vDemu = typeof window !== 'undefined' && jeCestaDema(window.location.pathname);
+  const domu = vDemu ? '/demo?scena=rozvrh&role=zamestnanec' : user.role === 'employer' ? '/employer/overview' : '/employee/shifts';
   // Terminál při otevřeném účtu zabere celou obrazovku (hlavička a záložky tabletu zmizí, ať je víc místa na dlaždice).
   const [terminalCela, setTerminalCela] = useState(false);
   const cela = tab === 'terminal' && terminalCela;
@@ -278,8 +280,8 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
           a hodiny se zalomí pod ni. */}
       {mobile && !cela && (
         <header className="flex items-center gap-1 -ml-2">
-          <Link href={domu} prefetch={false} aria-label={t('Zpět do aplikace')} title={t('Zpět do aplikace')}
-            className="h-12 w-12 shrink-0 rounded-full grid place-items-center transition active:scale-[0.95] hover:bg-black/[0.05]"><Icon name="chevronLeft" size={24} /></Link>
+          <OdkazDomu href={domu} aria-label={t('Zpět do aplikace')} title={t('Zpět do aplikace')}
+            className="h-12 w-12 shrink-0 rounded-full grid place-items-center transition active:scale-[0.95] hover:bg-black/[0.05]"><Icon name="chevronLeft" size={24} /></OdkazDomu>
           <p aria-hidden className="flex-1 min-w-0 truncate text-[22px] font-bold tracking-tight text-[#16181A]">{t('Terminál')}</p>
           <span className="min-w-0 truncate text-sm text-black/60">{user.name}</span>
         </header>

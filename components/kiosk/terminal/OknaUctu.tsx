@@ -10,6 +10,7 @@ import { ApiError, okJson, apiMessage } from '@/lib/api';
 import { rozpoznejKod } from '@/lib/ctecka';
 import { aktivniPolozky, nazevUctu, novyUuid, type TUcet, type TPrava, type StavStolu } from '@/lib/terminalKlient';
 import { naHalere, naKoruny, radekCelkem } from '@/lib/terminalUcet';
+import { ztlumKlepnuti } from './spolecne';
 import { Stepper } from './Stepper';
 
 // ---------------------------------------------------------------------------
@@ -133,6 +134,7 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
         </dl>
         <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button>
         <Button variant="primary" disabled={!hotovo} onClick={() => {
+          ztlumKlepnuti();
           onPotvrdit({ rezim, vyber: vybrano.map(r => ({ uid: r.uid, qty: qty[r.uid] })), celyUcet, cil: rezim === 'rozdel' ? { druh: 'novy' } : cil! });
         }}>{rezim === 'rozdel' ? t('Rozdělit · {castka}', { castka: price(soucet) }) : celyUcet && cil?.druh === 'ucet' ? t('Sloučit účty · {castka}', { castka: price(soucet) }) : t('Přesunout · {castka}', { castka: price(soucet) })}</Button>
       </>}>

@@ -455,7 +455,7 @@ export function KioskShiftProvider({ children, soloId }: { children: React.React
     <Ctx.Provider value={value}>
       {/* Pás nahoře při výpadku (role=status, ať ho odečítač ohlásí): co se stane s píchnutím a kolik jich čeká. */}
       {offline && (
-        <p role="status" data-offline-pas className="note note-wait flex items-center gap-2 mb-3">
+        <p role="status" data-offline-pas data-ceka={fronta.length} className="note note-wait flex items-center gap-2 mb-3">
           <Icon name="warning" size={16} className="shrink-0" />
           <span className="text-pretty">
             {t('Bez internetu — píchnutí se uloží a odešlou samy.')}

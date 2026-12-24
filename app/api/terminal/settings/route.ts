@@ -1,7 +1,8 @@
 // Terminál: nastavení podniku (terminal.nastavit).
 //   GET
 //   PUT { posMode?, payIban?, payAccountName?, vatPayer?, cashRounding?, receiptFooter?, terminalBoardId?,
-//         eetEnabled?, eetProvozovna?, eetPokladna?, payMethods? }
+//         eetEnabled?, eetProvozovna?, eetPokladna?, payMethods?, receiptWidth?, bonPrint? }
+// receiptWidth: '80' | '58' | 'a5' | 'a4' — šířka papíru pro tisk účtenek a bonů (výchozí 80 mm); bonPrint: po odeslání objednávky nabídnout tisk bonu.
 // payMethods (F7): [{ key: 'cash'|'qr'|'voucher'|'transfer'|'other', label?, enabled }] — zapnuté způsoby platby a jejich vlastní názvy (hotově je zapnuté vždy).
 // posMode: 'terminal' | 'partner' | 'none' | 'auto' — zdroj tržeb je výlučný (tržby se nikdy nepočítají dvakrát).
 // payIban přijme IBAN i české číslo účtu („19-2000145399/0800"), uloží IBAN.
@@ -16,6 +17,8 @@ import { ZAOKROUHLENI, normalizujMetody } from '@/lib/terminalUcet';
 import { nastaveniTerminalu } from '@/lib/terminalUctyDb';
 import { menuProTerminal, zrcadliKatalog } from '@/lib/terminalKatalog';
 import { teloJson } from '@/lib/terminalRoute';
+import { SIRKY_TISKU } from '@/lib/terminalTisk';
+import { audit } from '@/lib/audit';
 
 export const dynamic = 'force-dynamic';
 const sql = neon(process.env.DATABASE_URL!);
@@ -30,7 +33,7 @@ async function tvar(teamId: number) {
     payIban: n.payIban, payAccountName: n.payAccountName, vatPayer: n.vatPayer, cashRounding: n.cashRounding,
     receiptFooter: n.receiptFooter, eetEnabled: n.eetEnabled, eetProvozovna: n.eetProvozovna, eetPokladna: n.eetPokladna,
     terminalBoardId: t?.terminal_board_id != null ? Number(t.terminal_board_id) : null, effectiveBoard: board,
-    ico: n.ico, dic: n.dic, payMethods: n.payMethods,
+    ico: n.ico, dic: n.dic, payMethods: n.payMethods, receiptWidth: n.receiptWidth, bonPrint: n.bonPrint,
   };
 }
 
@@ -76,6 +79,16 @@ export async function PUT(req: Request) {
   if (ma('payAccountName')) await sql`UPDATE teams SET pay_account_name = ${kratky(b.payAccountName, 35)} WHERE id = ${id}`;
   if (ma('vatPayer')) await sql`UPDATE teams SET vat_payer = ${b.vatPayer === true} WHERE id = ${id}`;
   if (ma('receiptFooter')) await sql`UPDATE teams SET receipt_footer = ${kratky(b.receiptFooter, 300)} WHERE id = ${id}`;
+  if (ma('receiptWidth') || ma('bonPrint')) {
+    if (ma('receiptWidth') && !(SIRKY_TISKU as readonly string[]).includes(String(b.receiptWidth))) return NextResponse.json({ error: 'Neznámá šířka papíru.' }, { status: 400 });
+    try {
+      if (ma('receiptWidth')) await sql`UPDATE teams SET receipt_width = ${String(b.receiptWidth)} WHERE id = ${id}`;
+      if (ma('bonPrint')) await sql`UPDATE teams SET terminal_bon_print = ${b.bonPrint === true} WHERE id = ${id}`;
+    } catch {
+      return NextResponse.json({ error: 'Nastavení tisku se nepodařilo uložit. Zkus to znovu.' }, { status: 500 });
+    }
+    await audit(id, c.meId, 'terminal.tisk_nastaveni', 'terminal', null, [ma('receiptWidth') ? `papír ${String(b.receiptWidth)}` : '', ma('bonPrint') ? `tisk bonu po odeslání: ${b.bonPrint === true ? 'ano' : 'ne'}` : ''].filter(Boolean).join(', '));
+  }
   if (ma('cashRounding')) {
     if (!ZAOKROUHLENI.includes(b.cashRounding)) return NextResponse.json({ error: 'Neznámé zaokrouhlování.' }, { status: 400 });
     await sql`UPDATE teams SET cash_rounding = ${b.cashRounding} WHERE id = ${id}`;

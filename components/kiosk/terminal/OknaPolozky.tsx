@@ -13,7 +13,7 @@ import { cenaZFormulare, cenaDoPole } from '@/lib/cena';
 import { chybiVeVyberu, cenaVyberu, chodyUctu, nazevUctu, type TPolozkaMenu, type TPolozka, type TPrava, type TUcet } from '@/lib/terminalKlient';
 import { radekCelkem, rozdelRadekNaDily, hrubaHalere, naKoruny } from '@/lib/terminalUcet';
 import { Stepper } from './Stepper';
-import { useNazevChodu, Volba } from './spolecne';
+import { useNazevChodu, Volba, ztlumKlepnuti } from './spolecne';
 
 const CHODY = ['1', '2', '3', 'takeaway'] as const;
 
@@ -232,7 +232,7 @@ export function RadekOkno({ radek, can, hoste, onClose, akce }: {
             <Button variant="secondary" size="lg" icon="tag" disabled={!can.discount} onClick={akce.onSleva}>{(radek.discountPct ?? 0) > 0 && !zdarma ? t('Sleva {n} %', { n: radek.discountPct }) : t('Sleva')}</Button>
             <Button variant="secondary" size="lg" icon="gift" disabled={!can.discount} onClick={() => akce.onZdarma(!zdarma)}>{zdarma ? t('Zrušit zdarma') : t('Zdarma')}</Button>
             <Button variant="secondary" size="lg" icon="swap" disabled={!can.move} onClick={akce.onPresun}>{t('Přesunout jinam')}</Button>
-            <Button variant="danger" size="lg" icon="trash" onClick={() => { akce.onOdeber(); onClose(); }}>{t('Odebrat')}</Button>
+            <Button variant="danger" size="lg" icon="trash" onClick={() => { ztlumKlepnuti(); akce.onOdeber(); onClose(); }}>{t('Odebrat')}</Button>
           </div>
         ) : (
           <section className="well rounded-[var(--r-md)] p-4 space-y-3" aria-label={t('Rozdělit mezi hosty')}>

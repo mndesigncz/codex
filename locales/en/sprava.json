@@ -3295,5 +3295,16 @@
   "do skladu nepřibylo nic": "nothing was added to stock",
   "ve skladu už {ma} {jednotka}, přibude {rozdil}": "already {ma} {jednotka} in stock, {rozdil} more will be added",
   "ve skladu {ma} {jednotka}, ubude {rozdil}": "{ma} {jednotka} in stock, {rozdil} will be taken off",
-  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "After saving, stock is adjusted to match the items. What’s already in stock isn’t added again."
+  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "After saving, stock is adjusted to match the items. What’s already in stock isn’t added again.",
+  "Po odeslání objednávky nabídnout tisk bonu": "Offer to print a ticket after sending an order",
+  "Pro bar nebo kuchyň bez obrazovky stanice. Po „Odeslat“ se na účtu objeví tlačítko Vytisknout bon; z obrazovky stanice jde bon vytisknout vždy.": "For a bar or kitchen without a station screen. After “Send”, a Print ticket button appears on the bill; from the station screen a ticket can always be printed.",
+  "Po odeslání se nabídne tisk bonu.": "Ticket printing will be offered after sending.",
+  "Tisk bonu se po odeslání nenabízí.": "Ticket printing is not offered after sending.",
+  "Papír pro tisk účtenek a bonů": "Paper for printing receipts and tickets",
+  "Tiskne se přes prohlížeč na tiskárnu připojenou k tabletu nebo počítači. Účtenka i bon se přizpůsobí šířce papíru.": "Printing goes through the browser to a printer connected to the tablet or computer. Receipts and tickets adapt to the paper width.",
+  "Papír pro tisk je uložený.": "Print paper saved.",
+  "Páska 80 mm (výchozí)": "80 mm roll (default)",
+  "Páska 58 mm": "58 mm roll",
+  "List A5": "A5 sheet",
+  "List A4": "A4 sheet"
 }
