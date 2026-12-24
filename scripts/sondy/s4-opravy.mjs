@@ -198,7 +198,11 @@ for (const w of [1280, 390]) {
       (await poslano(p, '/api/pos/products')).length === 0 && s.invalid === 'true' && s.fokus && s.hlaska.length > 5 && s.editor === 2 && !s.toast, JSON.stringify(s));
   }
   await p.locator('h2').first().click().catch(() => {});
-  tvrdi(`N77 (${w}): vadné pole má i po opuštění červený rámeček`, await pole.first().evaluate(el => { el.blur(); const c = getComputedStyle(el).borderColor.match(/\d+/g).map(Number); return c[0] > 120 && c[1] < 80 && c[2] < 80; }));
+  tvrdi(`N77 (${w}): vadné pole má i po opuštění červený rámeček`, await (async () => {
+    // Rámeček přechází 0,22 s — čte se až ustálená barva, ne mezistav přechodu.
+    await pole.first().evaluate(el => el.blur());
+    return dokud(() => pole.first().evaluate(el => { const c = getComputedStyle(el).borderColor.match(/\d+/g).map(Number); return c[0] > 120 && c[1] < 80 && c[2] < 80; }), 1500);
+  })());
   await p.screenshot({ path: OUT + `s4-receptura-vada-${w}.png` });
   while (await p.getByRole('button', { name: /^Odebrat surovinu/ }).count() > 0) await p.getByRole('button', { name: /^Odebrat surovinu/ }).first().click();
   await p.evaluate(() => { window.__poslano = []; });
