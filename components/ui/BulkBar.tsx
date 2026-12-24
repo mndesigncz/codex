@@ -118,7 +118,8 @@ export function SelectBox({ checked, onChange, label }: {
   label: string;
 }) {
   return (
-    <button type="button" onClick={onChange} role="checkbox" aria-checked={checked} aria-label={label}
+    // Řádek kolem bývá klikací a přepíná totéž: bez zastavení se výběr klepnutím na čtvereček přepnul dvakrát.
+    <button type="button" onClick={e => { e.stopPropagation(); onChange(); }} role="checkbox" aria-checked={checked} aria-label={label}
       className={`tap-target-sm shrink-0 h-6 w-6 rounded-lg border grid place-items-center transition ${
         checked ? 'bg-[#16181A] border-[#16181A] text-[#C8F542]' : 'border-black/20 bg-white/60 text-transparent'
       }`}>
