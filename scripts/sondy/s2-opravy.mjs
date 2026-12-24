@@ -186,6 +186,24 @@ for (const [scena, locale] of [['sklad', 'de-DE'], ['uzaverka', 'cs-CZ']]) {
   await ctx.close();
 }
 
+// V4 na 320 px) Řada kroků se do karty vejde ve všech jazycích (cs „Další krok" dřív vyjel o 20 px ven).
+for (const locale of ['cs-CZ', 'de-DE', 'pl-PL']) {
+  const { ctx, p } = await demo('/demo?scena=uzaverka&role=zamestnanec', { w: 320, h: 700, locale });
+  const kroky = p.locator('[data-kroky-uzaverky]');
+  await kroky.waitFor({ timeout: 8000 });
+  await kroky.getByRole('button').last().click();
+  await p.waitForTimeout(300);
+  const m = await kroky.evaluate(l => {
+    const r = l.getBoundingClientRect();
+    return [...l.querySelectorAll('button, span[aria-live]')].map(e => { const b = e.getBoundingClientRect(); return { t: e.innerText, ok: b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.right <= innerWidth, h: Math.round(b.height), tl: e.tagName }; });
+  });
+  tvrdi(`V4 ${locale} 320: Zpět, počitadlo i Další krok jsou celé v kartě`, m.length === 3 && m.every(x => x.ok), JSON.stringify(m));
+  tvrdi(`V4 ${locale} 320: tlačítka kroků mají aspoň 44 px`, m.filter(x => x.tl === 'BUTTON').every(x => x.h >= 44), JSON.stringify(m));
+  tvrdi(`V4 ${locale} 320: bez vodorovného přetečení`, await bezPreteceni(p));
+  if (locale === 'de-DE') await p.screenshot({ path: `${OUT}s2-v4-de-320.png` });
+  await ctx.close();
+}
+
 // N2) Částka pohybu kasy s desetinnou čárkou: stejný výsledek v českém, německém i anglickém prohlížeči.
 for (const locale of ['cs-CZ', 'de-DE', 'en-US']) {
   const { ctx, p } = await demo('/demo?scena=uzaverka&role=zamestnanec', { locale });

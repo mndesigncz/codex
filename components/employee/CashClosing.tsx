@@ -1967,11 +1967,12 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
             (audit kola 2, Vzhled 4). Teď stojí v toku na konci kroku, takže nic nekryje;
             na posledním kroku ji střídá „Odeslat uzávěrku" hned pod ní. */}
         {jeTelefon && !schovany && (
-          <div role="region" aria-label={t('Kroky uzávěrky')} data-kroky-uzaverky className="flex items-center justify-between gap-2 md:hidden">
+          <div role="region" aria-label={t('Kroky uzávěrky')} data-kroky-uzaverky className="flex flex-wrap items-center justify-between gap-2 md:hidden">
             <Button type="button" variant="ghost" size="md" icon="chevronLeft" onClick={() => otevriKrok(aktivniKrok - 1)} disabled={aktivniKrok === 0}>
               {t('Zpět')}
             </Button>
-            <span className="t-meta whitespace-nowrap tabular-nums" aria-live="polite">
+            {/* Pod 360 px se tři věci vedle sebe nevejdou (na 320 „Další krok" vyjel z karty): počitadlo jde nad tlačítka. */}
+            <span className="t-meta whitespace-nowrap tabular-nums max-[359px]:order-first max-[359px]:basis-full max-[359px]:text-center" aria-live="polite">
               {t('Krok {krok} z {celkem}', { krok: aktivniKrok + 1, celkem: totalSteps })}
             </span>
             {aktivniKrok < totalSteps - 1 ? (
