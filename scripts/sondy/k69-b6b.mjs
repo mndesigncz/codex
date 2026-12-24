@@ -149,7 +149,7 @@ async function nastrojVUpravach(p, stav, znacka, vidget) {
   tvrdi('P1: Povinné postupy dnes — Kontrola lednic čeká (nahoře), Zavírání hotové (Jana), návrh se nepočítá',
     pov.indexOf('Kontrola lednic') >= 0 && pov.indexOf('Kontrola lednic') < pov.indexOf('Zavírání') && pov.includes('Hotovo') && pov.includes('Jana') && !pov.includes('Příjem zboží'), pov.replace(/\n/g, ' | '));
   const prub = await widgetLi(p, 'postupy.posledni_prubehy').innerText();
-  tvrdi('P1: Poslední průběhy — Zavírání s „1 nedokončeno" a délkou 20:00', prub.includes('Zavírání') && prub.includes('1 nedokončeno') && prub.includes('20:00'), prub.replace(/\n/g, ' | '));
+  tvrdi('P1: Poslední průběhy — Zavírání s „1 nedokončeno" a délkou 20 min', prub.includes('Zavírání') && prub.includes('1 nedokončeno') && prub.includes('20 min'), prub.replace(/\n/g, ' | '));
   const lPrub = await linkyKlikacich(widgetLi(p, 'postupy.posledni_prubehy'));
   tvrdi('P1: klikací řádky Posledních průběhů mají mezi sebou linku (vlastní <li>, ne display:contents)', lPrub.pocet >= 1 && lPrub.bez.length === 0, JSON.stringify(lPrub));
   // Řádek s akcemi: detail otevře celý řádek (ne jen ~20 px vysoký název), „Spustit" zůstává nad ním.
@@ -207,11 +207,11 @@ async function nastrojVUpravach(p, stav, znacka, vidget) {
     && (await sekce.innerText()).includes('z posledních průběhů týmu'));
   const radkyH = await sekce.locator('ul.list > li').allInnerTexts();
   tvrdi('P-H: jen průběhy Zavírání (Jana dnes, Petr 3. 10.), nejnovější nahoře', radkyH.length === 2 && radkyH[0].includes('Jana Nováková') && radkyH[1].includes('Petr Malý'), JSON.stringify(radkyH));
-  tvrdi('P-H: Jana s „1 nedokončeno" a trváním 20:00, Petr bez chipu', radkyH[0].includes('1 nedokončeno') && radkyH[0].includes('20:00') && !radkyH[1].includes('nedokončeno'), JSON.stringify(radkyH));
+  tvrdi('P-H: Jana s „1 nedokončeno" a trváním 20 min, Petr bez chipu', radkyH[0].includes('1 nedokončeno') && radkyH[0].includes('20 min') && !radkyH[1].includes('nedokončeno'), JSON.stringify(radkyH));
   await sekce.locator('button.list-row').filter({ hasText: 'Petr Malý' }).click();
   const dPrubH = p.getByRole('dialog', { name: 'Zavírání' }).last();
   tvrdi('P-H: klik na průběh otevře detail průběhu nad detailem postupu (Petr · 26:00)', await dokud(async () => (await p.getByRole('dialog', { name: 'Zavírání' }).count()) === 2, 2000)
-    && (await dPrubH.innerText()).includes('Petr Malý') && (await dPrubH.innerText()).includes('26:00'));
+    && (await dPrubH.innerText()).includes('Petr Malý') && (await dPrubH.innerText()).includes('26 min'));
   await p.keyboard.press('Escape');
   tvrdi('P-H: Escape zavře jen detail průběhu, detail postupu zůstane', await dokud(async () => (await p.getByRole('dialog', { name: 'Zavírání' }).count()) === 1, 1500));
   await p.screenshot({ path: OUT + 'k83-postup-detail-desk.png' });

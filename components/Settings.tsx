@@ -583,7 +583,7 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4" data-ucet-pole="">
                 <div>
                   <label htmlFor="nast-jmeno" className={labelClass}>{t('Jméno')}</label>
                   <input id="nast-jmeno" value={name} autoComplete="name" onChange={e => setName(e.target.value)} className={inputClass} />

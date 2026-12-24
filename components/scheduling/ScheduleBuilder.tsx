@@ -1859,11 +1859,13 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
             </ul>
           )}
           {/* v4 (P12): pár akcí ½ + ½ přes šířku; dřív dvě obsahové pilulky vlevo. */}
-          <div className="rada rada-rovne rada-s">
-            <Button variant="primary" size="sm" icon="check" loading={committing} disabled={preview.proposed.length === 0 || publishing} onClick={() => { void commitPreview(); }}>
+          {/* N30: v řadě 36 px se „Potvrdit a uložit" lámalo na dva řádky a přetékalo výšku —
+              hlavní pár akcí návrhu má 44 (stupeň M), kam se dva řádky vejdou a prst taky. */}
+          <div className="rada rada-rovne rada-m" data-akce-navrhu>
+            <Button variant="primary" icon="check" loading={committing} disabled={preview.proposed.length === 0 || publishing} onClick={() => { void commitPreview(); }}>
               {t('Potvrdit a uložit')}
             </Button>
-            <Button variant="secondary" size="sm" disabled={committing || publishing} onClick={zahoditNavrh}>{t('Zahodit náhled')}</Button>
+            <Button variant="secondary" disabled={committing || publishing} onClick={zahoditNavrh}>{t('Zahodit náhled')}</Button>
           </div>
           {/* Dvě podobné cesty (audit 2026-10 V07): rozdíl jednou větou — tady se jen uloží,
               „Uložit a publikovat" nahoře navíc pošle týmu upozornění. */}

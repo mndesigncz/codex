@@ -47,7 +47,11 @@ export function Dock({ items, activeId, onSelect, more, label }: {
   // Pět položek a Více: na 320 px se šest tlačítek s px-3 nevejde. Šířku určí štítek („Schichten", „Aufgaben"
   // vedle sebe), nejmíň 44 px na prst (pod 360 px 40, jinak by se německé štítky slily), a zbytek se rozdělí.
   const plny = items.length + (more ? 1 : 0) > 5;
-  const odsazeni = plny ? 'flex-auto min-w-[44px] max-[359px]:min-w-[40px] max-[359px]:tracking-tight' : 'px-3';
+  // Pět a méně: px-3 stačí od 360 px. Na 320 px se ale „Übersicht · Dienstplan · Lager · Chat · Mehr" s px-3
+  // nevešlo (poslední položka končila na 331 px, lišta na 304 — nález N13), proto pod 360 px užší okraje
+  // a šířka nejmíň na prst.
+  const odsazeni = plny ? 'flex-auto min-w-[44px] max-[359px]:min-w-[40px] max-[359px]:tracking-tight'
+    : 'px-3 max-[359px]:px-1.5 max-[359px]:min-w-[44px] max-[359px]:tracking-tight';
   const nav = useRef<HTMLElement>(null);
   // Dok zapisuje na :root `--dok-vyska` (vzdálenost své horní hrany od spodku okna + 8 px). Toast si z ní bere
   // spodní odsazení (`.toast-misto` v globals.css): dřív seděl 16 px nad hranou a celé tři vteřiny zakrýval

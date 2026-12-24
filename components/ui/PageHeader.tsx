@@ -89,7 +89,7 @@ export function PageHeader({ title, subtitle, hintId, primary, secondary, menu, 
           se nikdy nesmrskne na nulu — má minimální šířku a akce jdou pod něj. */}
       <div className="flex flex-wrap items-start gap-x-3 gap-y-4">
         <div className="min-w-0 flex-1 basis-[12rem]">
-          <Nadpis className="t-page text-balance">{title}</Nadpis>
+          <Nadpis className="t-page text-balance [overflow-wrap:anywhere] max-[359px]:!text-[26px]" data-nadpis-stranky>{title}</Nadpis>
           {showSubtitle && (
             <p className="mt-1 max-w-[70ch] text-sm leading-snug text-black/60 text-pretty group">
               {subtitle}

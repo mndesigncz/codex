@@ -187,12 +187,19 @@ export function posledniDokonceni(behy: readonly PrubehApi[], postupId: number):
   return nej;
 }
 
-/** Délka průběhu „m:ss" (tabulková čísla, jak ji ukazoval seznam průběhů). */
+/** Délka průběhu slovy s jednotkou: „17 min", „9 min 30 s", „1 h 5 min". */
 export function delka(sekund: number | null): string {
   if (sekund == null || !Number.isFinite(sekund) || sekund < 0) return '';
-  const m = Math.floor(sekund / 60);
-  const s = Math.round(sekund % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+  // N20: dřív „17:00" — vedle „dnes 10:47" to vypadalo jako čas konce, ne jako 17 minut.
+  // Jednotky „h", „min", „s" jsou značky SI, stejné ve všech jazycích aplikace.
+  const celkem = Math.round(sekund);
+  const h = Math.floor(celkem / 3600);
+  const m = Math.floor((celkem % 3600) / 60);
+  const s = celkem % 60;
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
+  if (m >= 10 || (m > 0 && s === 0)) return `${s >= 30 && m >= 10 ? m + 1 : m} min`;
+  if (m > 0) return `${m} min ${s} s`;
+  return `${s} s`;
 }
 
 export interface PreskocenyKrok {
