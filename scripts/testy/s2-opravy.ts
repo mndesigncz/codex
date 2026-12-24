@@ -8,6 +8,9 @@ import type { Testy } from './_testy.ts';
 import { navrhniRozvrh, prvniDenGenerovani, type ClovekGeneratoru, type TypSmeny, type VstupGeneratoru } from '../../lib/rozvrhGenerator.ts';
 
 import { cisloDoPole, cisloZPole, normalizujPsaneCislo, ocistiPsaneCislo, stejneCislo, vadaCisla, zaokrouhliNaMista } from '../../lib/cisloZPole.ts';
+import { mzdyZaObdobi, mzdyZRadku, souhrnHodin, upravyPoLidech, obdobiDni, zaznamyVRozmezi, VYCHOZI_PRAVIDLA_PRIPLATKU } from '../../lib/dochazkaPrehled.ts';
+import { obdobiZPresetu } from '../../lib/obdobi.ts';
+import { kObjednani, objednanePolozky } from '../../lib/nakupSeznam.ts';
 
 const cti = (cesta: string) => readFileSync(new URL(`../../${cesta}`, import.meta.url), 'utf8');
 
@@ -88,5 +91,59 @@ export default function ({ eq, ok }: Testy) {
       !/<input[^>]*type="number"/.test(uzaverka) && (uzaverka.match(/<PoleCisla\b/g) ?? []).length >= 6);
     const kontrola = cti('scripts/check-decimal-inputs.mjs');
     ok('N2: kontrola zakazuje type="number" všude a výjimky jen ubývají', /const VYJIMKY = \{/.test(kontrola) && /pocty\[f\] \?\? 0\) > \(VYJIMKY\[f\] \?\? 0\)/.test(kontrola));
+  }
+
+  // ---- N3: jedna funkce pro mzdu za období, oba widgety Docházky stejné číslo ----
+  {
+    const ted = new Date('2026-12-24T12:00:00Z').getTime();
+    const z = (id: number, kdo: number, od: string, doC: string) => ({ id, employeeId: kdo, employeeName: `Člověk ${kdo}`, clockIn: od, clockOut: doC });
+    const entries = [
+      z(1, 1, '2026-12-19 08:00:00', '2026-12-19 16:00:00'), // sobota 8 h × 200 → příplatek 10 % = 160
+      z(2, 1, '2026-12-21 08:00:00', '2026-12-21 14:00:00'), // pondělí 6 h
+      z(3, 2, '2026-12-20 10:00:00', '2026-12-20 18:00:00'), // neděle 8 h × 150 → 120
+      z(4, 3, '2026-12-22 08:00:00', '2026-12-22 12:00:00'), // bez sazby
+    ];
+    const sazby = new Map([['1', 200], ['2', 150]]);
+    const upravy = [{ id: 1, userId: 1, day: '2026-12-21', amount: 500 }, { id: 2, userId: 7, day: '2026-12-20', amount: -100 }];
+    const lide = new Map([['1', { jmeno: 'A', avatar: null }], ['2', { jmeno: 'B', avatar: null }], ['3', { jmeno: 'C', avatar: null }], ['7', { jmeno: 'G', avatar: null }]]);
+    const priplatky = VYCHOZI_PRAVIDLA_PRIPLATKU;
+    // Widget Mzdy za období:
+    const widgetMzdy = mzdyZaObdobi(entries, ted, sazby, upravy, { priplatky, lide });
+    // Widget Souhrn hodin: řádky s dalšími doplňky (plán, spropitné), součet přes tutéž funkci.
+    const widgetSouhrn = mzdyZRadku(souhrnHodin(entries, ted, sazby, { upravy: upravyPoLidech(upravy), lide, priplatky, plan: true, spropitne: new Map([['1', 300]]) }));
+    eq('N3: Mzdy za období a Souhrn hodin dávají za stejné období stejné číslo', widgetMzdy, widgetSouhrn);
+    eq('N3: v součtu jsou hodiny × sazba (2 800 + 1 200), příplatky (160 + 120) i úpravy (+500 −100); spropitné ne',
+      [widgetMzdy.celkem, widgetMzdy.priplatky, widgetMzdy.upravy, widgetMzdy.bezSazby], [4680, 280, 400, 1]);
+    eq('N3: bez pravidel příplatků se příplatky nepočítají (a číslo to přizná nulou)', [mzdyZaObdobi(entries, ted, sazby, upravy, { lide }).celkem, mzdyZaObdobi(entries, ted, sazby, upravy, { lide }).priplatky], [4400, 0]);
+    eq('N3: „30 dní" je v obou widgetech stejný výřez dnů', obdobiDni(30, '2026-12-24'), (({ od, do: d }) => ({ od, do: d }))(obdobiZPresetu('30_dni', '2026-12-24')));
+    eq('N3: záznam z 31. dne zpět do výřezu nepatří', zaznamyVRozmezi([z(9, 1, '2026-11-24 10:00:00', '2026-11-24 14:00:00'), ...entries], '2026-11-25', '2026-12-24').length, 4);
+    const w = cti('components/widgety/oblasti/dochazka.tsx');
+    ok('N3: oba widgety sčítají přes lib (mzdyZaObdobi / mzdyZRadku), žádný vlastní reduce přes vyplata',
+      /const mzdy = useMemo\(\(\) => mzdyZRadku\(radky\), \[radky\]\)/.test(w) && !/radky\.reduce\(\(a, x\) => a \+ \(x\.vyplata \?\? 0\), 0\)/.test(w)
+      && /mzdyZaObdobi\(\s*\/\/[^\n]*\n\s*zaznamyVRozmezi\(data\.data\.entries, oMezd\.od, oMezd\.do\)/.test(w));
+    ok('N3: popisek pod číslem říká, co v něm je — jedno znění pro oba widgety, „hodiny × sazba" jen když nic dalšího není',
+      (w.match(/poznamkaKMzdam\(t, money, mzdy\)/g) ?? []).length === 2 && /t\('vč\. příplatků \{castka\}'/.test(w));
+  }
+
+  // ---- N4: nákupní seznam neobjedná totéž dvakrát ----
+  {
+    const objednavky = [
+      { id: 1, status: 'ordered', createdAt: '2026-12-24T09:00:00Z', items: [{ itemId: 11, qty: 5 }, { itemId: '12', qty: 2 }, { name: 'ručně psaná', qty: 1 }] },
+      { id: 2, status: 'received', createdAt: '2026-12-20T09:00:00Z', items: [{ itemId: 13, qty: 4 }] },
+      { id: 3, status: 'cancelled', createdAt: '2026-12-23T09:00:00Z', items: [{ itemId: 14, qty: 4 }] },
+      { id: 4, status: 'ordered', createdAt: '2026-12-24T10:00:00Z', items: [{ itemId: 11, qty: 3 }] },
+    ];
+    const o = objednanePolozky(objednavky);
+    eq('N4: objednané jsou jen položky otevřených objednávek (přijatá a zrušená položku uvolní)', [...o.keys()].sort(), [11, 12]);
+    eq('N4: položka na dvou objednávkách — množství se sčítá, platí novější', o.get(11), { objednavka: 4, mnozstvi: 8, kdy: '2026-12-24T10:00:00Z' });
+    const seznam = [{ id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }, { id: 15 }];
+    eq('N4: do nové objednávky jde jen to, co objednané není', kObjednani(seznam, o).map(x => x.id), [13, 14, 15]);
+    eq('N4: podruhé (po první objednávce všeho) není co objednat', kObjednani(seznam, objednanePolozky([{ id: 9, status: 'ordered', items: seznam.map(x => ({ itemId: x.id, qty: 1 })) }])), []);
+    eq('N4: bez objednávek (nenačtené, bez práva) se nic neskrývá', [objednanePolozky(null).size, kObjednani(seznam, objednanePolozky(undefined)).length], [0, 5]);
+    const okno = cti('components/employer/NakupniSeznamOkno.tsx');
+    ok('N4 okno: objednává se z kNove (ne z viditelne), tlačítko nese jeho počet a čeká na načtení objednávek',
+      /const poDodavatelich = seskup\(kNove, 'dodavatel', ctx\)/.test(okno) && !/seskup\(viditelne, 'dodavatel', ctx\)/.test(okno)
+      && /t\('Vytvořit objednávku \(\{n\}\)', \{ n: kNove\.length \}\)/.test(okno) && /if \(ordering \|\| neviOObjednavkach \|\| kNove\.length === 0\) return;/.test(okno));
+    ok('N4 okno: e-mail dodavateli taky jen neobjednané a řádek říká „objednáno"', /items: kObjednani\(list, objednane\)\.map/.test(okno) && /t\('objednáno \{datum\}'/.test(okno));
   }
 }

@@ -3,7 +3,9 @@
 // (routy/uzaverky.ts), takže odeslaná uzávěrka změní i přehledy financí.
 
 import { chyba, ok, type Obsluha } from '../typy';
-import { NAZEV_PODNIKU, clen } from '../data/lide';
+import { LIDE, NAZEV_PODNIKU, clen } from '../data/lide';
+import { upravyDema } from './trestyPenize';
+import { mzdyZaObdobi, upravyVRozmezi, zaznamyVRozmezi, VYCHOZI_PRAVIDLA_PRIPLATKU } from '@/lib/dochazkaPrehled';
 import { posunDen } from '../cas';
 import type { DemoStav } from '../stav';
 import { posSouhrn } from './zaklad';
@@ -140,7 +142,14 @@ export const finance: Obsluha = (p, k) => {
     const card = uz.reduce((a, u) => a + u.card_revenue, 0);
     const tips = uz.reduce((a, u) => a + u.tips, 0);
     const revenue = cash + card;
-    const mzdy = Math.round(revenue * 0.27);
+    // Mzdy měsíce ze STEJNÝCH záznamů docházky a stejnou funkcí jako widgety Docházky (D8) —
+    // dřív vymyšlených 27 % tržeb, které s Docházkou neseděly (69 755 proti 12 389 Kč).
+    const odM = `${mesic}-01`, doM = `${mesic}-31`;
+    const zaznamy = s.pichacky.map(x => ({ id: x.id, employeeId: x.employeeId, employeeName: clen(x.employeeId).name, clockIn: x.clockIn, clockOut: x.clockOut }));
+    const mzdy = Math.round(mzdyZaObdobi(
+      zaznamyVRozmezi(zaznamy, odM, doM), Date.now(), new Map(LIDE.filter(l => l.hourlyRate > 0).map(l => [String(l.id), l.hourlyRate])), upravyVRozmezi(upravyDema(), odM, doM),
+      { priplatky: VYCHOZI_PRAVIDLA_PRIPLATKU, lide: new Map(LIDE.map(l => [String(l.id), { jmeno: l.name, avatar: l.avatar ?? null }])) },
+    ).celkem);
     const nakupy = Math.round(revenue * 0.31);
     const stockValue = Math.round(s.zasoby.reduce((a, z) => a + z.quantity * z.unitCost, 0));
     return ok({

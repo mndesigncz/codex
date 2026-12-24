@@ -303,14 +303,15 @@ function pichacky(dnesDen: string, sm: Smena[], idOd: () => number): PricitanaPi
     const odchod = x.endTime <= '15:00' ? new Date(casDnes(x.endTime, dnesDen)).getTime() + (10 + x.employeeId) * MIN : Infinity;
     out.push({ id: idOd(), employeeId: x.employeeId, clockIn: iso(new Date(prichod)), clockOut: odchod <= ted ? iso(new Date(odchod)) : null, source: x.employeeId === 3 ? 'app' : 'kiosk', note: null });
   }
-  // Historie minulých dnů (pro Docházku a odpracované hodiny).
-  const hist: [number, number, string, string][] = [
-    [1, 2, '07:24', '14:08'], [1, 3, '13:55', '20:10'], [2, 3, '07:28', '14:03'], [2, 4, '13:58', '20:05'],
-    [3, 6, '08:01', '18:02'], [3, 5, '07:50', '15:40'], [4, 2, '07:27', '14:05'], [4, 6, '13:59', '20:12'],
-  ];
-  for (const [p, kdo, a, b] of hist) {
-    const den = posunDen(dnesDen, -p);
-    out.push({ id: idOd(), employeeId: kdo, clockIn: casDnes(a, den), clockOut: casDnes(b, den), source: 'kiosk', note: null });
+  // Historie minulých dnů (pro Docházku, odpracované hodiny a mzdy): ke KAŽDÉ minulé směně
+  // jeden příchod a odchod. Dřív tu bylo osm ručně psaných záznamů, které se směnami
+  // neseděly — Docházka pak za 30 dní ukazovala mzdy 12 tisíc a Finance (27 % tržeb)
+  // 70 tisíc (nález D8). Finance teď počítají mzdy z těchhle záznamů stejnou funkcí.
+  for (const x of sm.filter(y => y.date < dnesDen)) {
+    const posun = (x.employeeId * 3 + Number(x.date.slice(8))) % 9 - 3; // −3 až +5 minut, občas pozdě
+    const prichod = new Date(casDnes(x.startTime, x.date)).getTime() + posun * MIN;
+    const odchod = new Date(casDnes(x.endTime, x.date)).getTime() + (3 + (x.employeeId * 5 + Number(x.date.slice(8))) % 10) * MIN;
+    out.push({ id: idOd(), employeeId: x.employeeId, clockIn: iso(new Date(prichod)), clockOut: iso(new Date(odchod)), source: 'kiosk', note: null });
   }
   return out;
 }

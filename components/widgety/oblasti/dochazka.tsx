@@ -89,7 +89,7 @@ import { useObdobi } from '@/lib/useObdobi';
 import { useUlozeno } from '@/lib/useUlozeno';
 import { TlacitkoHodnotitSmenu, useSmiHodnotitSmenu } from '../../hodnoceni-smeny/TlacitkoHodnotitSmenu';
 import {
-  ZAPOMENUTY_MS, dnesVPodniku, konecSmeny, navrhOdchodu as navrhOdchoduPlan, hodinyMinuty, mujMesic, mzdyZaObdobi, obdobiDni, obdobiMesice, mojeUpravyMesice, otevrenePrichody, podilMezd,
+  ZAPOMENUTY_MS, dnesVPodniku, konecSmeny, navrhOdchodu as navrhOdchoduPlan, hodinyMinuty, mujMesic, mzdyZaObdobi, mzdyZRadku, type MzdyObdobi, obdobiDni, obdobiMesice, mojeUpravyMesice, otevrenePrichody, podilMezd,
   sazbyZRosteru, seradSouhrn, souhrnHodin, spropitneZaObdobi, trzbyZaObdobi, hodinyPoDnech, zaznamyVRozmezi, upravyVRozmezi, upravyPoLidech, zpozdeniPichacek,
   radkyMojeDochazky, orizniSeznam, odchylkyZaznamu, odpracovanoVeSmene,
   vyplatniListina, seradListinu, soucetListiny, csvVyplatniListiny, csvText, hMM, obdobiZamceno, mesiceVyplat, stavPauzy, priplatkyZaznamu, priplatkyVypnute,
@@ -980,7 +980,18 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
   const data = useDataWidgetu<Dochazka>(brana ? urlDni(dni) : null, raw => vyberDochazku(raw, t));
   const trzbyData = useDataWidgetu<UzaverkaTrzby[]>(brana && podil ? '/api/closings' : null, raw => vyberUzaverky(raw, t));
   const ted = useTed(!!data.data?.entries.some(e => !e.clockOut), 60_000);
-  const mzdy = useMemo(() => data.data ? mzdyZaObdobi(data.data.entries, ted, sazbyZRosteru(data.data.roster as ClenRosteruB2[]), data.data.adjustments) : null, [data.data, ted]);
+  // Pravidla příplatků z /api/payroll (stejná adresa jako Souhrn hodin a Výplatní listina = jeden dotaz za plochu).
+  // Bez nich by součet vyšel bez příplatků a lišil se od Souhrnu hodin (N3). Chyba toho dotazu mzdy neshodí.
+  const oMezd = obdobiDni(dni, pragueToday());
+  const urlP = urlPayroll(oMezd.od, oMezd.do);
+  if (brana) POUZITE_PAYROLL.add(urlP);
+  const payroll = useDataWidgetu<Payroll>(brana ? urlP : null, raw => vyberPayroll(raw, t));
+  const priplatky = payroll.data && !priplatkyVypnute(payroll.data.pravidla.priplatky) ? payroll.data.pravidla.priplatky : null;
+  const mzdy = useMemo(() => data.data && (payroll.data || payroll.error) ? mzdyZaObdobi(
+    // Stejný výřez dnů jako Souhrn hodin (den příchodu v <od, do>), ne „posledních N × 24 h" ze serveru.
+    zaznamyVRozmezi(data.data.entries, oMezd.od, oMezd.do), ted, sazbyZRosteru(data.data.roster as ClenRosteruB2[]), upravyVRozmezi(data.data.adjustments, oMezd.od, oMezd.do), {
+    priplatky, lide: new Map(data.data.roster.map(m => [String(m.id), { jmeno: m.name ?? '', avatar: m.avatar ?? null }])),
+  }) : null, [data.data, ted, priplatky, payroll.data, payroll.error, oMezd.od, oMezd.do]);
   const trzby = useMemo(() => {
     if (!trzbyData.data) return null;
     const o = obdobiDni(dni, pragueToday());
@@ -990,10 +1001,7 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
 
   const pct = mzdy && trzby && !trzby.skryto ? podilMezd(mzdy.celkem, trzby.trzby) : null;
   const nad = pct != null && laborTargetPct != null && pct > laborTargetPct;
-  const poznamkaMezd = [
-    mzdy && mzdy.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: mzdy.bezSazby }) : null,
-    mzdy && mzdy.upravy !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(mzdy.upravy, money) }) : null,
-  ].filter(Boolean).join(' · ') || t('za {n, plural, one {# den} few {# dny} other {# dní}}', { n: dni });
+  const poznamkaMezd = (mzdy ? poznamkaKMzdam(t, money, mzdy) : null) ?? t('za {n, plural, one {# den} few {# dny} other {# dní}}', { n: dni });
   return (
     <Widget nacteni={[data, trzbyData]}
       odkaz={naStrance ? undefined : { popisek: t('Docházka'), pohled: 'attendance' }}>
@@ -1055,7 +1063,9 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const dniNacist = L ? pocetDni(chcePorovnani ? pred.od : r.od, dnes) : dni;
   const data = useDataWidgetu<Dochazka>(brana ? urlDni(dniNacist) : null, raw => vyberDochazku(raw, t));
   const ted = useTed(!!data.data?.entries.some(e => !e.clockOut), 60_000);
-  const entriesObdobi = useMemo(() => (data.data ? (L ? zaznamyVRozmezi(data.data.entries, r.od, r.do, obdobi.dnyTydne) : data.data.entries) : []), [data.data, L, r.od, r.do, obdobi.dnyTydne]);
+  // Malá podoba: posledních `dni` dní po dnech příchodu — stejný výřez jako widget Mzdy za období (N3).
+  const oMale = obdobiDni(dni, dnes);
+  const entriesObdobi = useMemo(() => (data.data ? (L ? zaznamyVRozmezi(data.data.entries, r.od, r.do, obdobi.dnyTydne) : zaznamyVRozmezi(data.data.entries, oMale.od, oMale.do)) : []), [data.data, L, r.od, r.do, obdobi.dnyTydne, oMale.od, oMale.do]);
   // Spropitné z uzávěrek rozpočítané podle hodin na směně (jako tip pool v 7shifts / Toast) — velká podoba a jen s celými
   // tržbami (bez uzaverky.zobrazit_vse přijdou jen vlastní uzávěrky a podíl by lhal). Chyba uzávěrek widget neshodí: dýška
   // jsou doplněk k hodinám.
@@ -1063,7 +1073,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const uzaverky = useDataWidgetu<UzaverkaSpropitne[]>(brana && vidiDyska ? '/api/closings' : null, raw => vyberUzaverky(raw, t) as UzaverkaSpropitne[]);
   // Kolo 8: z kasy, vyplaceno a pravidla (dýško, příplatky) z /api/payroll — ve velké podobě s finance.mzdy; stejná adresa
   // jako Výplatní listina, takže jeden dotaz za plochu. Chyba tohohle dotazu hodiny neshodí.
-  const urlP = L && vidiMzdy ? urlPayroll(r.od, r.do) : null;
+  // I v malé podobě (N3): bez pravidel příplatků by řádky lidí vyšly níž než součet ve widgetu Mzdy za období.
+  const urlP = vidiMzdy ? (L ? urlPayroll(r.od, r.do) : urlPayroll(oMale.od, oMale.do)) : null;
   if (urlP && brana) POUZITE_PAYROLL.add(urlP);
   const payroll = useDataWidgetu<Payroll>(brana && urlP ? urlP : null, raw => vyberPayroll(raw, t));
   const pravidla = payroll.data?.pravidla ?? null;
@@ -1071,8 +1082,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const dyska = useMemo(() => (vidiDyska && uzaverky.data ? spropitneZaObdobi(uzaverky.data, entriesObdobi, ted, r.od, r.do, obdobi.dnyTydne, pravidla ? { pravidla: pravidla.dysko, pozice } : null) : null),
     [vidiDyska, uzaverky.data, entriesObdobi, ted, r.od, r.do, obdobi.dnyTydne, pravidla, pozice]);
   // Prémie a srážky období (API je posílá jen s finance.mzdy) — do řádků, do součtu a do okna „Prémie a srážky".
-  const upravyObdobi = useMemo(() => (data.data && vidiMzdy ? (L ? upravyVRozmezi(data.data.adjustments, r.od, r.do, obdobi.dnyTydne) : data.data.adjustments) : []),
-    [data.data, vidiMzdy, L, r.od, r.do, obdobi.dnyTydne]);
+  const upravyObdobi = useMemo(() => (data.data && vidiMzdy ? (L ? upravyVRozmezi(data.data.adjustments, r.od, r.do, obdobi.dnyTydne) : upravyVRozmezi(data.data.adjustments, oMale.od, oMale.do)) : []),
+    [data.data, vidiMzdy, L, r.od, r.do, obdobi.dnyTydne, oMale.od, oMale.do]);
   const radky = useMemo(() => {
     if (!data.data) return [];
     // Sazby jen s finance.mzdy — server je bez něj posílá jako null, ale
@@ -1082,15 +1093,15 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
     // Kolo 7: i plán (součet délek plánovaných směn) a pozdní příchody — API je posílá u záznamů (planStart/planEnd).
     return seradSouhrn(souhrnHodin(entriesObdobi, ted, sazby, { spropitne: dyska && !dyska.skryto ? dyska.poLidech : null, upravy: upravyPoLidech(upravyObdobi), lide, plan: true, priplatky: pravidla && !priplatkyVypnute(pravidla.priplatky) ? pravidla.priplatky : null }), razeni);
   }, [data.data, entriesObdobi, ted, razeni, vidiMzdy, dyska, upravyObdobi, pravidla]);
-  const mzdyCelkem = useMemo(() => radky.reduce((a, x) => a + (x.vyplata ?? 0), 0), [radky]);
+  // Stejný součet jako widget Mzdy za období (lib mzdyZRadku) — jedno číslo za stejné období (N3).
+  const mzdy = useMemo(() => mzdyZRadku(radky), [radky]);
+  const mzdyCelkem = mzdy.celkem;
   // Už vyplaceno z kasy a označené výplaty po lidech (kolo 8) — „Doplatit" místo toho, aby se vyplácelo dvakrát.
   const zKasyPodle = useMemo(() => new Map((payroll.data?.lide ?? []).map(l => [String(l.id), { zKasy: Number(l.zKasy) || 0, pocet: Number(l.zKasyPocet) || 0, vyplaceno: Number(l.vyplaceno) || 0 }])), [payroll.data]);
   const zKasyCelkem = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.zKasy, 0), [zKasyPodle]);
   const zKasyPocet = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.pocet, 0), [zKasyPodle]);
   const vyplacenoCelkem = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.vyplaceno, 0), [zKasyPodle]);
   const doplatitCelkem = Math.round(mzdyCelkem + (dyska && !dyska.skryto ? dyska.celkem - dyska.nerozdeleno : 0) - zKasyCelkem - vyplacenoCelkem);
-  const upravyCelkem = useMemo(() => radky.reduce((a, x) => a + x.upravy, 0), [radky]);
-  const bezSazby = useMemo(() => radky.filter(x => x.mzda == null && x.ms > 0).length, [radky]);
   // Prémii / srážku přidá, kdo smí měnit sazby (zápis mzdy); okno nese i seznam už zapsaných s košem.
   const smiPremie = L && !nahled && smi('finance.sazby_upravit');
   const [okno, setOkno] = useState<{ id: string; jmeno: string; druh: 'premie' | 'srazka' } | null>(null);
@@ -1170,10 +1181,7 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
               <Stat label={t('Odpracováno')} value={hodinyText(sumHodin)} note={t('{n, plural, one {# směna} few {# směny} other {# směn}}', { n: radky.reduce((a, x) => a + x.pocet, 0) })} />
               {vidiMzdy && (
                 <Stat label={t('Mzdy')} value={money(mzdyCelkem)}
-                  note={[
-                    bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: bezSazby }) : null,
-                    upravyCelkem !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(upravyCelkem, money) }) : null,
-                  ].filter(Boolean).join(' · ') || t('hodiny × sazba')} />
+                  note={poznamkaKMzdam(t, money, mzdy) ?? t('hodiny × sazba')} />
               )}
               {dyska && !dyska.skryto && (
                 <Stat label={t('Spropitné')} value={money(dyska.celkem)}
@@ -1267,6 +1275,18 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
 }
 
 /** „+500 Kč" / „−200 Kč" — částka se znaménkem (mínus typograficky). */
+/**
+ * Poznámka pod číslem mezd: co v něm je (lidé bez sazby, příplatky, prémie a srážky). Jedno znění pro
+ * Mzdy za období i Souhrn hodin; null = jen hodiny × sazba (volající doplní vlastní výchozí text).
+ */
+function poznamkaKMzdam(t: PrekladFn, money: (n: number) => string, m: MzdyObdobi): string | null {
+  return [
+    m.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: m.bezSazby }) : null,
+    Math.round(m.priplatky) > 0 ? t('vč. příplatků {castka}', { castka: money(Math.round(m.priplatky)) }) : null,
+    m.upravy !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(m.upravy, money) }) : null,
+  ].filter(Boolean).join(' · ') || null;
+}
+
 function sZnamenkem(castka: number, money: (n: number) => string): string {
   return castka >= 0 ? `+${money(castka)}` : `−${money(Math.abs(castka))}`;
 }

@@ -57,7 +57,7 @@ export default function ({ eq, ok }: Testy) {
   eq('souhrn: řazení podle hodin / mzdy / jména', [
     seradSouhrn(souhrn, 'hodiny').map(r => r.id), seradSouhrn(souhrn, 'mzda')[0].id, seradSouhrn(souhrn, 'jmeno').map(r => r.jmeno),
   ], [['1', '3', '2'], '1', ['Běží', 'Člověk 1', 'Zapomněl']]);
-  eq('mzdy za období: součet, lidé s hodinami bez sazby, vynechané záznamy', mzdyZaObdobi(entries, ted, sazby), { celkem: 2500, bezSazby: 2, vynechano: 1, upravy: 0 });
+  eq('mzdy za období: součet, lidé s hodinami bez sazby, vynechané záznamy', mzdyZaObdobi(entries, ted, sazby), { celkem: 2500, bezSazby: 2, vynechano: 1, upravy: 0, priplatky: 0 });
   // ---- prémie a srážky (wage_adjustments) ----
   const upravy = [
     { id: 1, userId: 1, day: '2026-09-25', amount: 500, note: 'Akce' },
@@ -71,7 +71,7 @@ export default function ({ eq, ok }: Testy) {
   eq('souhrn: prémie − srážka do řádku a k výplatě (2 500 + 300), člověk bez směny dostane řádek, bez sazby jen úprava',
     [sUpr.find(r => r.id === '1')!.upravy, sUpr.find(r => r.id === '1')!.vyplata, sUpr.find(r => r.id === '9')!.jmeno, sUpr.find(r => r.id === '9')!.vyplata, sUpr.find(r => r.id === '2')!.vyplata],
     [300, 2800, 'Bonusák', 300, null]);
-  eq('mzdy za období s úpravami: celkem zahrnuje prémie i srážky', mzdyZaObdobi(entries, ted, sazby, uRoz), { celkem: 3100, bezSazby: 2, vynechano: 1, upravy: 600 });
+  eq('mzdy za období s úpravami: celkem zahrnuje prémie i srážky', mzdyZaObdobi(entries, ted, sazby, uRoz), { celkem: 3100, bezSazby: 2, vynechano: 1, upravy: 600, priplatky: 0 });
   eq('můj měsíc: prémie jen moje a jen v měsíci', mujMesic(entries, 1, '2026-09', ted, 200, upravy).upravy, 300);
   eq('hodiny slovy', [hodinyMinuty(12.5 * H), hodinyMinuty(45 * 60000), hodinyMinuty(-5)], ['12 h 30 min', '45 min', '0 min']);
 
