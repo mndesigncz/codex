@@ -220,21 +220,24 @@ function Zebricek({ smiHodnotit, smiProfil, vidiHodnoceni, onHodnotit, onPochval
       ) : (
         <ul className="list mt-1">
           {poradi.map((s, i) => {
-            const uroven = `${s.uroven}${s.dalsi ? ` · ${t('do {dalsi} zbývá {n}', { dalsi: s.dalsi, n: s.zbyva.toLocaleString(loc) })}` : ''}`;
+            // Telefon: kolik zbývá má vlastní řádek, s hodnocením stojí vedle „Ohodnotit“ (vedle bodů a „···“ by se zkrátilo).
+            const zbyva = s.dalsi ? t('do {dalsi} zbývá {n}', { dalsi: s.dalsi, n: s.zbyva.toLocaleString(loc) }) : null;
+            const uroven = <span className="block sm:truncate max-sm:whitespace-normal">{s.uroven}{zbyva && <><span className="max-sm:hidden"> · </span><span className={smiHodnotit ? 'max-sm:hidden' : 'max-sm:block'}>{zbyva}</span></>}</span>;
             // Stavové chipy jdou pod úroveň, ne do ocasu řádku: tam by stály před body a různě
             // široké („2 výtky" + „1 k hodnocení") by body každého člověka posunuly jinam —
             // čísla musí ležet v jednom sloupci (DP §0 tah 8, §3.6).
             const stav = vidiHodnoceni && (s.vytek > 0 || s.kHodnoceni > 0) ? (
-              <span className="mt-1.5 flex flex-wrap gap-1.5">
+              <>
                 {s.vytek > 0 && <Chip tone="bad" size="sm" icon="warning">{t('{n, plural, one {# výtka} few {# výtky} other {# výtek}}', { n: s.vytek })}</Chip>}
                 {s.kHodnoceni > 0 && <Chip tone="wait" size="sm">{t('{n} k hodnocení', { n: s.kHodnoceni.toLocaleString(loc) })}</Chip>}
-              </span>
+              </>
             ) : null;
-            const meta = stav ? <><span className="block truncate">{uroven}</span>{stav}</> : uroven;
+            // S hodnocením stojí stav na telefonu v druhém řádku vpravo vedle „Ohodnotit“ (`telefon`).
+            const meta = stav ? <>{uroven}<span className={`mt-1.5 flex flex-wrap gap-1.5 ${smiHodnotit ? 'max-sm:hidden' : ''}`}>{stav}</span></> : uroven;
             const lead = (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 max-sm:gap-1">
                 {/* Pořadí začíná na L karty (P5) — dřív zarovnané doprava v boxu 24, číslice o 13 px dovnitř. */}
-                <span className="t-label w-6 text-left tabular-nums">{i + 1}.</span>
+                <span className="t-label w-6 max-sm:w-5 text-left tabular-nums">{i + 1}.</span>
                 <Avatar emoji={s.avatar} size="sm" />
               </span>
             );
@@ -249,15 +252,31 @@ function Zebricek({ smiHodnotit, smiProfil, vidiHodnoceni, onHodnotit, onPochval
               );
             }
             return (
-              <ListRow key={s.id} lead={lead} title={s.jmeno} meta={meta} value={s.body.toLocaleString(loc)} valueMeta={t('{n, plural, one {bod} few {body} other {bodů}}', { n: s.body })}
+              // Telefon: body a „···“ u jména, pod nimi „Ohodnotit“ na ose textu a stav vpravo. Tři akce
+              // u pravé hrany nechávaly pod každým jménem prázdný pruh a stav plaval sám na řádku.
+              <ListRow key={s.id} akceVRadku
+                telefon={smiHodnotit ? <>
+                  <Button variant="secondary" size="sm" className="shrink-0" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
+                  {(zbyva || stav) && <span className="min-w-0 flex flex-col items-end gap-1 text-right">
+                    {zbyva && <span className="text-[13px] leading-snug text-black/55">{zbyva}</span>}
+                    {stav && <span className="flex flex-wrap justify-end gap-1">{stav}</span>}
+                  </span>}
+                </> : undefined}
+                lead={lead} title={s.jmeno} meta={meta} value={s.body.toLocaleString(loc)} valueMeta={t('{n, plural, one {bod} few {body} other {bodů}}', { n: s.body })}
                 actions={smiHodnotit ? (
                   <>
                     {/* Akce řádku není limetka ani inkoust: tři lidé = tři „hlavní" akce (DP §3.1). */}
-                    <Button variant="secondary" size="sm" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
-                    <Button variant="ghost" size="sm" iconOnly icon="award" aria-label={t('Pochválit: {jmeno}', { jmeno: s.jmeno })} title={t('Pochválit')} onClick={() => onPochvalit(s)} />
+                    <Button variant="secondary" size="sm" className="max-sm:hidden" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
+                    <Button variant="ghost" size="sm" iconOnly icon="award" className="max-sm:hidden" aria-label={t('Pochválit: {jmeno}', { jmeno: s.jmeno })} title={t('Pochválit')} onClick={() => onPochvalit(s)} />
                     {smiProfil && (
-                      <Button variant="ghost" size="sm" iconOnly icon="user" aria-label={`Profil: ${s.jmeno}`} onClick={() => onProfil(s.id)} />
+                      <Button variant="ghost" size="sm" iconOnly icon="user" className="max-sm:hidden" aria-label={`Profil: ${s.jmeno}`} onClick={() => onProfil(s.id)} />
                     )}
+                    <span className="sm:hidden">
+                      <Menu size="sm" label={t('Další akce: {nazev}', { nazev: s.jmeno })} items={[
+                        { label: t('Pochválit'), icon: 'award', onClick: () => onPochvalit(s) },
+                        ...(smiProfil ? [{ label: t('Profil'), icon: 'user', onClick: () => onProfil(s.id) }] : []),
+                      ]} />
+                    </span>
                   </>
                 ) : undefined} />
             );

@@ -21,7 +21,7 @@
 // v Nákupním seznamu otevře okno nákupu, řádek v Surovinách bez ceny
 // otevře úpravu položky. Z jiné stránky žádost počká v sessionStorage.
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
 import { Icon } from '../Icons';
 import {
   Button, Card, Chip, EmptyState, ErrorState, Field, ListRow, Menu, Modal, Rada, SearchField, Segmented, Skeleton, Toast,
@@ -1655,11 +1655,12 @@ function akcePolozky(t: PrekladFn, i: Item, h: { openEdit?: (i: Item) => void; r
 }
 
 /** Krokovač ± (ikonová tlačítka s popiskem — dřív holé znaky − a + bez aria-label). */
-function Krokovac({ i, step }: { i: Item; step: (i: Item, d: number) => void }) {
+function Krokovac({ i, step, children }: { i: Item; step: (i: Item, d: number) => void; children?: ReactNode }) {
   const t = useT('sprava');
   return (
     <span className="flex items-center gap-1">
       <Button variant="secondary" size="sm" iconOnly icon="minus" aria-label={t('Ubrat — {nazev}', { nazev: i.name })} onClick={() => step(i, -1)} />
+      {children}
       <Button variant="secondary" size="sm" iconOnly icon="plus" aria-label={t('Přidat — {nazev}', { nazev: i.name })} onClick={() => step(i, 1)} />
     </span>
   );
@@ -1699,7 +1700,15 @@ function ListView({ items, step, openEdit, remove, pk, setArchived, selecting, s
                 meta={meta || undefined}
                 // v4 (P15): stav pod meta na ose textu — v ocasu posouval množství o šířku chipu
                 // (sloupec čísel na 1030 / 1103 px) a na telefonu stál pod tečkou na L.
-                detail={st !== 'ok' ? <span className="mt-1 flex"><Chip tone={STAV_CHIP[st]} size="sm">{stavPopisek(t, st, i.madeInHouse)}</Chip></span> : undefined}
+                // Telefon: „···“ u názvu, pod ním − množství + na ose textu a stav vpravo (stejně jako Sklad zaměstnance).
+                akceVRadku
+                telefon={selecting || !(step || (i.archived && setArchived)) ? undefined : <>
+                  {i.archived && setArchived
+                    ? <><span className="list-cislo text-[15px] font-bold tabular-nums">{mnozstvi}</span><Button variant="secondary" size="sm" onClick={() => setArchived(i, false)}>{t('Naskladnit')}</Button></>
+                    : step ? <Krokovac i={i} step={step}><span className="list-cislo min-w-[4rem] px-1 text-center text-[15px] font-bold tabular-nums">{mnozstvi}</span></Krokovac> : null}
+                  {st !== 'ok' && !(i.archived && setArchived) && <Chip tone={STAV_CHIP[st]} size="sm" className="shrink-0">{stavPopisek(t, st, i.madeInHouse)}</Chip>}
+                </>}
+                detail={st !== 'ok' ? <span className={`mt-1 flex ${selecting || !(step || (i.archived && setArchived)) ? '' : 'max-sm:hidden'}`}><Chip tone={STAV_CHIP[st]} size="sm">{stavPopisek(t, st, i.madeInHouse)}</Chip></span> : undefined}
                 value={<span className="tabular-nums">{mnozstvi}</span>}
                 onClick={selecting ? () => onToggle(i.id) : undefined}
                 actions={selecting ? undefined : <>
@@ -1708,9 +1717,9 @@ function ListView({ items, step, openEdit, remove, pk, setArchived, selecting, s
                   {Number(i.packageSize) > 0 && step && (
                     <span className="hidden sm:block"><ConsumeControl itemId={i.id} unit={cu} onDone={onConsumed} onFail={onConsumeFail} /></span>
                   )}
-                  {i.archived && setArchived
+                  <span className="contents max-sm:hidden">{i.archived && setArchived
                     ? <Button variant="secondary" size="sm" onClick={() => setArchived(i, false)}>{t('Naskladnit')}</Button>
-                    : step ? <Krokovac i={i} step={step} /> : null}
+                    : step ? <Krokovac i={i} step={step} /> : null}</span>
                   {menu.length > 0 && <Menu size="sm" label={t('Další akce: {nazev}', { nazev: i.name })} items={menu} />}
                 </>}
               />

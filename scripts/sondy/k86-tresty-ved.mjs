@@ -459,7 +459,8 @@ for (const tmavy of [false, true]) {
   await dokud(async () => (await okno.count()) === 0, 3000);
   // Profil člena ze žebříčku: sekce Tresty a Dát trest nad profilem.
   const nastroj = widgetLi(p, 'nastroj');
-  await nastroj.getByRole('button', { name: 'Profil: Eva Testová' }).click();
+  await nastroj.getByRole('button', { name: 'Další akce: Eva Testová' }).click(); // telefon: Profil je v „···“ u jména
+  await p.getByRole('menuitem', { name: 'Profil' }).click();
   const profil = p.getByRole('dialog', { name: 'Eva Testová' });
   const sekce = profil.locator('[data-tresty-clena]');
   const evy = FIX_TRESTY.items.filter(x => x.userId === 16 && x.status === 'plati' && x.day.startsWith(MESIC));

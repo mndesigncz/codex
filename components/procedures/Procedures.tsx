@@ -322,7 +322,7 @@ export default function Procedures({ user }: Props) {
               ...(smiMazat ? [{ label: t('Smazat'), icon: 'trash', danger: true, onClick: () => setConfirmDel(p) }] : []),
             ];
             return (
-              <ListRow key={p.id} className="relative"
+              <ListRow key={p.id} className="relative" akceVRadku
                 lead={<Jamka ikona={p.icon} />}
                 // Řádek má vlastní tlačítka (Spustit, „···"), takže celý klikací být nemůže
                 // (tlačítko v tlačítku) — detail otevře název.
@@ -330,12 +330,12 @@ export default function Procedures({ user }: Props) {
                 // (samotný text měřil na telefonu ~20 px; tap-target i -my ořízne `truncate` obalu).
                 // Akce leží nad ním, protože jsou pozicované a v DOM později (Menu je relative,
                 // Spustit dostal `relative`). Fokus = limetkový prstenec řádku jako u Button.
-                title={<button type="button" onClick={() => setDetailId(p.id)} className="block max-w-full truncate text-left hover:underline underline-offset-2 focus-visible:outline-none after:absolute after:inset-0 after:rounded-[var(--r-md)] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#C8F542]">{p.name}</button>}
+                title={<button type="button" onClick={() => setDetailId(p.id)} className="block max-w-full text-left hover:underline underline-offset-2 focus-visible:outline-none after:absolute after:inset-0 after:rounded-[var(--r-md)] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-[#C8F542]">{p.name}</button>}
                 meta={meta}
                 right={navrh ? <Chip tone="wait" size="sm">{t('Čeká na schválení')}</Chip> : running ? <Chip tone="info" size="sm">{t('Probíhá')}</Chip> : undefined}
                 actions={<>
                   {smiSpoustet && !navrh && !running && (
-                    <Button variant="secondary" size="sm" icon="play" className="relative" disabled={starting} onClick={() => spust(p)}>{t('Spustit')}</Button>
+                    <Button variant="secondary" size="sm" icon="play" className="relative max-sm:[&>svg]:hidden" disabled={starting} onClick={() => spust(p)}>{t('Spustit')}</Button>
                   )}
                   <Menu size="sm" label={t('Další akce s postupem {nazev}', { nazev: p.name })} items={polozky} />
                 </>} />

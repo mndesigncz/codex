@@ -285,7 +285,8 @@ for (const tmavy of [false, true]) {
   await dokud(async () => (await okno.count()) === 0, 2000);
   // Profil člena ze žebříčku: sekce Navíc (tento měsíc, poslední zápisy) a Uznat odsud nad profilem.
   const nastroj = widgetLi(p, 'nastroj');
-  await nastroj.getByRole('button', { name: 'Profil: Eva Testová' }).click();
+  await nastroj.getByRole('button', { name: 'Další akce: Eva Testová' }).click(); // telefon: Profil je v „···“ u jména
+  await p.getByRole('menuitem', { name: 'Profil' }).click();
   const profil = p.getByRole('dialog', { name: 'Eva Testová' });
   const navicP = profil.locator('[data-navic-clena]');
   tvrdi(`T4 (390${tmavy ? ' tmavě' : ''}): profil má sekci Navíc s „Tento měsíc: N uznáno", chipy a Zapsat navíc`, await dokud(async () => /Tento měsíc: \d+ uznáno/.test(await text(navicP)), 8000)

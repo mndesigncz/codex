@@ -15,7 +15,7 @@ import { Icon } from '../Icons';
 
 export function ListRow({
   lead, title, meta, detail, value, valueMeta, aside, actions, right,
-  onClick, href, chevron, className = '', as, akceVRadku = false,
+  onClick, href, chevron, className = '', as, akceVRadku = false, telefon,
 }: {
   lead?: React.ReactNode;
   title: React.ReactNode;
@@ -39,8 +39,11 @@ export function ListRow({
   className?: string;
   as?: 'li' | 'div';
   /** Na telefonu zůstanou akce v prvním řádku vedle názvu (jen ikonové „···"); chip ze `right` jde pod ně.
-   *  Bez toho je u řádku s chipem a menu druhý řádek jen kvůli jedné ikoně. Číslo (`value`) ocas řeší samo. */
+   *  Bez toho je u řádku s chipem a menu druhý řádek jen kvůli jedné ikoně. Číslo (`value`) stojí před nimi. */
   akceVRadku?: boolean;
+  /** Druhý řádek jen na telefonu (do 640 px) na ose textu — když tam ovládání stojí jinak než na počítači
+   *  (Sklad: − 14 ks + a stav vpravo). Číslo s třídou `list-cislo` tam nahradí `value`; na počítači totéž nesou `value`, `detail` a `actions`. */
+  telefon?: React.ReactNode;
 }) {
   const interactive = !!(onClick || href);
   const Tag = (as ?? 'li') as any;
@@ -49,10 +52,11 @@ export function ListRow({
   // (zarovnané na R, se šipkou R − 28) a do druhého řádku jdou jen chipy a akce. Dřív se
   // s ocasem odlomilo pod text a sedělo vlevo („4 lidé" jako třetí řádek, částka pod textem).
   // Na počítači je ocas `display: contents`, takže pořadí sloupců (číslo, doplněk, akce) platí dál.
-  const maOcas = aside != null || !!right || !!actions;
-  const jenDoplnek = aside != null && !right && !actions;
   // S tichým doplňkem (`aside`, na telefonu skrytý) taky: jinak by „···“ stálo samo na druhém řádku (Návody).
-  const akceMimoOcas = akceVRadku && !maCislo && !!actions && (!!right || aside != null);
+  const akceMimoOcas = akceVRadku && !!actions;
+  const maOcas = aside != null || !!right || (!!actions && !akceMimoOcas);
+  // Ocas jen se skrytým doplňkem (i když akce stojí v prvním řádku): bez toho zbyl pod textem prázdný řádek (Návody).
+  const jenDoplnek = aside != null && !right && (!actions || akceMimoOcas);
   const inner = (
     <>
       {/* v4 (V4): úvodní prvek drží nahoře u titulu (vysoký řádek ho nenechá plavat uprostřed textu);
@@ -80,7 +84,7 @@ export function ListRow({
           {valueMeta != null && <span className="block text-[13px] text-black/55 leading-snug mt-0.5">{valueMeta}</span>}
         </span>
       )}
-      {maOcas && <span className={`list-tail${jenDoplnek ? ' list-tail-tichy' : ''}${actions && !right ? ' list-tail-akce' : ''}`}>
+      {maOcas && <span className={`list-tail${jenDoplnek ? ' list-tail-tichy' : ''}${actions && !right && !akceMimoOcas ? ' list-tail-akce' : ''}${right && akceMimoOcas ? ' list-tail-stav' : ''}`}>
         {/* Doplněk se zapíná až od `lg`, ne od `md`.
             Na 768 px se objevil, ale řádek na něj místo neměl: pevné sloupce
             (číslo 7rem + doplněk 8,5rem) plus ikona, akce a šipka vytlačily
@@ -95,6 +99,7 @@ export function ListRow({
         {actions && !akceMimoOcas && <span className="list-actions shrink-0">{actions}</span>}
       </span>}
       {akceMimoOcas && <span className="list-actions list-actions-radek shrink-0">{actions}</span>}
+      {telefon && <span className="list-telefon">{telefon}</span>}
       {/* Šipka stojí v DOM za ocasem (na počítači je tak poslední sloupec),
           ale na telefonu ji globals.css posune `order` před ocas — sedí
           vedle názvu a ocas se odlomí až pod ni. */}
