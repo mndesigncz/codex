@@ -1126,7 +1126,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
         <form id={idFormulare} onSubmit={save} noValidate className="space-y-6">
           {/* Základ (kolo 2 štafety): čtyři věci, bez kterých položka nevznikne — název, kategorie, jednotka,
               kolik je teď. Značka, hlídání, cena a ostatní jsou v „Dalších údajích“. */}
-          <section className="space-y-4" aria-label={t('Základ')}>
+          <section className="space-y-4" aria-label={t('Základní údaje')}>
             <Field id="sklad-f-nazev" label={t('Název')} error={chybaNazvu || undefined}>
               <input id="sklad-f-nazev" value={form.name} aria-invalid={chybaNazvu ? true : undefined}
                 onChange={e => { setForm(f => ({ ...f, name: e.target.value })); if (chybaNazvu) setChybaNazvu(''); }}

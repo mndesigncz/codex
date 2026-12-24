@@ -2809,5 +2809,9 @@
   "minule {den}": "previously {den}",
   "Zdražilo": "Price rises",
   "Co jste naposledy koupili o víc než 10 % dráž než předtím: stará a nová cena a dodavatel, z položek účtenek a přijatých objednávek.": "What you last bought for over 10% more than before: old and new price and supplier, from receipt items and received orders.",
-  "Co zdražilo": "What got more expensive"
+  "Co zdražilo": "What got more expensive",
+  "Žádná žádost nečeká": "No requests waiting",
+  "Za posledních 30 dní nic nechybí": "Nothing missing in the last 30 days",
+  "Povinné čtení máš hotové": "Required reading done",
+  "Nové oznámení…": "New notice…"
 }
