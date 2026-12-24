@@ -425,6 +425,8 @@ odsazení 16 → L = 37, R = 353. Vzory jsou změřené z inspirací (spec-sklad
 - **V4 Řádek seznamu** — `ListRow`: [lead 40] 12 [titul 15/500 + meta 13] 12
   [hodnota 15/600 tabular, vpravo] 8 [› 20 na R]; řádkové akce ne jako dvě holé ikony
   uprostřed — „···“ 36 na R, nebo jedna ikona na R.
+  Telefon (≤ 640): „···“ zůstává v prvním řádku u názvu (`akceVRadku`), ovládání (krokovač, Ohodnotit) stojí
+  v druhém řádku na ose textu a stav u pravé hrany (`telefon`); bez ovládání jde stav hned pod meta.
 - **V5 Skupina akcí** — akce pod sebou L→R, vedle sebe rovné díly (`Rada`), nikdy
   „široká a pod ní úzká“; destruktivní poslední, červený text v řádkovém tlačítku 44.
 - **V6 Formulář v okně** — `Modal`: odsazení 20/24; titul 22 → 4 → věta → 24 →
