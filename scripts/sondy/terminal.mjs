@@ -1,5 +1,6 @@
 // Terminál na tabletu (záložka „Terminál" v kiosku, kolo 3 — směr C ve stylu Managera) proti ukázce /demo?scena=terminal — bez databáze.
 //
+//   T0 Dopoledne jsou na směně dva: tablet se nejdřív zeptá, kdo u něj stojí, a po výběru otevře Terminál.
 //   T1 Plán: dlaždice stolů se stavem (částka, čas, neodesláno), inkoustová lišta Plán · Účty · Historie · Report · Stanice · Nový účet.
 //   T2 Účet: volný stůl → tři položky (jedna s velikostí přes okno výběru), součet.
 //   T3 Odeslat na bar: položky 1. chodu se označí jako odeslané.
@@ -13,7 +14,7 @@
 // Snímky (deviceScaleFactor 1) 1180 × 820 a 820 × 1180 do SONDY_SNIMKY (výchozí složka scratchpadu session).
 //   SONDY_ZAKLAD=http://localhost:3000 node scripts/sondy/terminal.mjs
 import { mkdirSync } from 'node:fs';
-import { browser, tvrdi, konec, BASE } from './k68-spolecne.mjs';
+import { browser, tvrdi, konec, pragaCas, BASE } from './k68-spolecne.mjs';
 
 const SNIMKY = process.env.SONDY_SNIMKY ?? '/tmp/claude-0/s/884221907056/scratchpad/shots3/sonda/';
 mkdirSync(SNIMKY, { recursive: true });
@@ -45,15 +46,19 @@ const MERENI = () => {
   return { male, uzke };
 };
 
-async function otevri(vp) {
+// Kdo je v ukázce na směně, plyne z denní doby (ráno Tomáš a Petra, od 14:00 Eliška sama až do uzávěrky).
+// Tok proto běží v pevných 18:00 s jedním člověkem; ptaní při dvou lidech hlídá T0. Bez toho sonda
+// procházela jen odpoledne a dopoledne čekala na „Nový účet" za otázkou „Kdo teď u tabletu stojí?".
+async function otevri(vp, hm = '18:00') {
   const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1, locale: 'cs-CZ' });
+  await ctx.clock.install({ time: pragaCas(hm) });
   const p = await ctx.newPage();
   const chyby = [];
   p.on('pageerror', e => chyby.push(`pageerror: ${String(e).slice(0, 200)}`));
   p.on('console', m => { if (m.type() === 'error') chyby.push(m.text().slice(0, 200)); });
   await p.goto(BASE + '/demo?scena=terminal', { waitUntil: 'networkidle' });
   await p.waitForFunction(() => (window.__demoUdalosti ?? []).some(u => u.typ === 'demo-pripraveno'), null, { timeout: 30000 });
-  await p.getByRole('button', { name: 'Nový účet' }).waitFor({ timeout: 15000 });
+  if (hm === '18:00') await p.getByRole('button', { name: 'Nový účet' }).waitFor({ timeout: 15000 });
   return { ctx, p, chyby };
 }
 
@@ -67,6 +72,19 @@ const mereni = async (p, kde) => {
 const bezPosuvniku = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const kategorie = (p, nazev) => p.locator('nav[aria-label="Kategorie"] button', { hasText: nazev });
 const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · \\d`) });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dopoledne, dva lidé na směně
+// ---------------------------------------------------------------------------------------------------------------
+{
+  const { ctx, p } = await otevri({ width: 1180, height: 820 }, '10:50');
+  await p.getByRole('heading', { name: 'Kdo teď u tabletu stojí?' }).waitFor({ timeout: 15000 });
+  tvrdi('T0 dva na směně: dokud tablet neví, kdo u něj stojí, neprodává', await p.getByRole('button', { name: 'Nový účet' }).count() === 0);
+  await p.getByRole('button', { name: 'Vybrat sebe' }).click();
+  await p.getByRole('dialog').getByRole('button', { name: /Tomáš/ }).click();
+  tvrdi('T0 po výběru člověka se otevře plán stolů', await p.getByRole('button', { name: 'Nový účet' }).waitFor({ timeout: 8000 }).then(() => true, () => false));
+  await ctx.close();
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Na šířku 1180 × 820: celý tok

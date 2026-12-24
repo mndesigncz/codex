@@ -33,7 +33,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CurrencyProvider } from '../CurrencyProvider';
 import { PlanProvider } from '../Pro';
 import { useTheme } from '../ThemeProvider';
-import { instalujDemoApi, nastavHlasitele, nastavRoli, pocetBezicich, resetujDemo, ulozStavProPrenos } from '@/lib/demo/mockApi';
+import { instalujDemoApi, nastavHlasitele, nastavRoli, pocetBezicich, resetujDemo, ulozStavProPrenos, zajistiSmenuNaMobilu } from '@/lib/demo/mockApi';
 import { zalozProstredi } from '@/lib/demo/prostredi';
 import { posliRodici, rozeberZpravu, zopakujPripraveno } from '@/lib/demo/zpravy';
 import { jeCestaDema } from '@/lib/demo/cesta';
@@ -47,7 +47,9 @@ import { KDO_JSEM, clen } from '@/lib/demo/data/lide';
 function pripravDemo(): () => void {
   const vratitProstredi = zalozProstredi();
   const vratitApi = instalujDemoApi();
-  nastavRoli(nastaveniZAdresy(window.location.search).role);
+  const n = nastaveniZAdresy(window.location.search);
+  nastavRoli(n.role);
+  if (n.mobil) zajistiSmenuNaMobilu();
   return () => { vratitApi(); vratitProstredi(); };
 }
 

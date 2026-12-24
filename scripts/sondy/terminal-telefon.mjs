@@ -9,14 +9,17 @@
 //
 //   SONDY_ZAKLAD=http://localhost:3000 node scripts/sondy/terminal-telefon.mjs   (SONDY_SNIMKY=složka uloží snímky)
 import { mkdirSync } from 'node:fs';
-import { browser, tvrdi, konec, BASE } from './k68-spolecne.mjs';
+import { browser, tvrdi, konec, pragaCas, BASE } from './k68-spolecne.mjs';
 
 const SNIMKY = process.env.SONDY_SNIMKY;
 if (SNIMKY) mkdirSync(SNIMKY, { recursive: true });
 const b = await browser();
 
-async function otevri(sirka, vyska) {
+// Pevná denní doba: ráno, kdy Eliška podle rozvrhu ještě nezačala (tehdy telefon hlásil „Nejsi na směně“),
+// a odpoledne během její směny.
+async function otevri(sirka, vyska, hm = '18:00') {
   const ctx = await b.newContext({ viewport: { width: sirka, height: vyska }, deviceScaleFactor: SNIMKY ? 2 : 1, isMobile: true, hasTouch: true, locale: 'cs-CZ' });
+  await ctx.clock.install({ time: pragaCas(hm) });
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   const chyby = [];
@@ -74,8 +77,8 @@ const mereni = async (p, kde) => {
 const stul = (p, n) => p.getByRole('button', { name: new RegExp(`^${n} · `) });
 const zaplatit = (p) => p.getByRole('region', { name: 'Akce účtu' }).getByRole('button', { name: 'Zaplatit' });
 
-async function tok(sirka, vyska) {
-  const { ctx, p, chyby } = await otevri(sirka, vyska);
+async function tok(sirka, vyska, hm) {
+  const { ctx, p, chyby } = await otevri(sirka, vyska, hm);
   const v = `${sirka}×${vyska}`;
   tvrdi(`M1 ${v}: otevře se plán stolů, ne Směna`, await stul(p, 'Pódium 1').isVisible() && await p.getByRole('heading', { name: 'Směna' }).count() === 0);
   tvrdi(`M1 ${v}: bez záložek a odhlášení tabletu`, await p.getByRole('button', { name: /Odhlásit|Úkoly|Sklad/ }).count() === 0);
@@ -186,5 +189,5 @@ async function nemcina() {
   await ctx.close();
 }
 
-await Promise.all([tok(390, 844), tok(320, 568), nemcina()]);
+await Promise.all([tok(390, 844, '10:50'), tok(320, 568, '18:00'), nemcina()]);
 await konec();
