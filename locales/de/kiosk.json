@@ -359,7 +359,8 @@
   "Vklad zapsán.": "Einlage erfasst.",
   "Vklady {vklady} · výběry {vybery}": "Einlagen {vklady} · Entnahmen {vybery}",
   "Volný": "Frei",
-  "Vráceno": "Rückgängig gemacht",
+  "Vráceno|hotovost": "Rückgeld",
+  "Vráceno|ucet": "Erstattet",
   "Vrátit": "Zurücklegen",
   "Vrátit hostovi": "Rückgeld an den Gast",
   "Vrátit zaplacený účet?": "Bezahlte Rechnung zurücknehmen?",
@@ -658,5 +659,6 @@
   "Pokladna|eet": "Kasse",
   "Potvrzení": "Bestätigung",
   "STORNO": "STORNO",
-  "Bon": "Bon"
+  "Bon": "Bon",
+  "Zaplaceno s dýškem": "Bezahlt inkl. Trinkgeld"
 }

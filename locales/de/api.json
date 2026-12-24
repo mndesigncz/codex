@@ -351,5 +351,9 @@
   "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "Die E-Mail konnte nicht gesendet werden. Versuch es noch einmal oder zeig dem Gast den QR-Code des Belegs.",
   "Neznámá šířka papíru.": "Unbekannte Papierbreite.",
   "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "Die Druckeinstellungen konnten nicht gespeichert werden. Versuch es noch einmal.",
-  "Odebrání už nejde vrátit. Přidej položku znovu.": "Das Entfernen lässt sich nicht mehr rückgängig machen. Füge den Artikel erneut hinzu."
+  "Odebrání už nejde vrátit. Přidej položku znovu.": "Das Entfernen lässt sich nicht mehr rückgängig machen. Füge den Artikel erneut hinzu.",
+  "Suroviny receptury mají nečekaný tvar.": "Die Zutaten der Rezeptur haben eine unerwartete Form.",
+  "Receptura může mít nejvýš 12 surovin.": "Eine Rezeptur kann höchstens 12 Zutaten haben.",
+  "U jedné suroviny chybí položka skladu.": "Bei einer Zutat fehlt der Lagerartikel.",
+  "Množství suroviny musí být číslo větší než nula.": "Die Menge der Zutat muss eine Zahl größer als null sein."
 }

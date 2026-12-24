@@ -32,7 +32,7 @@ import { Icon } from '../Icons';
 import CategoryStockView from '../inventory/CategoryStockView';
 import { Poznamky } from '../Poznamky';
 import PoleMnozstvi from '../inventory/PoleMnozstvi';
-import { normalizeCategoryPackaging } from '@/lib/packaging';
+import { normalizeCategoryPackaging, fmtAmount } from '@/lib/packaging';
 import { pocetDoPole, pocetZPole } from '@/lib/inventura';
 import { jednotkaSnesDesetiny } from '@/lib/jednotky';
 import { packagingSourceOf, branchTracksOpen, findById, matcher } from '@/lib/categoryTree';
@@ -292,7 +292,7 @@ export default function InventoryReport({ initialCategory, predani = 0 }: Props)
           </> : undefined}
           // Na telefonu: „···“ u názvu, pod ním krokovač na ose textu a Uložit vpravo.
           akceVRadku={smiZapsat}
-          value={smiZapsat ? undefined : <span className="tabular-nums">{item.quantity} {item.unit}</span>}
+          value={smiZapsat ? undefined : <span className="tabular-nums">{fmtAmount(Number(item.quantity) || 0)} {item.unit}</span>}
           right={smiZapsat ? <span className="list-ovladani flex flex-wrap items-center gap-2">
             {/* Jednotka je přímo v poli (dřív šedý text vedle, u „balení" useknutý) a ± kolem něj. */}
             <PoleMnozstvi id={`sklad-mnozstvi-${item.id}`}

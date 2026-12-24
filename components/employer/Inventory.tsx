@@ -1837,7 +1837,7 @@ function ListView({ items, step, nastavMnozstvi, desetinnaMnozstvi, openEdit, re
         {items.map(i => {
           const st = statusOf(i, pk);
           const cu = itemContentUnit(i, pk(i));
-          const mnozstvi = Number(i.packageSize) > 0 ? formatStock(i, cu, i.unit) : `${i.quantity} ${i.unit}`;
+          const mnozstvi = Number(i.packageSize) > 0 ? formatStock(i, cu, i.unit) : `${fmtAmount(Number(i.quantity) || 0)} ${i.unit}`; // N82: „12,5 ks", ne „12.5 ks"
           // Popis (jak se položka používá, co s ní) patří do meta jako na
           // Skladu zaměstnance — seznam je výchozí pohled, karty ho mají zvlášť.
           const meta = [i.brand, i.description || null, i.category || null, i.supplier || null, i.updatedAt ? `${relTime(i.updatedAt, t, loc)}${i.updatedByName ? ` · ${i.updatedByName}` : ''}` : null]
@@ -1971,7 +1971,7 @@ function GridView({ items, step, openEdit, remove, money, pk, setArchived, selec
             <div className={`mt-auto pt-3 flex items-center justify-between gap-2 ${selecting ? 'hidden' : ''}`}>
               <div className="flex items-center gap-2">
                 {step && <Button variant="secondary" size="sm" iconOnly icon="minus" aria-label={t('Ubrat — {nazev}', { nazev: i.name })} onClick={() => step(i, -1)} />}
-                <span className="text-[18px] font-semibold text-[#16181A] min-w-[4rem] text-center tabular-nums">{i.quantity} <span className="text-xs font-normal text-black/55">{i.unit}</span></span>
+                <span className="text-[18px] font-semibold text-[#16181A] min-w-[4rem] text-center tabular-nums">{fmtAmount(Number(i.quantity) || 0)} <span className="text-xs font-normal text-black/55">{i.unit}</span></span>
                 {step && <Button variant="secondary" size="sm" iconOnly icon="plus" aria-label={t('Přidat — {nazev}', { nazev: i.name })} onClick={() => step(i, 1)} />}
               </div>
               <div className="flex items-center gap-1">

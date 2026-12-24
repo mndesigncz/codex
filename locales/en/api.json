@@ -351,5 +351,9 @@
   "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "The email could not be sent. Try again, or show the guest the receipt QR code.",
   "Neznámá šířka papíru.": "Unknown paper width.",
   "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "The print settings could not be saved. Try again.",
-  "Odebrání už nejde vrátit. Přidej položku znovu.": "The removal can no longer be undone. Add the item again."
+  "Odebrání už nejde vrátit. Přidej položku znovu.": "The removal can no longer be undone. Add the item again.",
+  "Suroviny receptury mají nečekaný tvar.": "The recipe ingredients have an unexpected shape.",
+  "Receptura může mít nejvýš 12 surovin.": "A recipe can have at most 12 ingredients.",
+  "U jedné suroviny chybí položka skladu.": "One ingredient is missing its stock item.",
+  "Množství suroviny musí být číslo větší než nula.": "The ingredient amount must be a number greater than zero."
 }

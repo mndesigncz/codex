@@ -359,7 +359,8 @@
   "Vklad zapsán.": "Vklad zapísaný.",
   "Vklady {vklady} · výběry {vybery}": "Vklady {vklady} · výbery {vybery}",
   "Volný": "Voľný",
-  "Vráceno": "Vrátené späť",
+  "Vráceno|hotovost": "Vrátené",
+  "Vráceno|ucet": "Vrátený",
   "Vrátit": "Vrátiť",
   "Vrátit hostovi": "Vrátiť hosťovi",
   "Vrátit zaplacený účet?": "Vrátiť zaplatený účet?",
@@ -658,5 +659,6 @@
   "Pokladna|eet": "Pokladňa",
   "Potvrzení": "Potvrdenie",
   "STORNO": "STORNO",
-  "Bon": "Bon"
+  "Bon": "Bon",
+  "Zaplaceno s dýškem": "Zaplatené s prepitným"
 }

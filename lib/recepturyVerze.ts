@@ -237,3 +237,30 @@ export function odkazNaNavodZEditoru(stranka: 'vedeni.receptury' | 'zamestnanec.
     ? `/employee/shifts?view=guides&guide=${guideId}`
     : `/employer/overview?view=guides&guide=${guideId}`;
 }
+
+// ---------------------------------------------------------------------------
+// Kontrola surovin z těla požadavku (štafeta kolo 4, N77)
+// ---------------------------------------------------------------------------
+
+const HLASKA_TVAR = 'Suroviny receptury mají nečekaný tvar.';
+const HLASKA_POCET = 'Receptura může mít nejvýš 12 surovin.';
+const HLASKA_POLOZKA = 'U jedné suroviny chybí položka skladu.';
+const HLASKA_MNOZSTVI = 'Množství suroviny musí být číslo větší než nula.';
+/**
+ * Je v těle surovina, kterou nejde uložit tak, jak přišla? (N77) Dřív se neplatné množství potichu
+ * změnilo na 1 a surovina bez čísla položky se vyhodila — receptura se uložila jiná, než kterou
+ * člověk poslal. Teď to routa odmítne (400) a původní receptura zůstane.
+ */
+export function vadaSurovinZTela(raw: unknown): string | null {
+  if (raw == null) return null;
+  if (!Array.isArray(raw)) return HLASKA_TVAR;
+  if (raw.length > 12) return HLASKA_POCET;
+  for (const ing of raw) {
+    const itemId = Number((ing as any)?.itemId);
+    const amount = (ing as any)?.amount;
+    if (!Number.isInteger(itemId) || itemId <= 0) return HLASKA_POLOZKA;
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || amount > 1e9) return HLASKA_MNOZSTVI;
+  }
+  return null;
+}
+

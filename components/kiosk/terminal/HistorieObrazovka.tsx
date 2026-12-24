@@ -68,7 +68,7 @@ export default function HistorieObrazovka({ snap, store, onOtevrenUcet }: { snap
                     <span className="block text-sm text-black/60 truncate">{b.paidAt && <span className="sm:hidden tabular-nums">{fmtCas(b.paidAt, { jazyk })} · </span>}{t('{n} ks', { n: b.itemCount ?? 0 })}{b.waiterName ? ` · ${b.waiterName}` : ''}</span>
                   </span>
                   <span className="hidden min-[900px]:inline-flex items-center gap-1.5 text-black/60"><Icon name={IKONA_METODY[b.method ?? ''] ?? 'swap'} size={16} />{nazevMetody(b.method)}</span>
-                  {b.status === 'void' && <Chip tone="bad" size="sm">{t('Vráceno')}</Chip>}
+                  {b.status === 'void' && <Chip tone="bad" size="sm">{t('Vráceno', undefined, 'ucet')}</Chip>}
                   <span className={`sm:w-24 shrink-0 whitespace-nowrap text-right font-bold tabular-nums ${b.status === 'void' ? 'line-through text-black/45' : ''}`}>{b.total != null ? price(b.total) : ''}</span>
                   <Icon name="chevronRight" size={18} className="shrink-0 text-black/40" />
                 </button>
@@ -144,7 +144,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
   return (
     <Modal open onClose={onClose} className="terminal-okno" size="lg"
       title={radek.number != null ? t('Účtenka č. {n}', { n: radek.number }) : nazevUctu(radek, t('Rychlý účet'))}
-      subtitle={`${nazevUctu(radek, t('Rychlý účet'))}${vracen ? ` · ${t('Vráceno')}` : ''}`}
+      subtitle={`${nazevUctu(radek, t('Rychlý účet'))}${vracen ? ` · ${t('Vráceno', undefined, 'ucet')}` : ''}`}
       footer={<>
         <Button variant="secondary" size="lg" onClick={onClose}>{t('Zavřít')}</Button>
         <Button variant="secondary" size="lg" icon="print" loading={tisk.tisknu} disabled={!bill} onClick={() => { if (bill) void tisk.uctenka(bill, odkaz); }}>{t('Vytisknout')}</Button>

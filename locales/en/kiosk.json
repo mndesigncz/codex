@@ -359,7 +359,8 @@
   "Vklad zapsán.": "Cash in recorded.",
   "Vklady {vklady} · výběry {vybery}": "Cash in {vklady} · cash out {vybery}",
   "Volný": "Free",
-  "Vráceno": "Undone",
+  "Vráceno|hotovost": "Change",
+  "Vráceno|ucet": "Refunded",
   "Vrátit": "Put back",
   "Vrátit hostovi": "Change to give back",
   "Vrátit zaplacený účet?": "Refund the paid bill?",
@@ -658,5 +659,6 @@
   "Pokladna|eet": "Register",
   "Potvrzení": "Confirmation",
   "STORNO": "VOID",
-  "Bon": "Ticket"
+  "Bon": "Ticket",
+  "Zaplaceno s dýškem": "Paid incl. tip"
 }

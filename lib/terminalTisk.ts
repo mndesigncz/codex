@@ -108,6 +108,12 @@ export function nazevPlatby(klic: string, vlastni: string | null | undefined, t:
   }
 }
 
+/** N88: holé číslo stolu („6") je na papíře nejasné — tiskne se „Stůl 6"; pojmenované stoly a účty beze změny. */
+export function celyStul(nazev: string, t: Preklad): string {
+  const n = String(nazev ?? '').trim();
+  return /^\d+$/.test(n) ? t('Stůl {n}', { n }) : n;
+}
+
 /**
  * Řádky plateb na účtence. Účtenka bez rozpisu (starší data, ukázka) dostane jeden řádek podle `metoda`;
  * vrácený účet rozpis nemá, tam se způsob platby netiskne.
@@ -149,6 +155,7 @@ export function stylTisku(sirka: SirkaTisku): string {
 .mgr-tisk .rad > .r { flex: 0 0 auto; white-space: nowrap; text-align: right; }
 .mgr-tisk .rad.zalom { flex-wrap: wrap; gap: 0 2mm; }
 .mgr-tisk .rad.zalom > .l { flex: 0 0 auto; white-space: nowrap; }
+.mgr-tisk .rad.zalom > .r { margin-left: auto; }
 .mgr-tisk .pol { margin: 1.2mm 0; break-inside: avoid; page-break-inside: avoid; }
 .mgr-tisk .pol .l { font-weight: 600; }
 .mgr-tisk .pod { padding-left: 3mm; font-size: 0.92em; overflow-wrap: anywhere; }
@@ -158,7 +165,7 @@ export function stylTisku(sirka: SirkaTisku): string {
 .mgr-tisk th { text-align: right; font-weight: 600; padding: 0 0 0.5mm 1mm; border-bottom: 1px solid #000; }
 .mgr-tisk td { text-align: right; padding: 0.5mm 0 0 1mm; white-space: nowrap; }
 .mgr-tisk th:first-child, .mgr-tisk td:first-child { text-align: left; padding-left: 0; }
-.mgr-tisk ${sirka === '58' ? '.dph-tab' : '.dph-rad'} { display: none; }
+.mgr-tisk ${sirka === '58' ? '.dph-tab' : sirka === '80' ? '.dph-tab.siroka, .mgr-tisk .dph-rad:not(.siroka)' : '.dph-rad'} { display: none; }
 .mgr-tisk .kod { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; overflow-wrap: anywhere; word-break: break-all; }
 .mgr-tisk .pata { margin-top: 3mm; white-space: pre-line; overflow-wrap: anywhere; }
 .mgr-tisk .maly { font-size: 0.85em; }
@@ -204,7 +211,7 @@ export function uctenkaTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVol
   o.push('<hr class="plna">');
   o.push(rad(esc(u.cislo != null ? t('Účtenka č. {n}', { n: u.cislo }) : t('Účtenka')), esc([kdy.datum, kdy.cas].filter(Boolean).join(' ')), 'zalom'));
   if (u.cislo == null) o.push(`<p class="maly">${esc(t('Číslo účtenky přidělí server'))}</p>`);
-  if (u.stul) o.push(`<p>${esc(u.stul)}</p>`);
+  if (u.stul) o.push(`<p>${esc(celyStul(u.stul, t))}</p>`);
   o.push('<hr class="cara">');
 
   for (const p of u.polozky) {
@@ -218,31 +225,41 @@ export function uctenkaTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVol
   }
   o.push('<hr class="cara">');
 
-  if (u.sleva > 0 || u.zaokrouhleni !== 0 || u.spropitne > 0) o.push(rad(esc(t('Mezisoučet')), cena(u.mezisoucet)));
+  // N87: dýško v „Celkem" není, proto nestojí nad ním (kdo sčítal odshora, vyšla mu jiná částka):
+  // tiskne se až pod platbami a s ním součet, který host opravdu zaplatil.
+  if (u.sleva > 0 || u.zaokrouhleni !== 0) o.push(rad(esc(t('Mezisoučet')), cena(u.mezisoucet)));
   if (u.sleva > 0) o.push(rad(esc(t('Sleva')), `−${cena(u.sleva)}`));
   if (u.zaokrouhleni !== 0) o.push(rad(esc(t('Zaokrouhlení')), cena(u.zaokrouhleni)));
-  if (u.spropitne > 0) o.push(rad(esc(t('Dýško')), cena(u.spropitne)));
-  o.push(rad(esc(t('Celkem')), cena(u.celkem), 'celkem'));
+  // N80: na 58 mm se popisek „Celkem" u dlouhé částky lámal uprostřed slova — řádek se smí zalomit jen mezi popiskem a částkou.
+  o.push(rad(esc(t('Celkem')), cena(u.celkem), 'celkem zalom'));
 
   const platby = radkyPlateb(u, t);
-  if (platby.length) {
+  if (platby.length || u.spropitne > 0) {
     o.push('<hr class="cara">');
     // Jediný způsob: stačí název (částka je o řádek výš). Kombinace: každý způsob se svou částkou.
     if (platby.length === 1) o.push(rad(esc(t('Způsob platby')), esc(platby[0].nazev)));
     else for (const x of platby) o.push(rad(esc(x.nazev), cena(x.castka)));
+    if (u.spropitne > 0) {
+      o.push(rad(esc(t('Dýško')), cena(u.spropitne)));
+      o.push(rad(esc(t('Zaplaceno s dýškem')), cena(Math.round((u.celkem + u.spropitne) * 100) / 100)));
+    }
     if (u.prijato != null && u.prijato > 0) {
       o.push(rad(esc(t('Přijato', undefined, 'platba')), cena(u.prijato)));
-      if (u.vraceno != null && u.vraceno > 0) o.push(rad(esc(t('Vráceno')), cena(u.vraceno)));
+      if (u.vraceno != null && u.vraceno > 0) o.push(rad(esc(t('Vráceno', undefined, 'hotovost')), cena(u.vraceno)));
     }
   }
 
   o.push('<hr class="cara">');
   if (u.dph && u.dph.length) {
     // Tabulka se na 58mm pásku se čtyřmi částkami nevejde; úzká páska proto dostane tytéž údaje pod sebou.
-    o.push(`<table class="dph-tab"><thead><tr><th>${esc(t('Sazba DPH'))}</th><th>${esc(t('Základ'))}</th><th>${esc(t('DPH'))}</th><th>${esc(t('Celkem'))}</th></tr></thead><tbody>${
+    // N80: i na 80 mm tabulka u velkých částek přetekla (od základu kolem 10 000 Kč se „Celkem" dotklo okraje,
+    // šestimístné částky byly oříznuté). Řádek, jehož tři částky mají dohromady víc než 32 znaků, se do tabulky
+    // nevejde — pak i široká páska tiskne údaje pod sebou (`siroka`), listy A4 a A5 tabulku unesou vždy.
+    const siroka = u.dph.some(r => [r.zaklad, r.dph, r.celkem].reduce((s, n) => s + formatPrice(n, u.mena, LOCALE_PRO_JAZYK[jazyk]).length, 0) > 32) ? ' siroka' : '';
+    o.push(`<table class="dph-tab${siroka}"><thead><tr><th>${esc(t('Sazba DPH'))}</th><th>${esc(t('Základ'))}</th><th>${esc(t('DPH'))}</th><th>${esc(t('Celkem'))}</th></tr></thead><tbody>${
       u.dph.map(r => `<tr><td>${esc(mnozstviNaPapir(r.sazba, jazyk))} %</td><td>${cena(r.zaklad)}</td><td>${cena(r.dph)}</td><td>${cena(r.celkem)}</td></tr>`).join('')
     }</tbody></table>`);
-    o.push(`<div class="dph-rad">${u.dph.map(r => {
+    o.push(`<div class="dph-rad${siroka}">${u.dph.map(r => {
       const sazba = `${esc(mnozstviNaPapir(r.sazba, jazyk))} %`;
       return rad(`${esc(t('Základ'))} ${sazba}`, cena(r.zaklad)) + rad(`${esc(t('DPH'))} ${sazba}`, cena(r.dph)) + rad(`${esc(t('Celkem'))} ${sazba}`, cena(r.celkem));
     }).join('')}</div>`);
@@ -281,7 +298,7 @@ export function bonyTelo(bony: readonly BonTisk[], { t, jazyk = VYCHOZI }: Omit<
   return `<div class="arch">${bony.map(b => {
     const kdy = casNaPapir(b.odeslano, jazyk, b.pasmo);
     const o: string[] = [];
-    o.push(`<p class="rad"><span class="l bon-stul">${esc(b.kde)}</span><span class="r bon-cas">${esc(kdy.cas)}</span></p>`);
+    o.push(`<p class="rad"><span class="l bon-stul">${esc(celyStul(b.kde, t))}</span><span class="r bon-cas">${esc(kdy.cas)}</span></p>`);
     const druha = [b.stanice, b.chod].filter(Boolean).join(' · ');
     if (druha) o.push(`<p class="bon-chod">${esc(druha)}</p>`);
     const treti = [b.obsluha, kdy.datum].filter(Boolean).join(' · ');

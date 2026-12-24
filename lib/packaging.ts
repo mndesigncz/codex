@@ -161,7 +161,8 @@ export function thresholdUnitLabel(packaging: CategoryPackaging | null | undefin
 /** "2 krabičky + 50 g" — what the shelf actually looks like. */
 export function formatStock(item: PackagedItem, unit: string | null, packageWord = 'balení'): string {
   const open = Number(item.openAmount) || 0;
-  const sealed = `${item.quantity} ${packageWord}`;
+  // N82: i počet balení s českou čárkou („12,5 ks"), ne syrové „12.5" z databáze.
+  const sealed = `${fmtAmount(Number(item.quantity) || 0)} ${packageWord}`;
   if (!unit || open <= 0) return sealed;
   return `${sealed} + ${fmtAmount(open)} ${unit}`;
 }

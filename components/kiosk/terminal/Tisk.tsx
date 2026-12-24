@@ -76,22 +76,25 @@ export function PoslatUctenku({ billUid, store, offline = false, className = '' 
     setCekam(false);
     if (!r.ok) { setStav({ tone: 'bad', text: r.chyba }); return; }
     setStav(r.data.demo
-      ? { tone: 'info', text: t('Ukázka: e-mail se doopravdy neposlal. V ostrém provozu by účtenka odešla na {adresa}.', { adresa: r.data.to }) }
-      : { tone: 'ok', text: t('Účtenka odešla na {adresa}.', { adresa: r.data.to }) });
+      // N81: po odeslání je vidět CELÁ adresa, jak ji obsluha napsala (server vrací jen masku pro audit) —
+      // překlep jde poznat a poslat znovu. Adresa žije jen v téhle hlášce; neukládá se.
+      ? { tone: 'info', text: t('Ukázka: e-mail se doopravdy neposlal. V ostrém provozu by účtenka odešla na {adresa}.', { adresa }) }
+      : { tone: 'ok', text: t('Účtenka odešla na {adresa}.', { adresa }) });
     setEmail('');
   };
 
   return (
     <form onSubmit={posli} noValidate className={`space-y-2 ${className}`} data-uctenka-email>
       <label htmlFor="uct-email" className="t-label block">{t('Účtenka e-mailem')}</label>
-      <div className="flex gap-2">
+      {/* N81: v úzkém sloupci (telefon 320–390 px) tlačítko spadne pod pole a pole má celou šířku — dřív na adresu zbylo 118 px. */}
+      <div className="flex flex-wrap gap-2">
         <Input id="uct-email" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={120} disabled={nejde || cekam}
           placeholder={t('e-mail hosta')} value={email} onChange={e => { setEmail(e.target.value); if (stav?.tone === 'bad') setStav(null); }}
-          aria-describedby="uct-email-stav" className="flex-1 min-w-0 !h-[52px]" />
-        <Button type="submit" variant="secondary" size="lg" icon="send" loading={cekam} disabled={nejde || !email.trim()} className="shrink-0">{t('Poslat')}</Button>
+          aria-describedby="uct-email-stav" className="!w-auto grow-[999] basis-[15rem] min-w-0 !h-[52px]" />
+        <Button type="submit" variant="secondary" size="lg" icon="send" loading={cekam} disabled={nejde || !email.trim()} className="grow shrink-0">{t('Poslat')}</Button>
       </div>
       <p id="uct-email-stav" role={stav?.tone === 'bad' ? 'alert' : 'status'} className={stav ? `note ${stav.tone === 'ok' ? 'note-ok' : stav.tone === 'bad' ? 'note-danger' : 'note-info'} flex items-start gap-2` : 't-meta text-pretty'}>
-        {stav ? <><Icon name={stav.tone === 'ok' ? 'check' : stav.tone === 'bad' ? 'warning' : 'info'} size={16} className="mt-0.5 shrink-0" /><span className="min-w-0">{stav.text}</span></>
+        {stav ? <><Icon name={stav.tone === 'ok' ? 'check' : stav.tone === 'bad' ? 'warning' : 'info'} size={16} className="mt-0.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{stav.text}</span></>
           : offline ? t('Bez internetu e-mail poslat nejde. Půjde to z Historie, až se tablet připojí.')
           : !billUid ? t('E-mail půjde poslat, až se platba odešle na server.')
           : t('Adresu si podnik neukládá. Použije se jen k odeslání téhle účtenky.')}

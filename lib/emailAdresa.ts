@@ -55,6 +55,8 @@ export function htmlNaText(html: string): string {
       const adresa = url.replace(/&amp;/g, '&');
       return popisek && popisek !== adresa ? `${popisek}: ${adresa}` : adresa;
     })
+    // N86: buňky tabulky se oddělí mezerou — jinak „Flat white89 Kč", „Celkem189 Kč".
+    .replace(/<\/t[dh]\s*>/gi, ' ')
     .replace(/<\s*(br|\/p|\/div|\/h[1-6]|\/tr|\/li)\s*\/?>/gi, '\n')
     .replace(/<[^>]*>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')

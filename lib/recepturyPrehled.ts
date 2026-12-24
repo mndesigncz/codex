@@ -15,6 +15,7 @@ import { jeAktivni } from './skladPrehled.ts';
 import { proHledani } from './hledani.ts';
 import { czCount, POLOZKA, type CzNoun } from './czech.ts';
 import { preloz } from './i18n/core.ts';
+import { cisloZPole } from './cisloZPole.ts';
 
 /** Překladač věty (jako `t` z useT); bez něj se píše česky. */
 export type PrekladVety = (klic: string, hodnoty?: Record<string, string | number | null | undefined>) => string;
@@ -302,4 +303,50 @@ export function seradReceptury<T extends RadekRazeni>(radky: readonly T[], razen
       default: return b.prodano - a.prodano || nazev(a, b);
     }
   });
+}
+
+// ---------------------------------------------------------------------------
+// Kontrola řádků editoru receptury před uložením (štafeta kolo 4, N77)
+// ---------------------------------------------------------------------------
+//
+// Editor dřív řádek s neplatným množstvím („abc", „-5", „0", prázdno) před
+// odesláním potichu vyhodil: surovina z receptury zmizela, a byla-li poslední,
+// odešly prázdné suroviny a server recepturu smazal — s hláškou „uloženo".
+// Teď se neplatný řádek NEPOSÍLÁ ani NEZAHAZUJE: uložení se zastaví, pole se
+// označí. Smazat recepturu jde jen tlačítkem „Smazat recepturu".
+
+
+/** Strop množství jedné suroviny v zadávané jednotce — nad ním je to překlep (20 číslic), ne porce. */
+export const MAX_MNOZSTVI_SUROVINY = 100000;
+
+export type VadaSuroviny =
+  | 'chybi'         // surovina vybraná, množství prázdné
+  | 'necislo'       // v množství není číslo
+  | 'nula'          // nula nebo záporné
+  | 'moc'           // nad strop
+  | 'bez-suroviny'; // množství je, surovina vybraná není
+
+/** Co je na řádku editoru špatně; `null` = v pořádku, nebo úplně prázdný řádek (ten se neukládá a nevadí). */
+export function vadaRadkuReceptury(r: { itemId: string; amount: string }): VadaSuroviny | null {
+  const text = String(r.amount ?? '').trim();
+  if (!r.itemId) return text === '' ? null : 'bez-suroviny';
+  if (text === '') return 'chybi';
+  // Hodnota je strojová (od PoleCisla, tečka desetinná); čárku z ručně psaného textu rozbor zvládne také.
+  if (!/^[-−\d.,\s\u00a0\u202f]+$/.test(text)) return 'necislo'; // „1e3", „abc": písmena se z čísla nevyškrtávají
+  const n = /^-?\d+(\.\d+)?$/.test(text) ? Number(text) : cisloZPole(text, { desetinna: 4 });
+  if (n == null || !Number.isFinite(n)) return 'necislo';
+  if (n <= 0) return 'nula';
+  if (n > MAX_MNOZSTVI_SUROVINY) return 'moc';
+  return null;
+}
+
+/** Celý koncept: index prvního vadného řádku (nebo -1) a počet řádků, které se uloží. */
+export function kontrolaReceptury(radky: { itemId: string; amount: string }[]): { prvniVada: number; platne: number } {
+  let prvniVada = -1, platne = 0;
+  radky.forEach((r, i) => {
+    const v = vadaRadkuReceptury(r);
+    if (v) { if (prvniVada < 0) prvniVada = i; }
+    else if (r.itemId) platne++;
+  });
+  return { prvniVada, platne };
 }

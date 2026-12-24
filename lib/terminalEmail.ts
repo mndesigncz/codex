@@ -24,7 +24,13 @@ export const LIMIT_NA_PODNIK = { max: 60, oknoSec: 3600 } as const;
 /** Adresa hosta z formuláře: malá písmena, bez mezer, ověřený tvar; jinak null. */
 export function emailHosta(raw: unknown): string | null {
   const e = normalizujEmail(raw);
-  return e && e.length <= 120 && vypadaJakoEmail(e) ? e : null;
+  if (!e || e.length > 120 || !vypadaJakoEmail(e)) return null;
+  // N90: přísněji než hrubá kontrola účtů — adresu hosta píše obsluha na tabletu a co by odesílací služba
+  // odmítla (a spotřeboval se tím pokus), má odmítnout už formulář: jen písmena, číslice a . _ % + - ve schránce,
+  // doména z písmen, číslic a pomlček s koncovkou aspoň dvou písmen; žádné dvě tečky za sebou, uvozovky, závorky,
+  // středníky, procenta v doméně, řídicí ani neviditelné znaky (NUL by navíc shodil zápis do auditu, N85).
+  if (!/^[\p{L}\p{N}_%+-]+(\.[\p{L}\p{N}_%+-]+)*@[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?)*\.(\p{L}{2,}|xn--[a-z0-9-]{2,})$/u.test(e)) return null;
+  return e;
 }
 
 /** Adresa do auditu a do hlášky: první znak a doména („j•••@seznam.cz“). Celá adresa se nikam neukládá. */
@@ -52,9 +58,10 @@ export function emailUctenky(u: UctenkaTisk, v: { odkaz: string; t: Preklad; jaz
   const soucty = [
     u.sleva > 0 ? radek(escHtml(t('Sleva')), `−${cena(u.sleva)}`, TLUMENE) : '',
     u.zaokrouhleni !== 0 ? radek(escHtml(t('Zaokrouhlení')), cena(u.zaokrouhleni), TLUMENE) : '',
-    u.spropitne > 0 ? radek(escHtml(t('Dýško')), cena(u.spropitne), TLUMENE) : '',
     radek(`<strong>${escHtml(t('Celkem'))}</strong>`, `<strong style="font-size:20px;">${cena(u.celkem)}</strong>`),
     ...radkyPlateb(u, t).map((x, i, vse) => radek(escHtml(vse.length === 1 ? t('Způsob platby') : x.nazev), vse.length === 1 ? escHtml(x.nazev) : cena(x.castka), TLUMENE)),
+    // N87: dýško v „Celkem" není — stojí pod ním (jako na papíře) a s ním částka, kterou host opravdu zaplatil.
+    u.spropitne > 0 ? radek(escHtml(t('Dýško')), cena(u.spropitne), TLUMENE) + radek(escHtml(t('Zaplaceno s dýškem')), cena(Math.round((u.celkem + u.spropitne) * 100) / 100), TLUMENE) : '',
   ].join('');
   const hlavicka = [u.cislo != null ? t('Účtenka č. {n}', { n: u.cislo }) : t('Účtenka'), [kdy.datum, kdy.cas].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
   return {

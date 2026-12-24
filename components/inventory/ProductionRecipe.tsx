@@ -64,6 +64,7 @@ export default function ProductionRecipe({ item, items, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState(false);
+  const [vadnaSurovina, setVadnaSurovina] = useState<number | null>(null);
 
   const nacti = useCallback((alive: () => boolean, jenNavod = false) => {
     return fetch(`/api/inventory/${item.id}/production`).then(okJson).then(d => {
@@ -105,9 +106,18 @@ export default function ProductionRecipe({ item, items, onSaved }: {
    *  stav Reactu v tomhle tiku ještě neplatí a dřív přes setTimeout odešly
    *  staré suroviny — odebraná surovina se po obnovení vrátila. */
   const save = async (next?: { on?: boolean; radky?: typeof lines }) => {
-    setBusy(true); setErr(''); setSaved(false);
     const madeInHouse = next?.on ?? on;
     const radky = next?.radky ?? lines;
+    // N77 (stejná příčina jako v editoru receptury): řádek s neplatným množstvím se dřív před odesláním
+    // potichu vyhodil — surovina ze serveru zmizela, na obrazovce zůstala. Teď se uložení zastaví a pole označí.
+    const vadna = madeInHouse ? radky.find(l => !(dec(l.amount) > 0) || !/^\s*\d+([.,]\d+)?\s*$/.test(l.amount)) : undefined;
+    if (vadna) {
+      setVadnaSurovina(vadna.ingredientId); setSaved(false);
+      setErr(t('Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.', { nazev: vadna.name }));
+      return;
+    }
+    setVadnaSurovina(null);
+    setBusy(true); setErr(''); setSaved(false);
     try {
       const res = await fetch(`/api/inventory/${item.id}/production`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -115,6 +125,7 @@ export default function ProductionRecipe({ item, items, onSaved }: {
           madeInHouse,
           batchYield: dec(yieldStr) > 0 ? dec(yieldStr) : null,
           batchSteps: steps, productionLabel: label,
+          // Vypnutá výroba posílá jen platné řádky (nic se podle nich nedělá); zapnutá sem s vadným řádkem nedojde.
           ingredients: radky.map(l => ({ ingredientId: l.ingredientId, amount: dec(l.amount) })).filter(l => l.amount > 0),
         }),
       });
@@ -180,7 +191,7 @@ export default function ProductionRecipe({ item, items, onSaved }: {
                     <ListRow key={l.ingredientId} title={l.name}
                       meta={a ? <span className={short ? 'text-bad-ink' : undefined}>{t('ve skladu {mnozstvi} {jednotka}', { mnozstvi: fmt(a.available), jednotka: a.unit })}</span> : undefined}
                       actions={<>
-                        <Input value={l.amount} inputMode="decimal"
+                        <Input value={l.amount} inputMode="decimal" aria-invalid={vadnaSurovina === l.ingredientId ? true : undefined} data-mnozstvi-vyroby
                           onChange={e => setLines(ls => ls.map(x => x.ingredientId === l.ingredientId ? { ...x, amount: e.target.value } : x))}
                           onBlur={() => save()}
                           aria-label={t('Množství {nazev} ({jednotka})', { nazev: l.name, jednotka: l.unit })}

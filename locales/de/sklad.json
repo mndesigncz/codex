@@ -327,5 +327,13 @@
   "Zobrazit": "Ansehen",
   "Vrátit na tuto verzi": "Auf diese Version zurücksetzen",
   "{n, plural, one {# poznámka} few {# poznámky} other {# poznámek}}": "{n, plural, one {# Notiz} other {# Notizen}}",
-  "nová": "neu"
+  "nová": "neu",
+  "Receptura se neuložila. Oprav označené množství, nebo surovinu odeber.": "Die Rezeptur wurde nicht gespeichert. Korrigiere die markierte Menge oder entferne die Zutat.",
+  "Receptura by zůstala bez surovin. Doplň aspoň jednu, nebo ji smaž tlačítkem Smazat recepturu.": "Die Rezeptur bliebe ohne Zutaten. Ergänze mindestens eine oder lösche sie mit der Schaltfläche Rezeptur löschen.",
+  "Přidej aspoň jednu surovinu s množstvím.": "Füge mindestens eine Zutat mit Menge hinzu.",
+  "Doplň množství.": "Gib die Menge ein.",
+  "Vyber surovinu, nebo řádek odeber.": "Wähle eine Zutat oder entferne die Zeile.",
+  "Nejvýš {n}.": "Höchstens {n}.",
+  "Množství musí být číslo větší než nula.": "Die Menge muss eine Zahl größer als null sein.",
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Gib die Menge für {nazev} ein (eine Zahl größer als null) oder entferne die Zutat. Bis dahin wird die Rezeptur nicht gespeichert."
 }

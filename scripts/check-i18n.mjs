@@ -244,6 +244,8 @@ for (const dir of ['schedule', 'inventory', 'stocktake', 'shift-types', 'fixed-a
   if (existsSync(cesta)) for (const f of walk(cesta)) apiZdroje.push(f);
 }
 apiZdroje.push('lib/api.ts', 'lib/blokace.ts', 'middleware.ts', 'lib/client.ts');
+// Receptury: kontrola surovin z těla (N77) je v knihovně, hlášky ukazuje editor přes apiMessage / tg().
+apiZdroje.push('lib/recepturyVerze.ts');
 // Terminál (vlastní pokladna): hlášky rout a knihoven, které tablet ukazuje obsluze přes tg().
 if (existsSync('app/api/terminal')) for (const f of walk('app/api/terminal')) apiZdroje.push(f);
 apiZdroje.push('lib/terminalUctyDb.ts', 'lib/terminalKatalog.ts', 'lib/terminalUcet.ts', 'lib/terminalRoute.ts', 'lib/terminalHost.ts', 'lib/terminalMenuDb.ts', 'lib/terminalPravidla.ts', 'lib/terminalStore.ts');

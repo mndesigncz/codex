@@ -274,7 +274,7 @@ function ItemRow({ item, packaging, onChanged }: {
           <Icon name="plus" size={16} /> {t('Otevřít další balení')}
         </button>
         <span className="text-sm text-black/40">
-          {t('Zavřených:')} <strong className="text-black/60 tabular-nums">{item.quantity}</strong>
+          {t('Zavřených:')} <strong className="text-black/60 tabular-nums">{fmtAmount(Number(item.quantity) || 0)}</strong>
         </span>
         <button onClick={() => apply({ archived: true })} disabled={busy}
           className="inline-flex items-center gap-1.5 rounded-full glass border border-black/10 px-4 py-2.5 text-sm font-semibold text-black/55 min-h-[48px] disabled:opacity-40 active:scale-[0.97] transition">

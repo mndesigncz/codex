@@ -36,10 +36,11 @@ import { useJazyk, useT } from '@/lib/i18n/client';
 import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import {
   vyberReceptury, vetaOdpisu, tonMarze, jePodCilem, cilMarze, seradReceptury, RAZENI_RECEPTUR,
-  type DataReceptur, type Receptura, type RazeniReceptur, type TonMarze,
+  vadaRadkuReceptury, kontrolaReceptury, MAX_MNOZSTVI_SUROVINY,
+  type DataReceptur, type Receptura, type RazeniReceptur, type TonMarze, type VadaSuroviny,
 } from '@/lib/recepturyPrehled';
 import {
-  Avatar, Button, Card, Chip, EmptyState, Field, Input, ListRow, Menu, Modal, SearchField, Segmented, Select, Skeleton, Stat, Textarea, Toast, Well,
+  Avatar, Button, Card, Chip, EmptyState, Field, Input, ListRow, Menu, Modal, PoleCisla, SearchField, Segmented, Select, Skeleton, Stat, Textarea, Toast, Well,
 } from '../ui';
 import type { StavDat } from '../widgety/useDataWidgetu';
 import { PlochaWidgetu } from '../widgety/PlochaWidgetu';
@@ -182,6 +183,8 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
   const [syncing, setSyncing] = useState(false);
   const [zprava, setZprava] = useState<{ text: string; ton?: 'bad' } | null>(null);
   const [err, setErr] = useState('');
+  // N77: kolikrát uložení neprošlo kontrolou surovin (0 = vady řádků se ještě neukazují).
+  const [pokus, setPokus] = useState(0);
   const nastrojRef = useRef<HTMLDivElement>(null);
 
   const recipeByProduct = useMemo(() => new Map(recipes.map(r => [r.productId, r])), [recipes]);
@@ -193,6 +196,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
   const openEditor = (productId: string, productName: string) => {
     const r = recipeByProduct.get(productId);
     setErr('');
+    setPokus(0);
     setPoznamkaVerze(null);
     setDraft({
       productId, productName, existing: !!r,
@@ -280,7 +284,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
 
   /** Suroviny z editoru v jednotce položky (tak se ukládají i navrhují). */
   const surovinyZDraftu = (dr: Draft) => dr.ingredients
-    .filter(ing => ing.itemId && num(ing.amount) > 0)
+    .filter(ing => ing.itemId && vadaRadkuReceptury(ing) === null)
     .map(ing => {
       const item = itemById.get(ing.itemId);
       const conv = UNITS[familyOf(item)].find(u => u.label === ing.unit)?.toBase ?? 1;
@@ -288,11 +292,32 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
       return { itemId: parseInt(ing.itemId), amount: Math.round(amount * 1e6) / 1e6 };
     });
 
+  /** N77: smí se koncept uložit? Když ne, řekne proč a označí vadná pole (`pokus` > 0 je ukáže, editor dá kurzor do prvního). */
+  const projdeKontrolou = (dr: Draft): boolean => {
+    const k = kontrolaReceptury(dr.ingredients);
+    if (k.prvniVada >= 0) {
+      setPokus(n => n + 1);
+      setErr(t('Receptura se neuložila. Oprav označené množství, nebo surovinu odeber.'));
+      return false;
+    }
+    if (k.platne === 0) {
+      setPokus(n => n + 1);
+      setErr(dr.existing
+        ? t('Receptura by zůstala bez surovin. Doplň aspoň jednu, nebo ji smaž tlačítkem Smazat recepturu.')
+        : t('Přidej aspoň jednu surovinu s množstvím.'));
+      return false;
+    }
+    return true;
+  };
+
   /** Uloží recepturu; `smazat` pošle prázdné suroviny rovnou (dřív se čekalo
    *  na překreslení přes setTimeout a odešla stará receptura — nic se nesmazalo).
    *  `costPerPortion` jde do historie jako snímek nákladu porce. */
   const save = async (smazat = false, costPerPortion: number | null = null) => {
     if (!draft) return;
+    // N77: neplatné množství uložení ZASTAVÍ (dřív se řádek potichu vyhodil) a prázdná receptura se
+    // neposílá — smazat ji jde jen výslovně (`smazat`, tlačítko „Smazat recepturu" s potvrzením).
+    if (!smazat && !projdeKontrolou(draft)) return;
     setSaving(true); setErr('');
     const ingredients = smazat ? [] : surovinyZDraftu(draft);
     try {
@@ -302,6 +327,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
       }).then(okJson);
       setDraft(null);
       setPoznamkaVerze(null);
+      setPokus(0);
       setZprava({ text: ingredients.length ? t('Receptura uložena.') : t('Receptura smazána.') });
       obnovDataWidgetu(URL_RECEPTURY);
       obnovDataWidgetu(URL_HISTORIE);
@@ -312,6 +338,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
   /** Návrh změny ke schválení (receptury.navrhnout bez receptury.upravit). */
   const navrhni = async (reason: string, costPerPortion: number | null, puvodniCost: number | null) => {
     if (!draft) return;
+    if (!projdeKontrolou(draft)) return;
     setNavrhuji(true); setErr('');
     try {
       await fetch(URL_NAVRHY, {
@@ -319,6 +346,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
         body: JSON.stringify({ productId: draft.productId, productName: draft.productName, ingredients: surovinyZDraftu(draft), reason, costPerPortion, puvodniCost }),
       }).then(okJson);
       setDraft(null);
+      setPokus(0);
       setZprava({ text: t('Návrh odeslán — vedení dostalo oznámení a rozhodne.') });
       obnovDataWidgetu(URL_NAVRHY);
     } catch (e) { setErr(apiMessage(e, t('Návrh se nepodařilo odeslat.'))); }
@@ -406,7 +434,7 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
     nastroj = (
       <RecipeEditor
         draft={draft} items={items} itemById={itemById}
-        setIng={setIng} setDraft={setDraft} save={save} saving={saving} err={err} yieldOf={yieldOf}
+        setIng={setIng} setDraft={setDraft} save={save} saving={saving} err={err} pokus={pokus} yieldOf={yieldOf}
         recipes={recipes} products={products} categories={kategorie.data ?? []} cil={cil}
         smiUpravit={rezim !== 'cist'}
         rezim={rezim}
@@ -536,7 +564,9 @@ export default function RecipesView({ openProductId, onNavigate, stranka = 'vede
 // ruce, a hned pod ním je vidět, kolik porcí z balení vyjde a co stojí — na
 // tom se chyba o řád (0,02 l vs 0,2 l) pozná dřív, než se odepíše sklad.
 // ---------------------------------------------------------------------------
-function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, err, yieldOf, recipes, products, categories, cil, smiUpravit, rezim, historie, navrh, onNavrhnout, navrhuji, onObnovitVerzi, poznamkaVerze, guide, onOpenGuide, guideHref, onItemSaved, onItemCreated, onOpenItem }: {
+function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, err, pokus, yieldOf, recipes, products, categories, cil, smiUpravit, rezim, historie, navrh, onNavrhnout, navrhuji, onObnovitVerzi, poznamkaVerze, guide, onOpenGuide, guideHref, onItemSaved, onItemCreated, onOpenItem }: {
+  /** Kolikrát uložení neprošlo kontrolou (N77): > 0 ukáže vady řádků, změna dá kurzor do prvního vadného pole. */
+  pokus: number;
   draft: Draft; items: any[]; itemById: Map<string, any>;
   setIng: (idx: number, patch: Partial<Ingredient>) => void;
   setDraft: React.Dispatch<React.SetStateAction<Draft | null>>;
@@ -611,7 +641,20 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
   // ji z téhož důvodu skrývá (economyOf) — editor se musí chovat stejně, jinak
   // u téže receptury svítí zelený pruh, který seznam neukázal.
   const margin = cost.exact > 0 && cost.missingPrice === 0 ? marginPct(menuPrice, cost.exact) : null;
-  const ready = draft.ingredients.filter(i => i.itemId && num(i.amount) > 0).length;
+  const ready = draft.ingredients.filter(i => i.itemId && vadaRadkuReceptury(i) === null).length;
+  // N77: po neúspěšném uložení kurzor do prvního vadného pole (a dosunout ho do obrazu).
+  const seznamRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (pokus === 0) return;
+    const pole = seznamRef.current?.querySelector<HTMLElement>('[data-vada-suroviny] [aria-invalid="true"]');
+    if (!pole) return;
+    pole.scrollIntoView({ block: 'center', behavior: 'auto' });
+    pole.focus({ preventScroll: true });
+  }, [pokus]);
+  const textVady = (v: VadaSuroviny): string => v === 'chybi' ? t('Doplň množství.')
+    : v === 'bez-suroviny' ? t('Vyber surovinu, nebo řádek odeber.')
+    : v === 'moc' ? t('Nejvýš {n}.', { n: MAX_MNOZSTVI_SUROVINY.toLocaleString(LOCALE_PRO_JAZYK[jazyk]) })
+    : t('Množství musí být číslo větší než nula.');
 
   return (
     <div className="space-y-4">
@@ -641,18 +684,19 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
             </Field>
           )}
 
-          <ul className="space-y-3">
+          <ul className="space-y-3" ref={seznamRef}>
             {draft.ingredients.map((ing, idx) => {
+              const vada = pokus > 0 ? vadaRadkuReceptury(ing) : null;
               const item = itemById.get(ing.itemId);
               const opts = UNITS[familyOf(item)];
               const conv = opts.find(u => u.label === ing.unit)?.toBase ?? 1;
               const y = item ? yieldOf(item, num(ing.amount) * conv) : null;
               const idPolozky = `${uid}-s${idx}`;
               return (
-                <Well as="li" key={idx} className="space-y-2">
+                <Well as="li" key={idx} className="space-y-2" data-vada-suroviny={vada ?? undefined}>
                   <div className="flex flex-wrap items-end gap-2">
                     <Field id={idPolozky} label={t('Surovina')} className="flex-1 min-w-[12rem]">
-                      <Select id={idPolozky} value={ing.itemId} disabled={!smiUpravit}
+                      <Select id={idPolozky} value={ing.itemId} disabled={!smiUpravit} aria-invalid={vada === 'bez-suroviny' ? true : undefined}
                         onChange={e => {
                           const next = itemById.get(e.target.value);
                           setIng(idx, { itemId: e.target.value, unit: UNITS[familyOf(next)][0].label });
@@ -663,8 +707,11 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
                         ))}
                       </Select>
                     </Field>
+                    {/* N77, N82: PoleCisla — česká čárka („1,8", ne „1.8"), nejasný zápis a minus pole řekne samo;
+                        prázdné, nulové a příliš velké množství zastaví uložení s hláškou tady pod polem. */}
                     <Field id={`${idPolozky}-m`} label={t('Množství')} className="w-full sm:w-28">
-                      <Input id={`${idPolozky}-m`} inputMode="decimal" value={ing.amount} disabled={!smiUpravit}
+                      <PoleCisla id={`${idPolozky}-m`} desetinna={4} min={0} value={ing.amount} disabled={!smiUpravit} data-mnozstvi-suroviny
+                        aria-invalid={vada && vada !== 'bez-suroviny' ? true : undefined}
                         onChange={e => setIng(idx, { amount: e.target.value })} placeholder="0,02" className="text-center font-semibold tabular-nums" />
                     </Field>
                     {opts.length > 1 && (
@@ -676,6 +723,8 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
                         onClick={() => setDraft(x => x && ({ ...x, ingredients: x.ingredients.filter((_, i) => i !== idx) }))} />
                     )}
                   </div>
+                  {/* Hláška pod celou řadou (ne ve Field): pole, přepínač jednotky a křížek zůstávají v jedné lince. */}
+                  {vada && <p role="alert" data-chyba-suroviny className="text-xs text-[var(--bad-ink)] text-pretty">{textVady(vada)}</p>}
                   {/* Díly položky — definované u ní, tady se jen vyberou. */}
                   {smiUpravit && item && Array.isArray(item.portions) && item.portions.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Díly — {nazev}', { nazev: item.name })}>
@@ -695,9 +744,10 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
 
                   {item && (
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 t-meta">
+                      {/* Bez velikosti balení se cena bere za kus (lib/recipeCost) — pak se „cenu nespočítám" netvrdí (N77). */}
                       {num(ing.amount) > 0 && (y?.portions != null
                         ? <span>{t('Z balení ({velikost}) vyjde', { velikost: `${Number(baleniPolozky(item).packageSize).toLocaleString(LOCALE_PRO_JAZYK[jazyk])} ${jednotkaPolozky(item)}` })} <b className="font-semibold text-[#16181A] tabular-nums">{y.portions}×</b></span>
-                        : <span className="text-wait-ink">{t('Chybí velikost balení — porce ani cenu nespočítám.')}</span>)}
+                        : y?.perPortion == null && <span className="text-wait-ink">{t('Chybí velikost balení — porce ani cenu nespočítám.')}</span>)}
                       {y?.perPortion != null && <span>{t('· surovina za porci')} <b className="font-semibold text-[#16181A] tabular-nums">{cena(y.perPortion)}</b></span>}
                       {num(ing.amount) > 0 && y?.perPortion == null && !(Number(item.unitCost) > 0) && <span className="text-wait-ink">{t('· chybí cena za balení')}</span>}
                       {smiUpravit && (

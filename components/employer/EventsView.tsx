@@ -22,6 +22,7 @@
 // nemá zásobník, dvě okna nad sebou si přetahovala fokus (Tab se nedostal na
 // „Smazat") a Escape zavřel obě. Hlášky jdou přes Toast, ne alert().
 
+import { fmtAmount } from '@/lib/packaging';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import {
@@ -813,7 +814,7 @@ function EventDetail({ event: e, members, items, menuBoards, money, patch, oznam
                         onClick={() => otevriBaleni(i2)}
                         className="w-full text-left px-3 py-2 rounded-xl text-sm text-[#16181A] hover:bg-black/[0.06] transition-colors flex justify-between gap-2">
                         <span className="min-w-0 truncate">{i2.name}</span>
-                        <span className="shrink-0 text-xs text-black/55">{i2.quantity} {i2.unit}</span>
+                        <span className="shrink-0 text-xs text-black/55">{fmtAmount(Number(i2.quantity) || 0)} {i2.unit}</span>
                       </button>
                     ))}
                   </div>

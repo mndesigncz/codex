@@ -1404,10 +1404,13 @@ export async function verejnaUctenka(token: string): Promise<VerejnaUctenka | nu
 
 /**
  * Účtenka zaplaceného účtu podniku pro e-mail hostovi: data a cesta `/u/<token>`.
- * `null` = účet podniku nepatří, není zaplacený, nebo ještě nemá odkaz.
+ * `'nenalezen'` = účet neexistuje nebo podniku nepatří; `null` = není zaplacený, nebo ještě nemá odkaz.
  */
-export async function uctenkaProEmail(teamId: number, ref: Ref): Promise<{ id: number; uid: string; cesta: string; uctenka: VerejnaUctenka } | null> {
+export async function uctenkaProEmail(teamId: number, ref: Ref): Promise<{ id: number; uid: string; cesta: string; uctenka: VerejnaUctenka } | 'nenalezen' | null> {
   const b = await radekUctu(teamId, ref);
-  if (!b || !['paid', 'void'].includes(String(b.status)) || !b.receipt_token || !b.paid_at) return null;
+  // N83: účet cizího podniku a neexistující účet je „nenalezen" (routa dá 404, pro obojí stejně —
+  // nic se neprozradí); dřív obojí spadlo do 409 „až po zaplacení", což mátlo.
+  if (!b) return 'nenalezen';
+  if (!['paid', 'void'].includes(String(b.status)) || !b.receipt_token || !b.paid_at) return null;
   return { id: Number(b.id), uid: String(b.uid), cesta: `/u/${b.receipt_token}`, uctenka: await uctenkaZRadku(b) };
 }
