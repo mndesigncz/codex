@@ -1766,7 +1766,7 @@
   "do {cas}": "bis {cas}",
   "do {dalsi} zbývá {zbyva}": "noch {zbyva} bis {dalsi}",
   "do {h}:00": "bis {h}:00",
-  "dochází dalších {n}": "{n} weitere werden knapp",
+  "dochází dalších {n}": "{n} weitere knapp",
   "dojde dnes": "geht heute aus",
   "dojde za ~{n, plural, one {# den} few {# dny} other {# dní}}": "reicht noch ~{n, plural, one {# Tag} other {# Tage}}",
   "doplatit": "noch zu zahlen",

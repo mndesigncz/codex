@@ -1398,7 +1398,7 @@ h3             { letter-spacing: -0.01em;  line-height: 1.25; }
    netextové prvky — 0,5 inkoustu drží na bílé kartě přes 3 : 1 (WCAG 1.4.11),
    a přitom ustoupí titulku. Pod kurzorem a fokusem plný inkoust. */
 .w-ikona { color: rgba(22,24,26,0.45); }
-.w-ovladani { color: rgba(22,24,26,0.5); }
+.w-ovladani { color: rgba(22,24,26,0.66); }
 @media (hover: hover) { .w-ovladani:hover { color: var(--ink); } }
 .w-ovladani:focus-visible { color: var(--ink); }
 :root[data-theme="dark"] .w-ikona { color: rgba(237,242,228,0.5); }
@@ -2300,3 +2300,7 @@ html[data-obal] .jen-web { display: none !important; }
    jako Úkoly, Sklad a Objednávky — odsazení stránky dává obal tabletu, ne obrazovka. */
 .kiosk-zalozka > :first-child { padding: 0; max-width: none; margin-left: 0; margin-right: 0; }
 .kiosk-zalozka .plocha { padding-left: 0; padding-right: 0; padding-top: 0; }
+
+/* N23 (štafeta 24. 12. 2026): počet nebo čas v nevybrané pilulce filtru byl zeslabený (`opacity-60/70`)
+   přes už tlumenou barvu `.seg-off` — kontrast 2,3 až 2,7 : 1. V nevybrané pilulce drží barvu štítku. */
+.filter-pill.seg-off > span.opacity-60, .filter-pill.seg-off > span.opacity-70 { opacity: 1; }

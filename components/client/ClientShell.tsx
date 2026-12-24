@@ -256,7 +256,7 @@ function DemoPruh() {
     <div className="bg-[#16181A] text-white text-[13px]">
       <div className="mx-auto max-w-5xl px-4 min-[360px]:px-5 sm:px-6 min-h-9 py-1.5 flex items-center gap-3">
         <span className="h-2 w-2 rounded-full bg-[#C8F542] shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 truncate">{t('Ukázka Managero client · vymyšlený host a podniky')}</span>
+        <span className="min-w-0 flex-1 leading-snug text-pretty">{t('Ukázka Managero client · vymyšlený host a podniky')}</span>
         <Link href="/client/register" className="shrink-0 font-semibold underline underline-offset-2 tap-target">{t('Založit účet')}</Link>
       </div>
     </div>

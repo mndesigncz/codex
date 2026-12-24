@@ -120,8 +120,12 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
   const zmerOkraje = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
-    const vlevo = list.scrollLeft > 1;
-    const vpravo = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+    // N25: přichycení (snap-start) dřív zarovnalo první položku na hranu pásu, tedy o 4 px vnitřního
+    // odsazení dál — pás byl „posunutý" a maska vlevo zeslabila první písmeno vybrané položky.
+    // Pás má proto `scroll-px-1` (přichycení počítá s odsazením) a vyblednutí se zapíná až za ním.
+    const odsazeni = parseFloat(getComputedStyle(list).paddingLeft) || 0;
+    const vlevo = list.scrollLeft > odsazeni + 1;
+    const vpravo = list.scrollLeft + list.clientWidth < list.scrollWidth - odsazeni - 1;
     setOkraje(o => (o.vlevo === vlevo && o.vpravo === vpravo ? o : { vlevo, vpravo }));
   }, []);
 
@@ -173,7 +177,7 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
         // snap-x: po švihnutí prstem se pás zastaví na hraně položky, ne
         // uprostřed slova. overscroll-x-contain: dojetí na konec nepřepne
         // stránku gestem zpět v Safari.
-        className={`relative ${plna ? 'seg-plna-pas flex-1' : 'flex'} gap-1 p-1 min-w-0 overflow-x-auto overscroll-x-contain snap-x snap-proximity scrollbar-none ${presah ? 'rounded-l-full' : 'rounded-full'}`}>
+        className={`relative ${plna ? 'seg-plna-pas flex-1' : 'flex'} gap-1 p-1 scroll-px-1 min-w-0 overflow-x-auto overscroll-x-contain snap-x snap-proximity scrollbar-none ${presah ? 'rounded-l-full' : 'rounded-full'}`}>
         {pill && (
           <span aria-hidden
             className="absolute left-0 top-0 rounded-full seg-jezdec pointer-events-none motion-safe:transition-[transform,width,height] motion-safe:duration-[240ms] motion-safe:ease-out"

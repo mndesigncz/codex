@@ -62,17 +62,24 @@ export default function GalerieWidgetu({ stranka, nabidka, tarifem, polozky, sch
     const hleda = dotaz.trim().length > 0;
     const sedi = (w: DefiniceWidgetu) => !hleda || obsahujeNekde(dotaz, t(w.nazev), t(w.popis), tOblast(w.oblast));
     const out: Skupina[] = [];
+    // N34: galerie dřív nabízela jako první widgety, které už na ploše jsou a přidat nejdou.
+    // V každé skupině proto napřed to, co přidat jde; „Na ploše" až za tím (pořadí uvnitř zůstává).
+    const jePlno = (w: DefiniceWidgetu) => {
+      const n = polozky.filter(p => p.widget === w.id).length;
+      return w.vicekrat ? n >= (w.maxInstanci ?? MAX_INSTANCI) : n > 0;
+    };
+    const pridatelneNapred = (ws: DefiniceWidgetu[]) => [...ws.filter(w => !jePlno(w)), ...ws.filter(jePlno)];
     // Při hledání by „Doporučené" jen zdvojovalo výsledky pod jejich oblastí.
-    if (!hleda && doporucene.length) out.push({ id: 'doporucene', nazev: t('Doporučené pro tuto stránku'), widgety: doporucene });
+    if (!hleda && doporucene.length) out.push({ id: 'doporucene', nazev: t('Doporučené pro tuto stránku'), widgety: pridatelneNapred(doporucene) });
     for (const o of OBLASTI) {
       const widgety = defs.filter(w => w.oblast === o.id && (hleda || !jeDoporuceny.has(w.id)) && sedi(w));
-      if (widgety.length) out.push({ id: o.id, nazev: t(o.nazev), widgety });
+      if (widgety.length) out.push({ id: o.id, nazev: t(o.nazev), widgety: pridatelneNapred(widgety) });
     }
     const sTarifem = tarifem.map(t => najdiWidget(t.widget)).filter((w): w is DefiniceWidgetu => !!w && sedi(w));
     // V obalu se widgety „s tarifem“ nenabízejí vůbec: výzva k tarifům je výzva k nákupu.
     if (sTarifem.length && smiPlatby) out.push({ id: 'tarif', nazev: t('S tarifem Pro nebo Max'), widgety: sTarifem, tarifem: true });
     return out;
-  }, [nabidka, tarifem, stranka, dotaz, smiPlatby, t, tOblast]);
+  }, [nabidka, tarifem, stranka, dotaz, smiPlatby, t, tOblast, polozky]);
 
   const otevrit = (w: DefiniceWidgetu) => {
     setVybrany(w);
