@@ -81,6 +81,8 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'order.receive': 'Přijata objednávka',
   'order.receive.partial': 'Přijata objednávka (částečně — něco nedorazilo nebo přišlo navíc)',
   'receipt.add': 'Přidána účtenka',
+  'receipt.update': 'Upravena účtenka',
+  'receipt.delete': 'Smazána účtenka',
   // uzávěrky
   'closing.delete': 'Smazána uzávěrka',
   // odměny

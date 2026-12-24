@@ -16,6 +16,7 @@ import { vyresPreset } from './obdobi.ts';
 import { dnesJesteChybi } from './uzaverkyOrganizace.ts';
 import { earnedFor } from './wages.ts';
 import { konecSmeny, rozeberZaznam, type ClenRosteru, type ZaznamDochazky } from './dochazkaPrehled.ts';
+import { vyberPolozky, type PolozkaUctenky } from './uctenkyPolozky.ts';
 
 const cis = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const nebo = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -215,6 +216,9 @@ export interface RadekKnihy {
   orderedBy?: string | null;
   /** Dodavatel (účtenka i objednávka) pro seskupení „Podle dodavatele"; null = bez jména. */
   supplier?: string | null;
+  /** Položky účtenky a jestli je účtenka naskladňuje. */
+  receiptItems?: PolozkaUctenky[];
+  toStock?: boolean;
 }
 
 export interface FinanceMesice {
@@ -283,6 +287,7 @@ export function vyberFinance(raw: any): FinanceMesice {
         .map((i: any) => ({ name: i.name, qty: cis(i.qty), unit: text(i.unit) })) : undefined,
       orderedBy: text(r?.orderedBy).trim() || null,
       supplier: text(r?.supplier).trim() || null,
+      receiptItems: vyberPolozky(r?.receiptItems), toStock: r?.toStock === true,
     })) : [],
     postrehy: rady(raw.insights),
   };
