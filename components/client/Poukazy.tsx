@@ -10,7 +10,7 @@
 // Komponenta Client adminu: texty natvrdo česky (bez t()), jako zbytek správy.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, Segmented, Skeleton, Textarea, Well, type ChipTone } from '../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, Segmented, Skeleton, Textarea, Well, type ChipTone, PoleCisla } from '../ui';
 import { SearchField } from '../ui/SearchField';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useOpravneni } from '../role/useOpravneni';
@@ -233,8 +233,8 @@ function NovyPoukaz({ toast, onZavrit, onHotovo }: { toast: (m: string) => void;
       </>}>
       <form id="pk-novy" onSubmit={uloz} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field id="pn-hodnota" label={`Hodnota (${symbol})`}><Input id="pn-hodnota" type="number" inputMode="numeric" min={1} max={1000000} step={1} value={hodnota} onChange={e => setHodnota(e.target.value)} placeholder="500" autoFocus /></Field>
-          <Field id="pn-pocet" label="Počet kusů" hint={`Až ${MAX_DAVKA} najednou`}><Input id="pn-pocet" type="number" inputMode="numeric" min={1} max={MAX_DAVKA} step={1} value={pocet} onChange={e => setPocet(e.target.value)} /></Field>
+          <Field id="pn-hodnota" label={`Hodnota (${symbol})`}><PoleCisla id="pn-hodnota" min={1} max={1000000} step={1} value={hodnota} onChange={e => setHodnota(e.target.value)} placeholder="500" autoFocus /></Field>
+          <Field id="pn-pocet" label="Počet kusů" hint={`Až ${MAX_DAVKA} najednou`}><PoleCisla id="pn-pocet" min={1} max={MAX_DAVKA} step={1} value={pocet} onChange={e => setPocet(e.target.value)} /></Field>
         </div>
         <Field id="pn-platnost" label="Platí do" hint="Prázdné = bez omezení platnosti">
           <Input id="pn-platnost" type="date" min={dnes} value={platnost} onChange={e => setPlatnost(e.target.value)} />
@@ -377,14 +377,14 @@ function Detail({ id, podnik, toast, spravuje, uplatni, onZavrit, onZmena }: {
                 {mozeUplatnit ? (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
-                      <Input aria-label={`Částka k uplatnění v ${symbol}`} type="number" inputMode="numeric" min={1} max={p.balance} step={1} value={castka}
+                      <PoleCisla aria-label={`Částka k uplatnění v ${symbol}`} min={1} max={p.balance} step={1} value={castka}
                         onChange={e => { setCastka(e.target.value); ref.current = null; }} placeholder={`Max ${p.balance}`} className="!w-36 text-center" />
                       <Button type="submit" variant="primary" icon="check" loading={busy === 'uplatnit'} disabled={!castkaOk}>Uplatnit</Button>
                       <Button type="button" variant="secondary" disabled={busy === 'uplatnit' || (potrebaUcet && (ucet === '' || Number(ucet) < (limity?.minUtrata ?? 0)))} onClick={() => { setCastka(String(p.balance)); ref.current = null; void uplatniCastku(p.balance); }}>Celý zůstatek ({money(p.balance)})</Button>
                     </div>
                     {limity && (limity.minUtrata ?? 0) > 0 && (
                       <Field id="pd-ucet" label={`Výše účtu (${symbol})`} hint={`Povinné: poukaz jde uplatnit u účtu od ${money(limity.minUtrata ?? 0)}.`}>
-                        <Input id="pd-ucet" type="number" inputMode="numeric" min={0} step={1} value={ucet} onChange={e => { setUcet(e.target.value); ref.current = null; }} placeholder={`Alespoň ${limity.minUtrata}`} className="!w-40" />
+                        <PoleCisla id="pd-ucet" min={0} step={1} value={ucet} onChange={e => { setUcet(e.target.value); ref.current = null; }} placeholder={`Alespoň ${limity.minUtrata}`} className="!w-40" />
                       </Field>
                     )}
                     {limity && (limity.min > 0 || limity.max > 0) && <p className="t-meta">Nastavení podniku: {limity.min > 0 ? `nejméně ${money(limity.min)}` : 'bez dolního limitu'}, {limity.max > 0 ? `nejvýš ${money(limity.max)} najednou` : 'bez horního limitu'}. Celý zbytek jde uplatnit vždy.</p>}

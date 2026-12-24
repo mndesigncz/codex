@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { MAX_BODU, MAX_DELKA_POZNAMKY, MAX_PREMIE, type Navic } from '@/lib/navic';
 import { apiMessage, okJson } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
-import { Button, Field, Input, Modal, Rada } from '../ui';
+import { Button, Field, Input, Modal, Rada, PoleCisla } from '../ui';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { obnovNavic } from './data';
 import { krokBodu, teloOdmitnuti, teloUznani, uznaniVMezich } from './logika';
@@ -90,7 +90,7 @@ export function UznatNavic({ zapis, akce, onClose, onHotovo, nadOkny = false }: 
                   <Rada vyska="l" className="[&>input]:!px-1">
                     <Button variant="secondary" size="lg" iconOnly icon="minus" aria-label={t('Méně bodů')} disabled={bodyCislo <= 0} className="tap-target !w-auto"
                       onClick={() => setBody(String(krokBodu(body, -1)))} />
-                    <Input id="navic-body" type="number" inputMode="numeric" min={0} max={MAX_BODU} step={1} value={body}
+                    <PoleCisla id="navic-body" min={0} max={MAX_BODU} step={1} value={body}
                       onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="text-center tabular-nums" autoFocus />
                     <Button variant="secondary" size="lg" iconOnly icon="plus" aria-label={t('Víc bodů')} disabled={bodyCislo >= MAX_BODU} className="tap-target !w-auto"
                       onClick={() => setBody(String(krokBodu(body, 1)))} />
@@ -98,7 +98,7 @@ export function UznatNavic({ zapis, akce, onClose, onHotovo, nadOkny = false }: 
                 </Field>
                 <Field id="navic-premie" label={t('Prémie k výplatě')} hint={t('Nepovinné; zapíše se jako prémie ve výplatě.')}>
                   <div className="relative">
-                    <Input id="navic-premie" type="number" inputMode="numeric" min={0} max={MAX_PREMIE} step={1} value={premie}
+                    <PoleCisla id="navic-premie" min={0} max={MAX_PREMIE} step={1} value={premie}
                       onChange={e => setPremie(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-12" />
                     <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
                   </div>

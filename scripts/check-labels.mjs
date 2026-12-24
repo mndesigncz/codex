@@ -40,7 +40,7 @@ for (const root of ROOTS) {
     for (const m of src.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)) {
       const [, attrs, inner] = m;
       if (/htmlFor/.test(attrs)) continue;                 // svázané přes id
-      if (/<(input|select|textarea)\b/.test(inner)) continue; // pole je uvnitř
+      if (/<(input|select|textarea|PoleCisla)\b/.test(inner)) continue; // pole je uvnitř (PoleCisla = textový input pro čísla)
       const line = src.slice(0, m.index).split('\n').length;
       hits.push(`${relative('.', file)}:${line}`);
     }

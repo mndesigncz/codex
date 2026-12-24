@@ -10,7 +10,7 @@ import { MAX_BODU, MAX_DELKA_POZNAMKY, MAX_DELKA_TEXTU, MAX_PREMIE, URL_NAVIC, v
 import { apiMessage, okJson } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
 import { pragueToday } from '@/lib/pragueTime';
-import { Button, Field, Input, Modal, Select, Textarea } from '../ui';
+import { Button, Field, Input, Modal, Select, Textarea, PoleCisla } from '../ui';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useDataWidgetu } from '../widgety/useDataWidgetu';
 import { obnovNavic } from './data';
@@ -118,14 +118,14 @@ export function ZapsatZaClena({ nabidka, clovek, onClose, onHotovo }: {
             <Input id="navic-den" type="date" value={den} max={dnes} onChange={e => setDen(e.target.value)} className="appearance-none min-w-0" />
           </Field>
           <Field id="navic-body-za" label={t('Body')} hint={t('Nula = uznáno bez bodů.')}>
-            <Input id="navic-body-za" type="number" inputMode="numeric" min={0} max={MAX_BODU} step={1} value={body}
+            <PoleCisla id="navic-body-za" min={0} max={MAX_BODU} step={1} value={body}
               onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field id="navic-premie-za" label={t('Prémie')}>
             <div className="relative">
-              <Input id="navic-premie-za" type="number" inputMode="numeric" min={0} max={MAX_PREMIE} step={1} value={premie}
+              <PoleCisla id="navic-premie-za" min={0} max={MAX_PREMIE} step={1} value={premie}
                 onChange={e => setPremie(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>

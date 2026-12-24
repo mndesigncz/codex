@@ -7,7 +7,7 @@
 // stejná funkce jako na serveru.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Card, Chip, Field, Input, ListRow, Segmented, SwitchRow, Well } from '../../ui';
+import { Card, Chip, Field, Input, ListRow, Segmented, SwitchRow, Well, PoleCisla } from '../../ui';
 import { Icon } from '../../Icons';
 import { useSymbol } from '../../CurrencyProvider';
 import { okJson } from '@/lib/api';
@@ -142,13 +142,13 @@ export function BodyDalsiPravidla({ p, setP, meni, chyby }: {
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field id="b-min" label={`Body od útraty (${symbol})`} hint="Pod touto částkou host body nedostane. 0 = bez minima." error={chyby.points_min_spend}>
-          <Input id="b-min" type="number" inputMode="numeric" min={0} max={MAX_MIN_UTRATA} disabled={!meni} className="!w-32" value={p.points_min_spend ?? 0} onChange={nastav('points_min_spend')} />
+          <PoleCisla id="b-min" min={0} max={MAX_MIN_UTRATA} disabled={!meni} className="!w-32" value={p.points_min_spend ?? 0} onChange={nastav('points_min_spend')} />
         </Field>
         <Field id="b-cap" label="Nejvíc bodů z jedné účtenky" hint="Ochrana před omylem a zneužitím velkých účtů. 0 = bez stropu." error={chyby.points_cap_per_bill}>
-          <Input id="b-cap" type="number" inputMode="numeric" min={0} max={MAX_STROP_BODU} disabled={!meni} className="!w-32" value={p.points_cap_per_bill ?? 0} onChange={nastav('points_cap_per_bill')} />
+          <PoleCisla id="b-cap" min={0} max={MAX_STROP_BODU} disabled={!meni} className="!w-32" value={p.points_cap_per_bill ?? 0} onChange={nastav('points_cap_per_bill')} />
         </Field>
         <Field id="b-cap-den" label="Nejvíc bodů za den na hosta" hint="Součet z útrat za jeden den (pražský). 0 = bez stropu. Nesmí být menší než strop na účtenku." error={chyby.points_cap_per_day}>
-          <Input id="b-cap-den" type="number" inputMode="numeric" min={0} max={MAX_STROP_BODU} disabled={!meni} className="!w-32" value={p.points_cap_per_day ?? 0} onChange={nastav('points_cap_per_day')} />
+          <PoleCisla id="b-cap-den" min={0} max={MAX_STROP_BODU} disabled={!meni} className="!w-32" value={p.points_cap_per_day ?? 0} onChange={nastav('points_cap_per_day')} />
         </Field>
       </div>
       <ul className="list">
@@ -192,10 +192,10 @@ export function BodyNasobiceKredit({ p, setP, meni, chyby }: {
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Field id="b-uvit" label="Uvítací body" hint={`Kolik bodů dostane nový člen. 0 = nic. Bez nastavení platí dřívějších 10 (když podnik dává body za útratu). Nejvýš ${MAX_UVITACI_BODY}.`} error={chyby.welcome_points}>
-          <Input id="b-uvit" type="number" inputMode="numeric" min={0} max={MAX_UVITACI_BODY} disabled={!meni} className="!w-28" value={uvitaci} onChange={nastav('welcome_points')} />
+          <PoleCisla id="b-uvit" min={0} max={MAX_UVITACI_BODY} disabled={!meni} className="!w-28" value={uvitaci} onChange={nastav('welcome_points')} />
         </Field>
         <Field id="b-kredit" label="Kredit propadne po (dnech)" hint={`0 = kredit nepropadá, jinak nejméně ${MIN_DNI_KREDITU} dní. Týden předem se hostu pošle upozornění. Nový kredit se počítá od dne zapnutí.`} error={chyby.credit_expire_days}>
-          <Input id="b-kredit" type="number" inputMode="numeric" min={0} max={MAX_DNI_KREDITU} disabled={!meni} className="!w-28" value={p.credit_expire_days ?? 0} onChange={nastav('credit_expire_days')} />
+          <PoleCisla id="b-kredit" min={0} max={MAX_DNI_KREDITU} disabled={!meni} className="!w-28" value={p.credit_expire_days ?? 0} onChange={nastav('credit_expire_days')} />
         </Field>
       </div>
     </Card>
@@ -214,7 +214,7 @@ export function BodyNeaktivita({ p, setP, meni, chyby }: {
         <p className="t-meta mt-0.5 max-w-[70ch]">Host, který dlouho nepřišel, může o stupeň klesnout (Platinový na Zlatého, Zlatý na Stříbrného). Návštěvy ani útrata se nemažou, s první další návštěvou se úroveň vrátí sama.</p>
       </div>
       <Field id="b-neakt" label="Snížit po (měsících bez návštěvy)" hint="0 = úroveň se nikdy nesnižuje. Hostovi, u kterého neznáme poslední návštěvu, se úroveň nesnižuje." error={chyby.tier_inactive_months}>
-        <Input id="b-neakt" type="number" inputMode="numeric" min={0} max={MAX_MESICU_NEAKTIVITY} disabled={!meni} className="!w-28" value={p.tier_inactive_months ?? 0} onChange={nastav} />
+        <PoleCisla id="b-neakt" min={0} max={MAX_MESICU_NEAKTIVITY} disabled={!meni} className="!w-28" value={p.tier_inactive_months ?? 0} onChange={nastav} />
       </Field>
       <p className="t-meta max-w-[70ch]">Když host postoupí na vyšší úroveň, dostane oznámení v aplikaci. Snížení po pauze se mu oznámí taky.</p>
     </Card>

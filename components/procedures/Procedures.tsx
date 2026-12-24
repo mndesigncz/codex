@@ -27,8 +27,7 @@ import { usePathname } from 'next/navigation';
 import { Icon } from '../Icons';
 import {
   Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, PageHeader, Segmented, Skeleton, SwitchRow,
-  type MenuItem,
-} from '../ui';
+  type MenuItem, PoleCisla } from '../ui';
 import DetailPrubehu from './DetailPrubehu';
 import { useProcedures } from './ProcedureProvider';
 import StepTimeline from './StepTimeline';
@@ -721,7 +720,7 @@ function ProcedureEditor({
                       aria-label={t('Krok {n}', { n: i + 1 })} className="field-m min-w-0" />
                     <Input value={s.emoji ?? ''} onChange={e => patchStep(i, { emoji: e.target.value })} placeholder="🙂" maxLength={4}
                       aria-label={t('Emoji kroku {n} (nepovinné)', { n: i + 1 })} className="field-m !w-12 text-center !px-1" />
-                    <Input type="number" min={0} inputMode="numeric" value={s.minutes ?? ''}
+                    <PoleCisla min={0} value={s.minutes ?? ''}
                       onChange={e => patchStep(i, { minutes: e.target.value ? Math.max(0, parseInt(e.target.value)) : null })}
                       placeholder="min" aria-label={t('Minuty kroku {n} (nepovinné)', { n: i + 1 })} className="field-m !w-20 tabular-nums" />
                   </div>
@@ -734,12 +733,12 @@ function ProcedureEditor({
                       aria-label={t('Poznámka ke kroku {n} (nepovinné)', { n: i + 1 })} placeholder={t('Poznámka (nepovinné)')} className="field-m min-w-0" />
                     {rezimKroku === 'kroky' ? (
                       // Kolo 91: „Za každý krok“ — vlastní plus body za splnění místo srážky.
-                      <Input type="number" min={0} inputMode="numeric" value={s.points ?? ''}
+                      <PoleCisla min={0} value={s.points ?? ''}
                         onChange={e => patchStep(i, { points: e.target.value === '' ? null : Math.max(0, Math.min(100, parseInt(e.target.value) || 0)) })}
                         placeholder={`+${weightSpec(s.weight ?? 'normal').plus}`}
                         aria-label={t('Vlastní body kroku {n} za splnění', { n: i + 1 })} className="field-m !w-20 tabular-nums" />
                     ) : (
-                      <Input type="number" min={0} inputMode="numeric" value={s.penalty ?? ''}
+                      <PoleCisla min={0} value={s.penalty ?? ''}
                         onChange={e => patchStep(i, { penalty: e.target.value === '' ? null : Math.max(0, parseInt(e.target.value) || 0) })}
                         placeholder={`−${weightSpec(s.weight ?? 'normal').minus}`}
                         aria-label={t('Vlastní minus body kroku {n}, když se neudělá', { n: i + 1 })} className="field-m !w-20 tabular-nums" />

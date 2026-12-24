@@ -14,7 +14,7 @@ import { castkaZPolozek, jednotkovaCena, type PolozkaUctenky } from '@/lib/ucten
 import { VYCHOZI_KATEGORIE_UCTENKY, type KategorieUctenky } from '@/lib/financeWidgety';
 import { useT } from '@/lib/i18n/client';
 import { useMoney, usePrice, useSymbol } from '../../CurrencyProvider';
-import { Button, Field, Input, Modal, Segmented, SwitchRow, Well } from '../../ui';
+import { Button, Field, Input, Modal, Segmented, SwitchRow, Well, PoleCisla } from '../../ui';
 import { useLocale } from '../jazyk';
 import { URL_UCTENEK, obnovUctenky, popiskyKategorii, volbyKategorii } from '../ReceiptsPanel';
 import { PolozkyUctenky, textZdrazeni } from './PolozkyUctenky';
@@ -186,7 +186,7 @@ function UpravaPolozek({ u, navrhy, onZpet, onUlozeno }: { u: UctenkaDetailu; na
   return (
     <div className="space-y-4">
       <Field id="uct-castka" label={t('Částka ({symbol})', { symbol })} hint={castka === '' && zPolozek != null ? t('Prázdná částka se doplní součtem položek.') : undefined}>
-        <Input id="uct-castka" type="number" inputMode="numeric" min={0} value={castka} onChange={e => setCastka(e.target.value)} />
+        <PoleCisla id="uct-castka" min={0} value={castka} onChange={e => setCastka(e.target.value)} />
       </Field>
       <PolozkyUctenky radky={radky} onZmena={setRadky} castka={castka === '' ? null : Math.round(Number(castka))}
         onPouzitSoucet={() => setCastka(String(zPolozek ?? Math.round(vyplnene.reduce((a, r) => a + (cenaRadku(r) ?? 0), 0))))}

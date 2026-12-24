@@ -4,7 +4,7 @@
 // skupině. Důvod je povinný — zapíše se do historie hosta i do auditu.
 
 import { useEffect, useRef, useState } from 'react';
-import { Button, Chip, Field, Input, ListRow, Modal, Segmented } from '../../ui';
+import { Button, Chip, Field, Input, ListRow, Modal, Segmented, PoleCisla } from '../../ui';
 import { apiMessage, okJson } from '@/lib/api';
 import { czCount, type CzNoun } from '@/lib/czech';
 import { useResultKeys } from '@/lib/useResultKeys';
@@ -137,7 +137,7 @@ export default function RucniRazitka({ kampan, onZavrit, onHotovo }: {
           )}
           <div className="grid grid-cols-[7rem_1fr] gap-3">
             <Field id="rr-pocet" label="Počet razítek" hint={`Karta má ${kampan.required_stamps}.`}>
-              <Input id="rr-pocet" type="number" inputMode="numeric" min={1} max={50} value={pocet} onChange={e => setPocet(e.target.value)} />
+              <PoleCisla id="rr-pocet" min={1} max={50} value={pocet} onChange={e => setPocet(e.target.value)} />
             </Field>
             <Field id="rr-duvod" label="Důvod" hint={rezim === 'pridat' ? 'Např. „omluva za dlouhé čekání“.' : 'Např. „razítko dáno omylem“.'}>
               <Input id="rr-duvod" value={duvod} onChange={e => setDuvod(e.target.value)} maxLength={160} placeholder="Napiš důvod" autoComplete="off" />

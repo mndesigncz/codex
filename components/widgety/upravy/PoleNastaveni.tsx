@@ -9,7 +9,7 @@
 // ručních variant po widgetech.
 
 import { useId, useMemo, useState } from 'react';
-import { Button, Field, Input, Segmented, Select, SwitchRow } from '../../ui';
+import { Button, Field, Input, Segmented, Select, SwitchRow, PoleCisla } from '../../ui';
 import type { MoznostNastaveni, PoleNastaveni as Pole, Smi, ZdrojNastaveni } from '@/lib/widgety/typy';
 import { MAX_POPISEK_ODKAZU } from '@/lib/widgety/konstanty';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
@@ -106,7 +106,7 @@ export function PoleNastaveni({ pole, hodnoty, onZmena, smi }: {
       return (
         <Field id={id} label={pole.jednotka ? `${nazevPole} (${t(pole.jednotka)})` : nazevPole}
           hint={napoveda ?? t('Od {min} do {max}.', { min: pole.min, max: pole.max })}>
-          <Input id={id} type="number" inputMode="numeric" min={pole.min} max={pole.max} step={pole.krok ?? 1}
+          <PoleCisla id={id} min={pole.min} max={pole.max} step={pole.krok ?? 1}
             className="!w-full sm:!w-32" value={Number.isFinite(hodnota) ? hodnota : ''}
             onChange={e => {
               const n = Number(e.target.value);

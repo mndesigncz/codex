@@ -13,7 +13,7 @@ import { MAX_ODMENA, castkyDavky, validujOdmenu } from '@/lib/trestyPenize';
 import { apiMessage } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
 import { pragueToday } from '@/lib/pragueTime';
-import { Button, Field, Input, Modal, Segmented, Toast } from '../ui';
+import { Button, Field, Input, Modal, Segmented, Toast, PoleCisla } from '../ui';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useOpravneni } from '../role/useOpravneni';
 import { hromadnaOdmena, urlVyberu, useVyberLidi, vezmiOdmenuZpet } from '../tresty-penize/data';
@@ -95,7 +95,7 @@ export function OdmenaVKc({ open, onClose, predvybrani, nadOkny = false }: {
           <div className="grid grid-cols-2 gap-3">
             <Field id="odmena-castka" label={ids.length > 1 ? (rozpocitat ? t('Celkem') : t('Každému')) : t('Částka')}>
               <div className="relative">
-                <Input id="odmena-castka" type="number" inputMode="numeric" min={1} max={MAX_ODMENA} step={1} value={castka}
+                <PoleCisla id="odmena-castka" min={1} max={MAX_ODMENA} step={1} value={castka}
                   onChange={e => { setCastka(e.target.value.replace(/\D/g, '')); setChyba(null); }} className="tabular-nums pr-12" />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
               </div>

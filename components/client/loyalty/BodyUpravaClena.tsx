@@ -7,7 +7,7 @@
 // jde do historie změn s důvodem.
 
 import { useState } from 'react';
-import { Button, Field, Input, Modal, Segmented, Textarea } from '../../ui';
+import { Button, Field, Input, Modal, Segmented, Textarea, PoleCisla } from '../../ui';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { apiMessage, okJson } from '@/lib/api';
 import { cisloCs } from '@/lib/bodyPravidla';
@@ -81,7 +81,7 @@ export function UpravaClenaOkno({ clen, smiBody, smiKredit, oznam, onHotovo, onZ
           hint={co === 'utrata' ? 'Útrata určuje úroveň, když podnik počítá úrovně podle útraty. Kladné číslo přičte, záporné odečte.'
             : co === 'kredit' ? 'Kredit jsou peníze hosta u podniku. Kladné číslo přičte, záporné odečte.'
             : 'Kladné číslo přičte, záporné odečte.'}>
-          <Input id="body-delta" type="number" inputMode="numeric" autoFocus min={-MAX} max={MAX} className="!w-36"
+          <PoleCisla id="body-delta" autoFocus min={-MAX} max={MAX} className="!w-36"
             value={delta} onChange={e => setDelta(e.target.value)} />
         </Field>
         {platne && <p role="status" aria-live="polite" className="text-sm text-black/65">Po úpravě: <b className="tabular-nums">{fmt(stav)} → {fmt(stav + cislo)}</b></p>}

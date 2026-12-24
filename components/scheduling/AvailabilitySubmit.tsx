@@ -43,7 +43,7 @@ import { useJazyk, useT } from '@/lib/i18n/client';
 import { fmtDenVTydnu } from '@/lib/i18n/format';
 import { useCurrency } from '@/components/CurrencyProvider';
 
-import { Button, Card, Chip, ErrorState, Field, Input, MonthNav, PageHeader, PlovouciLista, Segmented, Skeleton, Textarea, Toast } from '../ui';
+import { Button, Card, Chip, ErrorState, Field, Input, MonthNav, PageHeader, PlovouciLista, Segmented, Skeleton, Textarea, Toast, PoleCisla } from '../ui';
 import { useSkrytyNastroj } from '@/lib/useSkrytyNastroj';
 import { PlochaWidgetu } from '../widgety/PlochaWidgetu';
 import { obnovDataWidgetu } from '../widgety/useDataWidgetu';
@@ -484,9 +484,8 @@ export default function AvailabilitySubmit({ user, headingLevel = 'h1' }: Props)
             </div>
 
             <Field id="dostupnost-max-smen" label={t('Maximální počet směn')} hint={t('Nepovinné — prázdné pole znamená bez limitu.')}>
-              <Input
+              <PoleCisla
                 id="dostupnost-max-smen"
-                type="number" inputMode="numeric"
                 min={1}
                 value={maxShifts}
                 onChange={(e) => { setMaxShifts(e.target.value); zmena(); }}

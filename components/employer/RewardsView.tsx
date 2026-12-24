@@ -28,8 +28,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icons';
 import {
-  Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, Textarea, Toast,
-} from '../ui';
+  Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, Textarea, Toast, PoleCisla } from '../ui';
 import { MAX_NAZEV_ODMENY, validujOdmenu, type ChybaOdmeny } from '@/lib/odmenyKatalog';
 import { DEFAULT_POINTS, normalizeLevels, normalizePoints, type RewardLevel, type PointsConfig } from '@/lib/rewardLevels';
 import { MAX_HODNOT, MAX_PRISPEVEK, VYCHOZI_HODNOTY, VYCHOZI_PRISPEVEK, nastaveniDiku, type NastaveniDiku } from '@/lib/podekovani';
@@ -421,7 +420,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
           <BodyVstup id={id} value={body[klic]} min={zaporne ? -100 : 0} max={100}
             onChange={n => setBody(p => ({ ...p, [klic]: n }))} />
         ) : (
-          <Input id={id} type="number" inputMode="numeric" min={0} max={100} value={body[klic]}
+          <PoleCisla id={id} min={0} max={100} value={body[klic]}
             onChange={e => {
               const n = Number.parseInt(e.target.value, 10);
               setBody(p => ({ ...p, [klic]: Math.max(0, Math.min(100, Number.isFinite(n) ? n : 0)) }));
@@ -501,7 +500,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="flex items-center gap-1.5">
-                    <Input id={`auto-${d}`} type="number" inputMode="numeric" min={0} max={MAX_BODU_AUTO} value={auto[d].body} aria-label={t('Body: {co}', { co: popis })} disabled={!auto[d].zap}
+                    <PoleCisla id={`auto-${d}`} min={0} max={MAX_BODU_AUTO} value={auto[d].body} aria-label={t('Body: {co}', { co: popis })} disabled={!auto[d].zap}
                       onChange={e => setAuto(a => ({ ...a, [d]: { ...a[d], body: Math.max(0, Math.min(MAX_BODU_AUTO, Number.parseInt(e.target.value, 10) || 0)) } }))} className="!w-20 tabular-nums" />
                     <span className="t-meta">b</span>
                   </span>
@@ -519,7 +518,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
         <p className="t-meta mt-1 text-pretty">{t('Každý může kolegovi poslat 5, 10 nebo 20 bodů z měsíčního příspěvku, s hodnotou podniku a větou. Nevyužité body 1. dne propadnou. Nula poděkování vypne.')}</p>
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="dik-prispevek" label={t('Měsíční příspěvek na poděkování (b)')} hint={t('Kolik bodů smí každý za měsíc rozdat kolegům.')}>
-            <Input id="dik-prispevek" type="number" inputMode="numeric" min={0} max={MAX_PRISPEVEK} value={prispevek}
+            <PoleCisla id="dik-prispevek" min={0} max={MAX_PRISPEVEK} value={prispevek}
               onChange={e => setPrispevek(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
           </Field>
           <Field id="dik-hodnoty" label={t('Hodnoty podniku')} hint={t('Oddělené čárkou, nejvýš {n}. V poděkování jako #ochota, #tým.', { n: MAX_HODNOT })}>
@@ -547,7 +546,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[10rem_minmax(0,1fr)] gap-3">
                 <Field id={`uroven-${i}-od`} label={t('Od bodů')} hint={i === 0 ? t('Základní úroveň platí vždy od 0.') : undefined}>
-                  <Input id={`uroven-${i}-od`} type="number" inputMode="numeric" min={0} value={l.minPoints} disabled={i === 0}
+                  <PoleCisla id={`uroven-${i}-od`} min={0} value={l.minPoints} disabled={i === 0}
                     onChange={e => zmenUroven(i, { minPoints: Math.max(0, Number.parseInt(e.target.value, 10) || 0) })} className="tabular-nums" />
                 </Field>
                 <Field id={`uroven-${i}-vyhody`} label={t('Výhody')}>
@@ -684,7 +683,7 @@ function NovaVyzvaOkno({ onClose, onHotovo }: { onClose: () => void; onHotovo: (
           <Input id="vyzva-odmena" value={odmenaText} onChange={e => setOdmenaText(e.target.value)} maxLength={MAX_ODMENA_TEXT} placeholder={t('Pizza pro tým')} />
         </Field>
         <Field id="vyzva-body" label={t('Body každému (nepovinné)')} hint={t('Připíšou se všem lidem podniku po splnění.')}>
-          <Input id="vyzva-body" type="number" inputMode="numeric" min={0} max={MAX_ODMENA_BODY} value={odmenaBody} onChange={e => setOdmenaBody(e.target.value)} className="!w-full sm:!w-32 tabular-nums" />
+          <PoleCisla id="vyzva-body" min={0} max={MAX_ODMENA_BODY} value={odmenaBody} onChange={e => setOdmenaBody(e.target.value)} className="!w-full sm:!w-32 tabular-nums" />
         </Field>
         {chyba && <p className="note note-danger text-sm" role="alert">{chyba}</p>}
       </div>
@@ -785,11 +784,11 @@ function SpravaKatalogu() {
           <Input id="nova-odmena-nazev" value={nazev} onChange={e => setNazev(e.target.value)} maxLength={MAX_NAZEV_ODMENY} placeholder={t('Např. Směna končí o hodinu dřív')} />
         </Field>
         <Field id="nova-odmena-cena" label={t('Cena v bodech')} className="max-sm:order-3">
-          <Input id="nova-odmena-cena" type="number" inputMode="numeric" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
+          <PoleCisla id="nova-odmena-cena" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
         </Field>
         <Field id="nova-odmena-bonus" label={t('Bonus k výplatě')} hint={t('Volitelné; schválení ho zapíše jako prémii.')} className="col-span-2 sm:col-span-1 max-sm:order-4">
           <div className="relative">
-            <Input id="nova-odmena-bonus" type="number" inputMode="numeric" min={0} value={bonus} onChange={e => setBonus(e.target.value)} className="tabular-nums pr-9" />
+            <PoleCisla id="nova-odmena-bonus" min={0} value={bonus} onChange={e => setBonus(e.target.value)} className="tabular-nums pr-9" />
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
           </div>
         </Field>

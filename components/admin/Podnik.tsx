@@ -6,7 +6,7 @@
 // a nesmí přijít bez vysvětlení.
 
 import { useState } from 'react';
-import { useLoad, PageHeader, Stat, StatRow, ListRow, Chip, Button, Field, Input, Textarea, Modal, Section, ErrorState, PageSkeleton, EmptyState, Segmented, type SegmentedOption } from '@/components/ui';
+import { useLoad, PageHeader, Stat, StatRow, ListRow, Chip, Button, Field, Input, Textarea, Modal, Section, ErrorState, PageSkeleton, EmptyState, Segmented, type SegmentedOption, PoleCisla } from '@/components/ui';
 import { czCount } from '@/lib/czech';
 import { dbTimeDayHM } from '@/lib/pragueTime';
 import { apiMessage } from '@/lib/api';
@@ -81,7 +81,7 @@ export default function Podnik({ id }: { id: number }) {
       <Section title="Zkušební doba" hint={`Jen pro podniky na tarifu Zdarma bez karty. ${t.plan.trialing ? `Teď běží, ${czCount(t.plan.trialDaysLeft, { one: 'den', few: 'dny', many: 'dní' })} do konce.` : 'Teď neběží.'} Zkušební dobu s kartou vede Stripe.`}>
         <form className="flex flex-col sm:flex-row sm:items-end gap-3" onSubmit={e => { e.preventDefault(); proved('trial', api('trial'), { days: Number(dny) }); }}>
           <Field id="dny" label="O kolik dní" className="sm:w-40">
-            <Input id="dny" type="number" inputMode="numeric" min={1} max={365} value={dny} onChange={e => setDny(e.target.value)} required />
+            <PoleCisla id="dny" min={1} max={365} value={dny} onChange={e => setDny(e.target.value)} required />
           </Field>
           <Button type="submit" variant="secondary" disabled={zamek || !(Number(dny) >= 1 && Number(dny) <= 365)}>Prodloužit</Button>
         </form>

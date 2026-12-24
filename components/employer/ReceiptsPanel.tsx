@@ -27,7 +27,7 @@ import { pragueDaySafe, pragueToday } from '@/lib/pragueTime';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { novyKlic } from '@/lib/idempotenceKlic';
 import { castkaZPolozek, hledejNavrhy, klicNazvu, vyberPolozky, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
-import { Button, Field, Input, ListRow, Modal, Naseptavac, Segmented, Skeleton, ErrorState } from '../ui';
+import { Button, Field, Input, ListRow, Modal, Naseptavac, Segmented, Skeleton, ErrorState, PoleCisla } from '../ui';
 import { cenaRadku, chybaRadku, jePrazdny, novyRadek, radekZNavrhu, radkyDoApi, useNavrhy, URL_NAVRHU, type RadekFormulare } from './uctenka/navrhy';
 import { PolozkyUctenky } from './uctenka/PolozkyUctenky';
 import { DetailUctenky } from './uctenka/DetailUctenky';
@@ -225,7 +225,7 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: (hlaska: string) => voi
               onVyber={d => setObchod(d.nazev)} onEnter={() => document.getElementById('uctenka-castka')?.focus()} />
           </Field>
           <Field id="uctenka-castka" label={t('Částka ({symbol})', { symbol })} hint={!castkaRucne && castka ? t('Doplněno z položek') : undefined}>
-            <Input id="uctenka-castka" type="number" inputMode="numeric" min={0} value={castka}
+            <PoleCisla id="uctenka-castka" min={0} value={castka}
               onChange={e => { setCastka(e.target.value); setCastkaRucne(e.target.value !== ''); }} />
           </Field>
         </div>

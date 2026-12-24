@@ -7,7 +7,7 @@
 // Server: /api/client/cards (lib/kartyFyzickeDb.ts), tisk /api/client/cards/davky/<id>/tisk.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Chip, EmptyState, ErrorState, Input, ListRow, Menu, PageHeader, Segmented, Skeleton, Stat, StatRow, type MenuItem } from '../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Input, ListRow, Menu, PageHeader, Segmented, Skeleton, Stat, StatRow, type MenuItem, PoleCisla } from '../ui';
 import Potvrdit from './loyalty/Potvrdit';
 import { okJson, apiMessage } from '@/lib/api';
 import { otevriNaTisk } from '@/lib/stahni';
@@ -214,7 +214,7 @@ export default function KartickySprava({ oznam, vlozene = false }: { oznam: (tex
           <div className="grid grid-cols-1 sm:grid-cols-[8rem_1fr] gap-3">
             <div>
               <label htmlFor="kar-pocet" className="field-label">Počet karet</label>
-              <Input id="kar-pocet" type="number" inputMode="numeric" step={1} aria-describedby="kar-pocet-rozsah" value={nova.pocet} onChange={e => setNova({ ...nova, pocet: e.target.value })} />
+              <PoleCisla id="kar-pocet" step={1} aria-describedby="kar-pocet-rozsah" value={nova.pocet} onChange={e => setNova({ ...nova, pocet: e.target.value })} />
               <p id="kar-pocet-rozsah" className="t-meta mt-1">{POCET_MIN} až {POCET_MAX}</p>
             </div>
             <div>

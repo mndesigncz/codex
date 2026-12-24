@@ -143,7 +143,7 @@ export default function ({ eq, ok }: Testy) {
   const okno = zdroj('components/tresty-vedeni/DatTrest.tsx');
   const penizeOkna = zdroj('components/tresty-vedeni/PenizeVOkne.tsx');
   ok('okno Dát trest: validujTrest před odesláním, strop z GET ?strop=1, 409 se stropem pod krácením, čísla s klávesnicí', /validujTrest\(/.test(okno) && /urlStropu\(/.test(okno) && /res\.status === 409 && typeof d\?\.strop === 'number'/.test(okno)
-    && (okno.match(/inputMode="numeric"/g) ?? []).length === 1 && (penizeOkna.match(/inputMode="numeric"/g) ?? []).length === 1);
+    && /* čísla přes PoleCisla (štafeta N2) */ (okno.match(/<PoleCisla\b/g) ?? []).length === 1 && (penizeOkna.match(/<PoleCisla\b/g) ?? []).length === 1);
   ok('okno Dát trest: krácení vždy s větou, že jde jen o nenárokovou prémii (§ 346b)', /Krátí se jen nenároková prémie za ten měsíc, ne mzda — peněžní postihy zákoník práce zakazuje \(§ 346b\)/.test(penizeOkna));
   // Kolo 96 — peníze, hromadně, záskok.
   ok('okno Dát trest: peníze jen s finance.mzdy (sekce Peníze i Záskok)', /const smiPenize = nacteno && ma\('finance\.mzdy'\)/.test(okno) && /\{smiPenize && \(\s*<SekcePenez/.test(okno) && /const strhava = smiPenize && /.test(okno));

@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icons';
-import { Button, Chip, Input, ListRow, Segmented, Well } from '../ui';
+import { Button, Chip, Input, ListRow, PoleCisla, Segmented, Well } from '../ui';
 import { useOpravneni } from '../role/useOpravneni';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
@@ -502,13 +502,13 @@ export default function CteckaKasa() {
               )}
               {smiBody && (h.rules?.pointsPer100 > 0 || h.campaigns?.some((c: any) => c.ruleType === 'min_value')) && (
                 <form onSubmit={e => { e.preventDefault(); if (cislo > 0) void akce('points', { amount: cislo }); }} className="rada rada-pruzna rada-l">
-                  <Input aria-label={t('Útrata v {mena}', { mena: symbol })} type="number" inputMode="numeric" min={0} step={1} value={castka} onChange={e => setCastka(e.target.value)} placeholder={t('Útrata {mena}', { mena: symbol })} className="text-center min-w-0" />
+                  <PoleCisla aria-label={t('Útrata v {mena}', { mena: symbol })} min={0} step={1} value={castka} onChange={e => setCastka(e.target.value)} placeholder={t('Útrata {mena}', { mena: symbol })} className="text-center min-w-0" />
                   <Button type="submit" size="lg" variant="secondary" loading={busy === 'points'} disabled={!(cislo > 0)}>{t('Body z částky')}</Button>
                 </form>
               )}
               {smiKredit && h.credit > 0 && (
                 <form onSubmit={e => { e.preventDefault(); if (cislo >= 1) void akce('credit', { amount: cislo }); }} className="rada rada-pruzna rada-l">
-                  <Input aria-label={t('Kolik kreditu uplatnit')} type="number" inputMode="numeric" min={1} max={h.credit} value={castka} onChange={e => setCastka(e.target.value)} placeholder={`Max ${h.credit}`} className="text-center min-w-0" />
+                  <PoleCisla aria-label={t('Kolik kreditu uplatnit')} min={1} max={h.credit} value={castka} onChange={e => setCastka(e.target.value)} placeholder={`Max ${h.credit}`} className="text-center min-w-0" />
                   <Button type="submit" size="lg" variant="secondary" icon="card" loading={busy === 'credit'} disabled={!(cislo >= 1)}>{t('Uplatnit kredit')}</Button>
                 </form>
               )}
@@ -586,7 +586,7 @@ export default function CteckaKasa() {
             {faze.data.stav === 'active' ? (
               <form onSubmit={e => { e.preventDefault(); if (poukazOk) void uplatniPoukaz(Number(poukazCastka)); }} className="sloupec sloupec-2">
                 <div className="rada rada-pruzna rada-l">
-                  <Input aria-label={t('Částka k uplatnění v {mena}', { mena: symbol })} type="number" inputMode="numeric" min={1} max={faze.data.balance} step={1} value={poukazCastka}
+                  <PoleCisla aria-label={t('Částka k uplatnění v {mena}', { mena: symbol })} min={1} max={faze.data.balance} step={1} value={poukazCastka}
                     onChange={e => { setPoukazCastka(e.target.value); poukazRef.current = null; }} placeholder={`Max ${faze.data.balance}`} className="text-center min-w-0" />
                   <Button type="submit" size="lg" variant="primary" icon="check" loading={busy === 'poukaz'} disabled={!poukazOk}>{t('Uplatnit')}</Button>
                 </div>

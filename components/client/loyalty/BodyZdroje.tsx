@@ -6,7 +6,7 @@
 // zapnout nebo vypnout jde nezávisle. Komponenta správy: texty česky natvrdo.
 
 import { useEffect, useState } from 'react';
-import { Button, Card, ErrorState, Field, Input, Skeleton, SwitchRow } from '../../ui';
+import { Button, Card, ErrorState, Field, Input, Skeleton, SwitchRow, PoleCisla } from '../../ui';
 import { apiMessage, okJson } from '@/lib/api';
 import { useOpravneni } from '../../role/useOpravneni';
 import { normalizujZdroje, MAX_BODU_ZA_REZERVACI, type ZdrojeBodu } from '@/lib/bodyZdroje';
@@ -60,7 +60,7 @@ export default function BodyZdroje({ toast }: { toast: (m: string) => void }) {
         hint={objednavky ? 'Dokončená objednávka dá body podle pravidel bodů výš (zaokrouhlení, minimum, strop).' : 'Objednávka od stolu body nedává. Razítko za návštěvu zůstává, body jsou jen u kasy.'} />
       <div className="max-w-xs">
         <Field id="bz-rez" label="Bodů za rezervaci, která proběhla" hint={`Připíše se po uzavření rezervace jako „Proběhlo“, nejvýš jednou. 0 nebo prázdné = žádné (nejvýš ${MAX_BODU_ZA_REZERVACI}).`}>
-          <Input id="bz-rez" type="number" inputMode="numeric" min={0} max={MAX_BODU_ZA_REZERVACI} step={1} value={rezervace} disabled={!meni} onChange={e => { setRezervace(e.target.value); setErr(''); }} placeholder="Žádné" />
+          <PoleCisla id="bz-rez" min={0} max={MAX_BODU_ZA_REZERVACI} step={1} value={rezervace} disabled={!meni} onChange={e => { setRezervace(e.target.value); setErr(''); }} placeholder="Žádné" />
         </Field>
       </div>
       <p className="t-meta" aria-live="polite">

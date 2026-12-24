@@ -5,7 +5,7 @@
 // nebo kupon (app/api/client/b/[slug]/promo). Pravidla a CSV: lib/promoKody.
 
 import { useState } from 'react';
-import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, type ChipTone } from '../../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, type ChipTone, PoleCisla } from '../../ui';
 import { useLoad } from '../../ui/useLoad';
 import { useOpravneni } from '../../role/useOpravneni';
 import { useJazyk, useT, type PrekladFn } from '@/lib/i18n/client';
@@ -28,7 +28,7 @@ function PoleOdmeny({ f, set, kupony, pf }: { f: Formular; set: (p: Partial<Form
   return (<>
     <Field id={`${pf}-title`} label={t('Název')}><Input id={`${pf}-title`} value={f.title} onChange={e => set({ title: e.target.value })} placeholder={t('Jarní leták')} maxLength={80} /></Field>
     <div className="grid grid-cols-2 gap-4">
-      <Field id={`${pf}-pts`} label={t('Bodů')}><Input id={`${pf}-pts`} type="number" inputMode="numeric" min={0} max={10000} value={f.points} onChange={e => set({ points: parseInt(e.target.value || '0', 10) })} /></Field>
+      <Field id={`${pf}-pts`} label={t('Bodů')}><PoleCisla id={`${pf}-pts`} min={0} max={10000} value={f.points} onChange={e => set({ points: parseInt(e.target.value || '0', 10) })} /></Field>
       <Field id={`${pf}-coupon`} label={t('Kupon navíc')}>
         <Select id={`${pf}-coupon`} value={f.coupon_id} onChange={e => set({ coupon_id: e.target.value })}>
           <option value="">{t('Žádný')}</option>{kupony.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -36,7 +36,7 @@ function PoleOdmeny({ f, set, kupony, pf }: { f: Formular; set: (p: Partial<Form
       </Field>
     </div>
     <div className="grid grid-cols-2 gap-4">
-      <Field id={`${pf}-max`} label={t('Nejvýš použití')}><Input id={`${pf}-max`} type="number" inputMode="numeric" min={1} value={f.max_uses} onChange={e => set({ max_uses: e.target.value })} placeholder={t('bez limitu')} /></Field>
+      <Field id={`${pf}-max`} label={t('Nejvýš použití')}><PoleCisla id={`${pf}-max`} min={1} value={f.max_uses} onChange={e => set({ max_uses: e.target.value })} placeholder={t('bez limitu')} /></Field>
       <Field id={`${pf}-until`} label={t('Platí do')}><Input id={`${pf}-until`} type="date" value={f.valid_until} onChange={e => set({ valid_until: e.target.value })} /></Field>
     </div>
   </>);
@@ -142,7 +142,7 @@ export default function PromoKody({ oznam }: { oznam: (text: string, ton?: 'ok' 
             : (
               <div className="grid grid-cols-2 gap-4">
                 <Field id="pr-prefix" label={t('Předpona')} hint={t('Třeba LETAK. Zbytek se doplní náhodně.')}><Input id="pr-prefix" value={f.prefix} onChange={e => set({ prefix: cistiKod(e.target.value).slice(0, 8) })} placeholder="LETAK" className="font-mono tracking-widest" autoComplete="off" /></Field>
-                <Field id="pr-count" label={t('Počet (nejvýš {n})', { n: MAX_DAVKA })}><Input id="pr-count" type="number" inputMode="numeric" min={1} max={MAX_DAVKA} value={f.count} onChange={e => set({ count: e.target.value })} /></Field>
+                <Field id="pr-count" label={t('Počet (nejvýš {n})', { n: MAX_DAVKA })}><PoleCisla id="pr-count" min={1} max={MAX_DAVKA} value={f.count} onChange={e => set({ count: e.target.value })} /></Field>
               </div>
             )}
           <PoleOdmeny f={f} set={set} kupony={kupony} pf="pr" />

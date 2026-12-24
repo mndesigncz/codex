@@ -58,7 +58,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from 'next-auth/react';
-import { Avatar, BulkBar, Button, CasovyGraf, Chip, Field, Input, ListRow, Menu, Modal, ObdobiLista, PersonChip, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, SwitchRow, Textarea, Well, runBulk, useSelection, type MenuItem } from '../../ui';
+import { Avatar, BulkBar, Button, CasovyGraf, Chip, Field, Input, ListRow, Menu, Modal, ObdobiLista, PersonChip, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, SwitchRow, Textarea, Well, runBulk, useSelection, type MenuItem, PoleCisla } from '../../ui';
 import { usePlan, UpgradeModal } from '../../Pro';
 import { Icon } from '../../Icons';
 import { ulozSoubor } from '@/lib/stahni';
@@ -1365,7 +1365,7 @@ function UpravaMzdyOkno({ clovek, rozmezi, upravy, onClose }: {
         <div className="grid grid-cols-2 gap-3">
           <Field id="uprava-castka" label={t('Částka')}>
             <div className="relative">
-              <Input id="uprava-castka" type="number" inputMode="numeric" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
+              <PoleCisla id="uprava-castka" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>
@@ -2096,7 +2096,7 @@ function VyplacenoOkno({ lide, od, do: doD, onClose, onHotovo }: { lide: RadekVy
         {jeden ? (
           <Field id="vyplaceno-castka" label={t('Částka')} hint={jeden.zKasy > 0 ? t('Doplatit po odečtení {castka} z kasy.', { castka: money(jeden.zKasy) }) : undefined}>
             <div className="relative">
-              <Input id="vyplaceno-castka" type="number" inputMode="numeric" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
+              <PoleCisla id="vyplaceno-castka" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>
@@ -2148,7 +2148,7 @@ function SmlouvaOkno({ r, onClose, onHotovo }: { r: RadekVyplaty; onClose: () =>
           </Select>
         </Field>
         <Field id="smlouva-limit" label={t('Limit hodin za rok')} hint={typ === 'DPP' ? t('U DPP je to 300 h u jednoho zaměstnavatele; od 85 % listina upozorní.') : t('Nepovinné — jen když chceš hlídat strop.')}>
-          <Input id="smlouva-limit" type="number" inputMode="numeric" min={0} max={5000} value={limit} onChange={e => setLimit(e.target.value)} className="tabular-nums" />
+          <PoleCisla id="smlouva-limit" min={0} max={5000} value={limit} onChange={e => setLimit(e.target.value)} className="tabular-nums" />
         </Field>
         <p className="t-meta">{t('Letos odpracováno {h} h.', { h: (Math.round(r.hodinyLetosMs / 360_000) / 10).toLocaleString(jazyk) })}</p>
         {chyba && <p className="note note-danger text-sm" role="alert">{chyba}</p>}
@@ -2164,7 +2164,7 @@ function RadekProcent({ id, label, zap, pct, onZap, onPct, hint }: { id: string;
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <SwitchRow as="div" className="min-w-0 flex-1 !py-0 !min-h-0" title={label} hint={hint} checked={zap} onChange={onZap} />
       <div className="relative w-24 shrink-0">
-        <Input id={id} type="number" inputMode="numeric" min={0} max={300} value={pct} disabled={!zap} aria-label={t('{nazev} v procentech', { nazev: label })}
+        <PoleCisla id={id} min={0} max={300} value={pct} disabled={!zap} aria-label={t('{nazev} v procentech', { nazev: label })}
           onChange={e => { const n = Math.round(Number(e.target.value)); onPct(Number.isFinite(n) ? n : pct); }} className="tabular-nums !pr-8" />
         <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">%</span>
       </div>
@@ -2275,7 +2275,7 @@ function PravidlaVyplatOkno({ pravidla, pozice, nahled, onClose, onHotovo }: {
           <h4 id="pravidla-odvody" className="t-label">{t('Smlouvy')}</h4>
           <Field id="pr-hranice" label={t('Hranice výdělku z DPP pro odvody')} hint={t('Měsíční hrubá mzda, od které se z DPP odvádí pojištění; mění se každý rok, proto ji zadáváš sám. Prázdné = nehlídat.')}>
             <div className="relative sm:w-48">
-              <Input id="pr-hranice" type="number" inputMode="numeric" min={0} value={hranice} onChange={e => setHranice(e.target.value)} className="tabular-nums !pr-10" />
+              <PoleCisla id="pr-hranice" min={0} value={hranice} onChange={e => setHranice(e.target.value)} className="tabular-nums !pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>

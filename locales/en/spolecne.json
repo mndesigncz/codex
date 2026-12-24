@@ -366,5 +366,10 @@
   "Jednám jako podnikatel v rámci své podnikatelské činnosti, souhlasím s obchodními podmínkami, zpracovatelskou smlouvou a podmínkami užívání a beru na vědomí zásady ochrany osobních údajů.": "I act as an entrepreneur in the course of my business, agree to the business terms, the data processing agreement and the terms of use, and acknowledge the privacy policy.",
   "Obchodní podmínky": "Business terms",
   "Zpracovatelská smlouva": "Data processing agreement",
-  "Doplnili jsme obchodní podmínky pro podniky, zpracovatelskou smlouvu a seznam subzpracovatelů a zpřesnili podmínky užívání a zásady ochrany osobních údajů. Celé znění najdeš v odkazech níž.": "We added business terms, a data processing agreement and a list of subprocessors, and clarified the terms of use and privacy policy. The full texts are linked below."
+  "Doplnili jsme obchodní podmínky pro podniky, zpracovatelskou smlouvu a seznam subzpracovatelů a zpřesnili podmínky užívání a zásady ochrany osobních údajů. Celé znění najdeš v odkazech níž.": "We added business terms, a data processing agreement and a list of subprocessors, and clarified the terms of use and privacy policy. The full texts are linked below.",
+  "Vyplň číslo.": "Enter a number.",
+  "Nejméně {n}.": "At least {n}.",
+  "Nejvýš {n}.": "At most {n}.",
+  "Číslo po {n}.": "In steps of {n}.",
+  "Jen celé číslo.": "Whole numbers only."
 }

@@ -6,7 +6,7 @@
 // seznam toho, co se musí přenést ručně, s odkazy na příslušné části administrace.
 
 import { useCallback, useRef, useState } from 'react';
-import { Button, ErrorState, Field, Input, Skeleton } from '../../ui';
+import { Button, ErrorState, Field, Input, Skeleton, PoleCisla } from '../../ui';
 import { Icon } from '../../Icons';
 import { useSymbol } from '../../CurrencyProvider';
 import { useOpravneni } from '../../role/useOpravneni';
@@ -147,7 +147,7 @@ export default function Pravidla({ s, onPrejdi }: {
             return (
               <Field key={p.klic} id={`pravidlo-${p.klic}`} label={p.popis.replace('{m}', symbol)} hint={NAPOVEDA[p.klic]} error={ch}>
                 <div className="flex items-center gap-2">
-                  <Input className="min-h-11" id={`pravidlo-${p.klic}`} type="number" inputMode="numeric" min={p.min} max={p.max}
+                  <PoleCisla className="min-h-11" id={`pravidlo-${p.klic}`} min={p.min} max={p.max}
                     value={formular[p.klic]} aria-invalid={ch ? true : undefined} onChange={e => s.nastav(p.klic, e.target.value)} />
                   {p.klic === 'cashback_pct' && <span className="text-sm text-black/50 shrink-0">%</span>}
                 </div>

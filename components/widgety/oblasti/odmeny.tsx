@@ -79,8 +79,7 @@ import {
 import { Icon } from '../../Icons';
 import {
   Avatar, BulkBar, Button, Chip, EmptyState, Field, Input, ListRow, Modal, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, Toast, Well,
-  runBulk, useSelection,
-} from '../../ui';
+  runBulk, useSelection, PoleCisla } from '../../ui';
 import { SmenaProClena } from '../../hodnoceni-smeny/SmenaProClena';
 import { BODY_DIKU, MAX_VETA_DIKU, vyberZed } from '@/lib/podekovani';
 import { postupVyzvy, vyberVyzvy, vyzvyKZobrazeni, type MetrikaVyzvy, type Vyzva } from '@/lib/vyzvy';
@@ -863,7 +862,7 @@ function NovaOdmena({ onZavrit, onHotovo }: { onZavrit: () => void; onHotovo: ()
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field id="odmena-cena" label={t('Cena v bodech')}>
-              <Input id="odmena-cena" type="number" inputMode="numeric" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
+              <PoleCisla id="odmena-cena" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
             </Field>
             <Field id="odmena-ikona" label={t('Emoji (nepovinné)')} hint={t('Třeba dárek nebo kávu.')}>
               <Input id="odmena-ikona" value={ikona} onChange={e => setIkona(e.target.value)} maxLength={4} />
@@ -1221,7 +1220,7 @@ export function PochvalaOkno({ clovek, onClose, onHotovo }: {
             <div className="flex flex-wrap items-center gap-2">
               <Segmented size="sm" ariaLabel={t('Body')} value={RYCHLE_BODY.some(v => v === n) ? String(n) : ''}
                 onChange={v => setBody(v)} options={RYCHLE_BODY.map(v => ({ id: String(v), label: `+${v}` }))} />
-              <Input id="pochvala-body" type="number" inputMode="numeric" min={1} max={500} value={body} onChange={e => setBody(e.target.value)} className="w-24 tabular-nums" />
+              <PoleCisla id="pochvala-body" min={1} max={500} value={body} onChange={e => setBody(e.target.value)} className="w-24 tabular-nums" />
             </div>
           </Field>
           <Field id="pochvala-duvod" label={t('Za co')} hint={t('Uvidí to v oznámení i ve zpětné vazbě.')}>

@@ -18,7 +18,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Icon } from '../Icons';
-import { Avatar, Button, Card, Chip, Modal, PageHeader, PlovouciLista, Segmented, SwitchRow } from '../ui';
+import { Avatar, Button, Card, Chip, Modal, PageHeader, PlovouciLista, Segmented, SwitchRow, PoleCisla } from '../ui';
 import { ZapsatNavic, type PredvolbyNavic } from '../navic/ZapsatNavic';
 import { NabidkaChipy } from '../navic/NabidkaChipy';
 import { urlNavicMine, useDataNavic } from '../navic/data';
@@ -199,8 +199,7 @@ function DrawerCounter({ denomSet, counts, onChange, money, symbol }: {
               <div className="flex items-center gap-1 ml-auto">
                 <button type="button" onClick={() => bump(d, -1)} disabled={cnt <= 0} aria-label={t('Ubrat {hodnota} {mena}', { hodnota: fmtDenom(d), mena: symbol })}
                   className="rounded-xl glass w-9 h-9 flex items-center justify-center text-lg leading-none text-black/60 hover:text-black disabled:opacity-25 active:scale-95 transition">−</button>
-                <input
-                  type="number" inputMode="numeric" min={0}
+                <PoleCisla bezTridy min={0}
                   value={cnt === 0 ? '' : cnt}
                   onChange={e => setCount(d, e.target.value)}
                   /* Počítadlo bankovek: bez jména je to pro odečítač jen
@@ -442,7 +441,7 @@ function MovementEditor({ movements, setMovements, payDailyCash, money, symbol, 
 
       <div className="flex gap-2 flex-wrap">
         <div className="relative w-32 shrink-0">
-          <input type="number" inputMode="numeric" value={amount} onChange={e => { setAmount(e.target.value); setChybaCastky(null); }}
+          <PoleCisla bezTridy value={amount} onChange={e => { setAmount(e.target.value); setChybaCastky(null); }}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
             aria-label={t('Částka pohybu v {mena}', { mena: symbol })}
             placeholder="0"
@@ -1228,7 +1227,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
       <label className="block">
         <span className="field-label">{label}</span>
         <div className="relative">
-          <input type="number" inputMode="numeric" value={form[key]} onChange={set(key)}
+          <PoleCisla bezTridy value={form[key]} onChange={set(key)}
             placeholder={opts?.placeholder ?? '0'} className={`${inputClass} ${unit ? 'pr-12' : ''}`} />
           {unit && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-black/35">{unit}</span>}
         </div>
@@ -1708,8 +1707,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
                     </button>
                     {on && payDailyCash && (
                       <div className="relative shrink-0 w-32">
-                        <input
-                          type="number" inputMode="numeric"
+                        <PoleCisla bezTridy
                           value={sel?.payout ?? ''}
                           onChange={e => setCoworkerSel(s => ({ ...s, [cw.id]: { on: true, payout: e.target.value } }))}
                           aria-label={t('Výplata pro {jmeno} v {mena}', { jmeno: cw.name, mena: symbol })}
@@ -1772,7 +1770,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
               </>
             ) : (
               <div className="relative">
-                <input type="number" inputMode="numeric" required value={form.closingCash} onChange={set('closingCash')}
+                <PoleCisla bezTridy required value={form.closingCash} onChange={set('closingCash')}
                   aria-label={t('Skutečný stav kasy v {mena}', { mena: symbol })}
                   placeholder="0" className={`${inputClass} field-lg pr-12 text-base font-semibold`} />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-black/35">{symbol}</span>
@@ -1844,7 +1842,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
               <div>
                 <label htmlFor="uzaverka-nechavas" className="field-label">{t('V kase necháváš')}</label>
                 <div className="relative">
-                  <input id="uzaverka-nechavas" type="number" inputMode="numeric" value={leaveCash}
+                  <PoleCisla bezTridy id="uzaverka-nechavas" value={leaveCash}
                     onChange={e => setLeaveCash(e.target.value)}
                     placeholder={`${n(form.closingCash)}`}
                     className={`${inputClass} pr-12`} />

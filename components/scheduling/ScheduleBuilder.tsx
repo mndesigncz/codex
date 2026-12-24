@@ -37,8 +37,7 @@ import { openSpan, uncovered, typeFitsDay, toHM, urovenDiry } from '@/lib/covera
 import { Icon } from '../Icons';
 import {
   Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, MonthNav, PageHeader, Segmented,
-  SelectBox, Select, Skeleton, Stat, StatRow, Switch, SwitchRow, Toast, Well, type MenuItem,
-} from '../ui';
+  SelectBox, Select, Skeleton, Stat, StatRow, Switch, SwitchRow, Toast, Well, type MenuItem, PoleCisla } from '../ui';
 import { useMoney } from '../CurrencyProvider';
 import ShiftCalendar from './ShiftCalendar';
 import { usePlan, UpgradeModal } from '../Pro';
@@ -1851,7 +1850,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
             // Přepnutí platí hned: návrh se přegeneruje proti tomu, co v měsíci
             // zůstane (bez přepisu počítá s uloženými směnami jako s obsazenými).
             <ul className="list">
-              <SwitchRow checked={clearBeforeCommit} onChange={(v) => zadejGenerovani(v)} title={t('Nahradit uložené směny měsíce')}
+              <SwitchRow checked={clearBeforeCommit} onChange={(v) => zadejGenerovani(v)} title={t('Nahradit uložené směny od zítřka')}
                 hint={clearBeforeCommit
                   ? (mizejici.length > 0
                     ? `${t('Uložením návrhu zmizí {smeny}.', { smeny: ulozeneOdZitrka(t, mizejici.length) })}${mizejici.some(x => x.note) ? ` ${t('Zmizí i jejich poznámky ke směnám.')}` : ''}${zustavajici.length > 0 ? ` ${t('Dnešní a dřívější směny zůstanou.')}` : ''}`
@@ -2282,7 +2281,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           <p className="text-sm text-black/60 text-pretty">
             {t('Uložením návrhu zmizí {smeny}, a lidé hned dostanou rozvrh jen z návrhu.', { smeny: ulozeneOdZitrka(t, mizejici.length) })}
             {mizejici.some(x => x.note) && <>{' '}{t('Zmizí i jejich poznámky ke směnám.')}</>}
-            {' '}{t('Chceš-li je ponechat, vypni v náhledu „Nahradit uložené směny měsíce".')}
+            {' '}{t('Chceš-li je ponechat, vypni v náhledu „Nahradit uložené směny od zítřka".')}
           </p>
         </Modal>
       )}
@@ -3942,7 +3941,7 @@ function ScheduleRulesManager() {
           {t('Strop hodin na osobu a měsíc — hodí se pro brigádníky (DPP) nebo úvazky. Generátor po dosažení limitu už směnu nepřidá.')}
         </p>
         <Field id="pravidla-tym-hodiny" label={t('Pro celý tým (hodin za měsíc)')} hint={t('Prázdné = bez omezení.')}>
-          <Input id="pravidla-tym-hodiny" type="number" inputMode="numeric" min={8} max={400} value={teamMaxHours}
+          <PoleCisla id="pravidla-tym-hodiny" min={8} max={400} value={teamMaxHours}
             onChange={e => setTeamMaxHours(e.target.value)} className="!w-full sm:!w-36" />
         </Field>
       </Card>
@@ -3997,7 +3996,7 @@ function ScheduleRulesManager() {
               <Field id="pravidla-prah" label={t('Dva lidé, když průměrná tržba dne přesáhne ({symbol})', { symbol })}
                 error={prahChyba && prahDotcen ? t('Zadej kladné číslo.') : undefined}
                 hint={trzbyInfo.navrhPrahu ? t('Návrh z vašich tržeb: {castka} — zhruba půlka dnů v týdnu je nad ním.', { castka: money(trzbyInfo.navrhPrahu) }) : t('Pod prahem stačí jeden člověk na celý den.')}>
-                <Input id="pravidla-prah" type="number" inputMode="numeric" min={1} value={prah}
+                <PoleCisla id="pravidla-prah" min={1} value={prah}
                   onChange={e => setPrah(e.target.value)} onBlur={() => setPrahDotcen(true)} className="!w-full sm:!w-44" />
               </Field>
             ) : (
@@ -4066,7 +4065,7 @@ function ScheduleRulesManager() {
                   </Select>
                 </Field>
                 <Field id={`vyjimka-hodiny-${m.id}`} label={t('Hodin za měsíc')} className="w-32">
-                  <Input id={`vyjimka-hodiny-${m.id}`} type="number" inputMode="numeric" min={0} max={400}
+                  <PoleCisla id={`vyjimka-hodiny-${m.id}`} min={0} max={400}
                     value={hourOverrides[m.id] ?? ''} title={t('Prázdné = podle týmu, 0 = bez omezení')}
                     onChange={e => setHourOverrides(o => ({ ...o, [m.id]: e.target.value }))} />
                 </Field>
@@ -4281,7 +4280,7 @@ function EditAvailabilityModal({ member, month, initial, shiftTypes = [], jenCis
             </Select>
           </Field>
           <Field id="dostupnost-max" label={t('Max směn')} hint={t('Prázdné = bez limitu.')}>
-            <Input id="dostupnost-max" type="number" inputMode="numeric" min={1} max={31} value={maxShifts}
+            <PoleCisla id="dostupnost-max" min={1} max={31} value={maxShifts}
               onChange={(e) => setMaxShifts(e.target.value)} />
           </Field>
         </div>

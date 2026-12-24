@@ -8,7 +8,7 @@
 // Komponenta správy: texty česky natvrdo.
 
 import { useState } from 'react';
-import { Button, Field, Input } from '../../ui';
+import { Button, Field, Input, PoleCisla } from '../../ui';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { apiMessage } from '@/lib/api';
 import { normalizujNastaveniPoukazu, MAX_BODU_ZA_NAKUP, MAX_MIN_UTRATA_POUKAZU, type NastaveniPoukazu } from '@/lib/poukazy';
@@ -55,10 +55,10 @@ export function PoukazyDalsiNastaveni({ nastaveni, bezBodu, toast, onUlozeno }: 
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field id="pk-minutrata" label={`Uplatnit od účtu (${symbol})`} hint={`Prázdné = bez podmínky. Nejvýš ${cisloCs(MAX_MIN_UTRATA_POUKAZU)}.`}>
-          <Input id="pk-minutrata" type="number" inputMode="numeric" min={0} max={MAX_MIN_UTRATA_POUKAZU} step={1} value={minUtrata} onChange={e => setMinUtrata(e.target.value)} placeholder="Bez podmínky" />
+          <PoleCisla id="pk-minutrata" min={0} max={MAX_MIN_UTRATA_POUKAZU} step={1} value={minUtrata} onChange={e => setMinUtrata(e.target.value)} placeholder="Bez podmínky" />
         </Field>
         <Field id="pk-body" label={`Bodů za nákup (za 100 ${symbol})`} hint={`Prázdné = žádné body. Nejvýš ${MAX_BODU_ZA_NAKUP}.`}>
-          <Input id="pk-body" type="number" inputMode="numeric" min={0} max={MAX_BODU_ZA_NAKUP} step={1} value={body} onChange={e => setBody(e.target.value)} placeholder="Žádné" />
+          <PoleCisla id="pk-body" min={0} max={MAX_BODU_ZA_NAKUP} step={1} value={body} onChange={e => setBody(e.target.value)} placeholder="Žádné" />
         </Field>
       </div>
       <p className="t-meta">Počítání bodů z uplatněného poukazu nastavíš ve Věrnosti → Body a úrovně → „Kredit a poukaz bez bodů“ (teď {bezBodu ? 'zapnuto' : 'vypnuto'}).</p>

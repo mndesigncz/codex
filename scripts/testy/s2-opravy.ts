@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import type { Testy } from './_testy.ts';
 import { navrhniRozvrh, prvniDenGenerovani, type ClovekGeneratoru, type TypSmeny, type VstupGeneratoru } from '../../lib/rozvrhGenerator.ts';
 
+import { cisloDoPole, cisloZPole, normalizujPsaneCislo, ocistiPsaneCislo, stejneCislo, vadaCisla, zaokrouhliNaMista } from '../../lib/cisloZPole.ts';
+
 const cti = (cesta: string) => readFileSync(new URL(`../../${cesta}`, import.meta.url), 'utf8');
 
 export default function ({ eq, ok }: Testy) {
@@ -59,5 +61,32 @@ export default function ({ eq, ok }: Testy) {
       && /const mizejici = useMemo\(\(\) => \(nahraditOd \? shifts\.filter\(s => s\.date >= nahraditOd\) : \[\]\)/.test(okno));
     ok('N1 okno: směna přidaná v otevřeném návrhu na dnešek nebo minulost jde rovnou do rozvrhu (server by ji z návrhu zahodil)',
       /preview && navrhOd && x\.date >= navrhOd \? pridejDoNavrhu\(x\) : await addShift\(x\)/.test(okno));
+  }
+
+  // ---- N2: číselná pole rozumí čárce i tečce nezávisle na jazyku prohlížeče ----
+  eq('N2: „123,50" je 123.50, ne 12350 — čárka i tečka, mezery tisíců pryč', [
+    normalizujPsaneCislo('123,50'), normalizujPsaneCislo('123.50'), normalizujPsaneCislo('1 234,5'), normalizujPsaneCislo('1\u00a0234,5'), normalizujPsaneCislo('12350'),
+  ], ['123.50', '123.50', '1234.5', '1234.5', '12350']);
+  eq('N2: rozepsané číslo je prázdné nebo číslo před oddělovačem', [normalizujPsaneCislo(''), normalizujPsaneCislo(','), normalizujPsaneCislo('12,'), normalizujPsaneCislo(',5'), normalizujPsaneCislo('-', { zaporne: true })], ['', '', '12', '0.5', '']);
+  eq('N2: jen jeden oddělovač, písmena pryč, minus jen kde se smí', [
+    ocistiPsaneCislo('1,2,3'), ocistiPsaneCislo('12abc'), ocistiPsaneCislo('-5'), ocistiPsaneCislo('-5', { zaporne: true }), ocistiPsaneCislo('−5', { zaporne: true }), ocistiPsaneCislo('1.234,5'),
+  ], ['1,23', '12', '5', '-5', '-5', '1.2345']);
+  eq('N2: číslo z pole', [cisloZPole('123,50'), cisloZPole(''), cisloZPole('abc'), cisloZPole('-3,5'), cisloZPole(7)], [123.5, null, null, -3.5, 7]);
+  eq('N2: celá pole zaokrouhlí zlomek při opuštění (půlka nahoru), peníze na haléře', [zaokrouhliNaMista(123.5), zaokrouhliNaMista(123.49), zaokrouhliNaMista(1.005, 2), zaokrouhliNaMista(-2.5)], [124, 123, 1.01, -3]);
+  eq('N2: pole nepřepíše rozepsaný text, dokud je to totéž číslo', [stejneCislo('1,', '1'), stejneCislo('0,50', 0.5), stejneCislo('', ''), stejneCislo('', 0), stejneCislo('12', '13'), stejneCislo('-', '')], [true, true, true, false, false, true]);
+  eq('N2: do pole s čárkou, v angličtině s tečkou', [cisloDoPole(123.5), cisloDoPole('123.5', false), cisloDoPole(null), cisloDoPole(0)], ['123,5', '123.5', '', '0']);
+  eq('N2: meze jako u type="number" (required, min, max, krok od min)', [
+    vadaCisla('', { required: true }), vadaCisla('', {}), vadaCisla('0', { min: 1 }), vadaCisla('101', { max: 100 }), vadaCisla('1,5', {}), vadaCisla('1,5', { desetinna: 2 }),
+    vadaCisla('30', { min: 15, step: 15 }), vadaCisla('40', { min: 15, step: 15 }), vadaCisla('5', { min: 1, max: 31 }),
+  ], ['chybi', null, 'pod', 'nad', 'krok', null, null, 'krok', null]);
+  {
+    const pole = cti('components/ui/PoleCisla.tsx');
+    ok('N2: PoleCisla je textové pole (ne type="number") a rodiči posílá normalizovanou hodnotu',
+      /type="text"/.test(pole) && !/type="number"\s/.test(pole.replace(/\/\/.*$/gm, '')) && /normalizujPsaneCislo\(novy, volby\)/.test(pole) && /setCustomValidity\(hlaska\)/.test(pole));
+    const uzaverka = cti('components/employee/CashClosing.tsx');
+    ok('N2: uzávěrka zaměstnance nemá jediné pole type="number" (pohyb kasy, tržby, stav kasy, výplaty, počítadlo)',
+      !/<input[^>]*type="number"/.test(uzaverka) && (uzaverka.match(/<PoleCisla\b/g) ?? []).length >= 6);
+    const kontrola = cti('scripts/check-decimal-inputs.mjs');
+    ok('N2: kontrola zakazuje type="number" všude a výjimky jen ubývají', /const VYJIMKY = \{/.test(kontrola) && /pocty\[f\] \?\? 0\) > \(VYJIMKY\[f\] \?\? 0\)/.test(kontrola));
   }
 }

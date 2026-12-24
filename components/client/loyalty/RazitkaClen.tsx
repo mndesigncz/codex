@@ -6,7 +6,7 @@
 // vernost.razitka_upravit; vidět je může každý s vernost.zobrazit.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Field, Input, ListRow, Modal, Segmented, Select, Skeleton, Textarea } from '../../ui';
+import { Button, Field, Input, ListRow, Modal, Segmented, Select, Skeleton, Textarea, PoleCisla } from '../../ui';
 import { useOpravneni } from '../../role/useOpravneni';
 import { apiMessage, okJson } from '@/lib/api';
 import { czCount, type CzNoun } from '@/lib/czech';
@@ -118,7 +118,7 @@ export default function RazitkaClen({ customerId, oznam, onZmena }: { customerId
             </Field>
             <Segmented options={[{ id: 'plus', label: 'Připsat' }, { id: 'minus', label: 'Odebrat' }]} value={upravuji.smer} onChange={v => setUpravuji({ ...upravuji, smer: v as 'plus' | 'minus' })} size="sm" ariaLabel="Připsat nebo odebrat" />
             <Field id="raz-pocet" label="Kolik razítek" hint={upravuji.smer === 'plus' ? 'Obejde denní limit i omezení na dny a hodiny. Plná karta dá odměnu.' : 'Níž než na nulu to nejde; dokončené karty se nevracejí.'}>
-              <Input id="raz-pocet" type="number" inputMode="numeric" min={1} max={50} className="!w-28" value={upravuji.pocet} onChange={e => setUpravuji({ ...upravuji, pocet: e.target.value })} autoFocus />
+              <PoleCisla id="raz-pocet" min={1} max={50} className="!w-28" value={upravuji.pocet} onChange={e => setUpravuji({ ...upravuji, pocet: e.target.value })} autoFocus />
             </Field>
             <Field id="raz-duvod" label="Proč" hint="Povinné. Uvidíš to v deníku člena a v historii změn.">
               <Textarea id="raz-duvod" rows={2} maxLength={200} value={upravuji.duvod} onChange={e => setUpravuji({ ...upravuji, duvod: e.target.value })} placeholder="Třeba: razítko chybělo na účtence" />

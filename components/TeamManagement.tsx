@@ -26,7 +26,7 @@ import KioskSettings from './KioskSettings';
 import EmployeeProfile from './employer/EmployeeProfile';
 import ShareSettings from './employer/ShareSettings';
 import { usePersonProfile } from './employer/ProfileLinkProvider';
-import { Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, ObdobiLista, Rada, SearchField, Segmented, Select, Skeleton, SwitchRow, Textarea, Toast, type MenuItem } from './ui';
+import { Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, ObdobiLista, Rada, SearchField, Segmented, Select, Skeleton, SwitchRow, Textarea, Toast, type MenuItem, PoleCisla } from './ui';
 import { Icon } from './Icons';
 import { PlochaWidgetu } from './widgety/PlochaWidgetu';
 import { obnovDataWidgetu, useDataWidgetu } from './widgety/useDataWidgetu';
@@ -741,7 +741,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
             <span className="block text-xs text-black/45 mt-0.5 text-pretty">{t('Kolik hotovosti má v kase zůstat pro další směnu. Uzávěrka pak sama spočítá, kolik odložit ven.')}</span>
           </label>
           <div className="flex items-center gap-2">
-            <Input id="tym-kasa" type="number" inputMode="numeric" min={0} placeholder="nenastaveno" className="!w-32 text-right tabular-nums"
+            <PoleCisla id="tym-kasa" min={0} placeholder="nenastaveno" className="!w-32 text-right tabular-nums"
               value={kasa ?? (team.drawer_float != null ? String(team.drawer_float) : '')} onChange={e => setKasa(e.target.value)} />
             <span className="t-meta">{symbol}</span>
             {kasa !== null && (

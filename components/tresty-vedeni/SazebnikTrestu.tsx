@@ -14,7 +14,7 @@ import {
 } from '@/lib/tresty';
 import { apiMessage, okJson } from '@/lib/api';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
-import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Skeleton, Switch, Textarea, Toast } from '../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Skeleton, Switch, Textarea, Toast, PoleCisla } from '../ui';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { obnovTresty, useSazebnik } from './data';
 import { prelozHlaskuTrestu } from './hlasky';
@@ -82,12 +82,12 @@ export function DruhTrestuOkno({ polozka, onClose, onHotovo }: {
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field id="druh-body" label={t('Body dolů')} hint={t('0–{max}', { max: MAX_BODU })}>
-            <Input id="druh-body" type="number" inputMode="numeric" min={0} max={MAX_BODU} step={1} value={body}
+            <PoleCisla id="druh-body" min={0} max={MAX_BODU} step={1} value={body}
               onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
           </Field>
           <Field id="druh-kraceni" label={t('Krácení prémie')} hint={t('Nepovinné; jen z prémie.')}>
             <div className="relative">
-              <Input id="druh-kraceni" type="number" inputMode="numeric" min={0} max={MAX_KRACENI} step={1} value={kraceni}
+              <PoleCisla id="druh-kraceni" min={0} max={MAX_KRACENI} step={1} value={kraceni}
                 onChange={e => setKraceni(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>

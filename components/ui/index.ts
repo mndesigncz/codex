@@ -11,6 +11,7 @@ export { Skeleton, PageSkeleton } from './Skeleton';
 export { Avatar } from './Avatar';
 export { Card, Well } from './Card';
 export { Field, Label, Input, Select, Textarea } from './Field';
+export { PoleCisla, type PoleCislaProps } from './PoleCisla';
 export { Chip, type ChipTone } from './Chip';
 export { ListRow } from './ListRow';
 export { Stat, StatRow } from './Stat';

@@ -6,7 +6,7 @@
 // (pozastavená, archiv) se mění v seznamu kartiček.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, Chip, Field, Input, ListRow, Modal, Segmented, SwitchRow, Textarea, Well } from '../../ui';
+import { Button, Card, Chip, Field, Input, ListRow, Modal, Segmented, SwitchRow, Textarea, Well, PoleCisla } from '../../ui';
 import { Icon, type IconName } from '../../Icons';
 import { useSymbol } from '../../CurrencyProvider';
 import { okJson } from '@/lib/api';
@@ -226,7 +226,7 @@ export default function KampanEditor({ form, onChange, onZpet, onUlozit, busy, c
                 <Input id="sc-name" value={f.name} onChange={e => set({ name: e.target.value })} placeholder="10 + 1 dýmka zdarma" maxLength={120} autoComplete="off" />
               </Field>
               <Field id="sc-req" label="Razítek do odměny" hint="1 až 50.">
-                <Input id="sc-req" type="number" inputMode="numeric" min={1} max={50} value={f.requiredStamps} onChange={e => set({ requiredStamps: num(e.target.value, 1, 50) })} />
+                <PoleCisla id="sc-req" min={1} max={50} value={f.requiredStamps} onChange={e => set({ requiredStamps: num(e.target.value, 1, 50) })} />
               </Field>
             </div>
             <Field id="sc-desc" label="Popis pro hosta" hint={`Krátká věta pod názvem karty. Zbývá ${200 - f.description.length} znaků.`}>
@@ -255,7 +255,7 @@ export default function KampanEditor({ form, onChange, onZpet, onUlozit, busy, c
             {f.ruleType === 'min_value' && (
               <div className="space-y-3">
                 <Field id="sc-min" label={`Útrata od (${symbol})`} hint="Razítko za účtenku aspoň na tuhle částku.">
-                  <Input id="sc-min" type="number" inputMode="numeric" min={1} max={1000000} className="!w-36" value={f.minValue} onChange={e => set({ minValue: e.target.value })} placeholder="300" />
+                  <PoleCisla id="sc-min" min={1} max={1000000} className="!w-36" value={f.minValue} onChange={e => set({ minValue: e.target.value })} placeholder="300" />
                 </Field>
                 <ul className="list">
                   <SwitchRow title={`Razítko za každý násobek částky (600 ${symbol} = 2 razítka)`} checked={f.minValueMultiple} onChange={v => set({ minValueMultiple: v })} />
@@ -283,7 +283,7 @@ export default function KampanEditor({ form, onChange, onZpet, onUlozit, busy, c
             <VyberPolozek id="sc-rew-items" items={polozky} value={f.rewardItems} onChange={v => set({ rewardItems: v })} label="Položky odměny (volitelné)"
               hint="Vypíšou se na kuponu a na kartě hosta, ať obsluha ví, co vydat." />
             <Field id="sc-red" label="Dní na uplatnění odměny" hint="0 = bez omezení. Po lhůtě kupon propadne.">
-              <Input id="sc-red" type="number" inputMode="numeric" min={0} max={365} className="!w-28" value={f.daysToRedeem} onChange={e => set({ daysToRedeem: num(e.target.value, 0, 365) })} />
+              <PoleCisla id="sc-red" min={0} max={365} className="!w-28" value={f.daysToRedeem} onChange={e => set({ daysToRedeem: num(e.target.value, 0, 365) })} />
             </Field>
           </section>
 
@@ -291,13 +291,13 @@ export default function KampanEditor({ form, onChange, onZpet, onUlozit, busy, c
             <h3 id="sc-h-limity" className="t-label">Limity</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Field id="sc-fin" label="Dní na nasbírání" hint="Od prvního razítka karty. 0 = bez omezení.">
-                <Input id="sc-fin" type="number" inputMode="numeric" min={0} max={365} value={f.daysToFinish} onChange={e => set({ daysToFinish: num(e.target.value, 0, 365) })} />
+                <PoleCisla id="sc-fin" min={0} max={365} value={f.daysToFinish} onChange={e => set({ daysToFinish: num(e.target.value, 0, 365) })} />
               </Field>
               <Field id="sc-max" label="Karet na hosta" hint="Kolik karet smí dokončit. 0 = bez omezení.">
-                <Input id="sc-max" type="number" inputMode="numeric" min={0} max={1000} value={f.maxCompletions} onChange={e => set({ maxCompletions: num(e.target.value, 0, 1000) })} />
+                <PoleCisla id="sc-max" min={0} max={1000} value={f.maxCompletions} onChange={e => set({ maxCompletions: num(e.target.value, 0, 1000) })} />
               </Field>
               <Field id="sc-cap" label="Razítek za den" hint="Nejvýš na hosta za den. 0 = bez omezení.">
-                <Input id="sc-cap" type="number" inputMode="numeric" min={0} max={50} value={f.dailyCap} onChange={e => set({ dailyCap: num(e.target.value, 0, 50) })} />
+                <PoleCisla id="sc-cap" min={0} max={50} value={f.dailyCap} onChange={e => set({ dailyCap: num(e.target.value, 0, 50) })} />
               </Field>
             </div>
             <div>
