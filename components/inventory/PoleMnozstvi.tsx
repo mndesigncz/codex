@@ -53,7 +53,12 @@ export default function PoleMnozstvi({
   const t = useT('sklad');
   const j = String(jednotka ?? '').trim();
   // Odsazení textu podle délky jednotky, ať číslo nepodjíždí pod sufix.
-  const odsazeni = !j ? '' : j.length <= 2 ? '!pr-9' : j.length <= 4 ? '!pr-12' : j.length <= 7 ? '!pr-16' : '!pr-20';
+  const odsazeni = !j || krok ? '' : j.length <= 2 ? '!pr-9' : j.length <= 4 ? '!pr-12' : j.length <= 7 ? '!pr-16' : '!pr-20';
+  // Mezi − a + je místa málo: přednost má ČÍSLO („1 250“), jednotka dostane jen zbytek a zkrátí se.
+  // Pevné odsazení 16 + 36 tu ve Skladu zaměstnance na 390 px nechalo číslu 4 px (24. 12. 2026).
+  const [znak, cislo] = velikost === 'lg' ? [0.54, 4] : [0.46, 3.5];
+  const sirkaJ = krok && j ? `max(0px, min(${(j.length * znak + 0.1).toFixed(2)}rem, calc(100% - ${cislo + 1.25}rem)))` : undefined;
+  const stylPole = krok ? { paddingLeft: '0.5rem', paddingRight: sirkaJ ? `calc(${sirkaJ} + 0.75rem)` : '0.5rem' } : undefined;
   const align = zarovnat ?? (krok ? 'center' : 'right');
   // Krokovač = jedna řada jedné výšky (P7): pole i ± mají 52 (lg) nebo 44 (md) — dřív pole 52/48
   // a tlačítka 44/36 vedle sebe. Bez kroku pole drží výšku z kontextu (.field 44, v okně 52).
@@ -72,10 +77,11 @@ export default function PoleMnozstvi({
         placeholder={placeholder}
         disabled={disabled}
         autoFocus={autoFocus}
+        style={stylPole}
         className={`field tabular-nums ${odsazeni} ${vyska} ${align === 'center' ? 'text-center' : align === 'left' ? 'text-left' : 'text-right'}`}
       />
       {j && (
-        <span aria-hidden className={`absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-black/55 max-w-[5.5rem] truncate ${velikost === 'lg' ? 'text-sm' : 'text-xs'}`}>
+        <span aria-hidden title={j} style={sirkaJ ? { maxWidth: sirkaJ } : undefined} className={`absolute ${krok ? 'right-2' : 'right-3'} top-1/2 -translate-y-1/2 pointer-events-none text-black/55 max-w-[5.5rem] truncate ${velikost === 'lg' ? 'text-sm' : 'text-xs'}`}>
           {j}
         </span>
       )}

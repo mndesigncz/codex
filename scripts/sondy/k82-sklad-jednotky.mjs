@@ -222,6 +222,67 @@ const otevriMenuPolozky = async (p, nazev) => {
 }
 
 // ---------------------------------------------------------------------------
+// Krokovač − pole +: číslo je celé vidět i s dlouhou jednotkou (24. 12. 2026 mu na 390 px zbyly 4 px)
+// ---------------------------------------------------------------------------
+/** O kolik px se hodnota nevejde do pole (0 = celá vidět); šířku textu měří písmem pole. */
+const useknuto = (pole) => pole.evaluate(el => {
+  const cs = getComputedStyle(el), g = document.createElement('canvas').getContext('2d');
+  g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return Math.max(0, Math.ceil(g.measureText(el.value).width - (el.getBoundingClientRect().width - parseFloat(cs.borderLeftWidth) * 2 - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))));
+});
+for (const w of [320, 390, 1280]) for (const jednotka of ['l', 'balení', 'přepravka']) {
+  const spolecne = podvrh();
+  const dalsi = (req, json, stav) => {
+    const path = new URL(req.url()).pathname;
+    if (req.method() === 'GET' && path === '/api/inventory') return json(inventory().map(i => ({ ...i, unit: jednotka })));
+    if (req.method() === 'GET' && path === '/api/stocktake') { const s = nacti('k69-b3-stocktake'); s.open.data.forEach(r => { r.unit = jednotka; }); return json(s); }
+    return spolecne(req, json, stav);
+  };
+  const spatne = [];
+  const zkus = async (pole, kde) => {
+    for (const h of ['0,75', '14', '1 250']) { await pole.fill(h); const o = await useknuto(pole); if (o > 0) spatne.push(`${kde} „${h}“ chybí ${o} px`); }
+  };
+  const zam = await kontext({ role: 'employee', fix: FIX_ZAM, viewport: { width: w, height: 844 }, mobil: w < 600, dalsi });
+  await otevri(zam.p, ZAMESTNANEC, 'zamestnanec.sklad');
+  await zkus(widgetLi(zam.p, 'nastroj').getByLabel(/^Množství — Mléko plnotučné/), 'Sklad zaměstnance');
+  tvrdi(`K1 ${w} „${jednotka}“: Sklad nic nepřetéká`, (await preteceni(zam.p)).length === 0, (await preteceni(zam.p)).join(' | '));
+  await zam.ctx.close();
+  const ved = await kontext({ fix: FIX_VEDENI, viewport: { width: w, height: 844 }, mobil: w < 600, dalsi });
+  await otevri(ved.p, VEDENI, 'vedeni.sklad');
+  await ved.p.locator('[data-sklad-zalozky]').first().getByRole('tab', { name: 'Inventura' }).click();
+  const pocty = ved.p.locator('input[id^="inv-c-"]').first();
+  await pocty.waitFor({ timeout: 8000 });
+  await zkus(pocty, 'Inventura');
+  await ved.ctx.close();
+  tvrdi(`K1 ${w} „${jednotka}“: číslo v krokovači je celé vidět`, spatne.length === 0, spatne.join(' | '));
+}
+
+// ---------------------------------------------------------------------------
+// Hromadná úprava: číselná pole mají jednotku; různé jednotky vypíše věta
+// ---------------------------------------------------------------------------
+{
+  const { ctx, p } = await kontext({ fix: FIX_VEDENI, viewport: { width: 390, height: 844 }, mobil: true, dalsi: podvrh() });
+  const vyber = async (...nazvy) => {
+    await otevri(p, VEDENI, 'vedeni.sklad');
+    await p.getByRole('button', { name: /^(Další akce|Více)/ }).first().click();
+    await p.getByRole('menuitem', { name: /^Vybrat víc položek/ }).first().click();
+    for (const n of nazvy) await p.getByRole('checkbox', { name: `Vybrat ${n}` }).click();
+    await p.getByRole('button', { name: 'Upravit', exact: true }).first().click();
+    const okno = p.getByRole('dialog', { name: 'Hromadná úprava' });
+    await okno.getByRole('checkbox', { name: 'Upozornit při' }).check();
+    return okno;
+  };
+  let okno = await vyber('Mléko plnotučné');
+  tvrdi('H1: jedna jednotka stojí přímo v poli', await sufix(okno.locator('#sklad-hromadne-minQuantity')) === 'l');
+  await okno.getByRole('checkbox', { name: /^Cena/ }).check();
+  tvrdi('H1: cena má měnu', await sufix(okno.locator('#sklad-hromadne-unitCost')) === 'Kč');
+  await p.screenshot({ path: OUT + 'k82-hromadna-390.png' });
+  okno = await vyber('Mléko plnotučné', 'Cukr třtinový');
+  tvrdi('H1: různé jednotky vypíše věta pod polem', /Každá položka ve své jednotce: (l, kg|kg, l)\./.test(await okno.innerText()), (await okno.innerText()).slice(0, 300));
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
 // Struktura: záložky oběma směry, proklik z receptury na položku
 // ---------------------------------------------------------------------------
 {

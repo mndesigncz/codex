@@ -411,9 +411,9 @@ export default function StocktakeModal({ smiZahajit, smiDokoncit, smiZtraty, onC
                             ariaLabel={t('Spočítáno — {nazev} ({jednotka})', { nazev: r.name, jednotka: r.unit })}
                             invalid={!!chybaPocet} placeholder="—" className="flex-1 min-w-0"
                           />
-                          <Button variant={sediCele ? 'primary' : 'secondary'} size="lg" icon="check" aria-pressed={sediCele} className="shrink-0 !px-5"
+                          <Button variant={sediCele ? 'primary' : 'secondary'} size="lg" icon="check" aria-pressed={sediCele} className="shrink-0 !px-5 max-[359px]:!px-0 max-[359px]:!w-[3.25rem]"
                             aria-label={t('Sedí s evidencí — {nazev}', { nazev: r.name })} onClick={() => sedi(r)}>
-                            {t('Sedí')}
+                            <span className="max-[359px]:sr-only">{t('Sedí')}</span>
                           </Button>
                         </div>
                         {chybaPocet && (
