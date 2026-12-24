@@ -43,11 +43,14 @@ export function DiscardGuard({ guard, what }: {
         className="modal-sheet w-full max-w-[19rem] rounded-3xl p-5 text-center">
         <p className="t-card">{t('Zahodit rozepsané?')}</p>
         <p className="t-meta mt-1 text-pretty">{what ? t(what) : t('Co jsi rozepsal, se neuloží.')}</p>
-        <div className="mt-4 flex flex-col-reverse sm:flex-row gap-2">
+        {/* Na telefonu pod sebou: `flex-1` (basis 0) ve SLOUPCI přebije výšku .btn a tlačítka
+            se smrskla na výšku textu, 14 px těsně nad sebou (N5) — rozepsaná práce se pak
+            zahodila omylem. Díl se roztahuje jen v řadě; výška je vždy aspoň 44 px. */}
+        <div className="mt-4 flex flex-col-reverse sm:flex-row gap-2" data-discard-akce>
           <button type="button" onClick={guard.discard}
-            className="btn btn-ghost flex-1 text-[color:var(--bad)]">{t('Zahodit')}</button>
+            className="btn btn-ghost w-full min-h-11 sm:w-auto sm:flex-1 text-[color:var(--bad)]">{t('Zahodit')}</button>
           <button type="button" ref={backRef} onClick={keep}
-            className="btn btn-primary flex-1">{t('Zpět k úpravám')}</button>
+            className="btn btn-primary w-full min-h-11 sm:w-auto sm:flex-1">{t('Zpět k úpravám')}</button>
         </div>
       </div>
     </div>
