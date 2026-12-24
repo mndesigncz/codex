@@ -747,7 +747,7 @@ function RecipeEditor({ draft, items, itemById, setIng, setDraft, save, saving, 
                       {/* Bez velikosti balení se cena bere za kus (lib/recipeCost) — pak se „cenu nespočítám" netvrdí (N77). */}
                       {num(ing.amount) > 0 && (y?.portions != null
                         ? <span>{t('Z balení ({velikost}) vyjde', { velikost: `${Number(baleniPolozky(item).packageSize).toLocaleString(LOCALE_PRO_JAZYK[jazyk])} ${jednotkaPolozky(item)}` })} <b className="font-semibold text-[#16181A] tabular-nums">{y.portions}×</b></span>
-                        : y?.perPortion == null && <span className="text-wait-ink">{t('Chybí velikost balení — porce ani cenu nespočítám.')}</span>)}
+                        : <span className="text-wait-ink">{y?.perPortion == null ? t('Chybí velikost balení — porce ani cenu nespočítám.') : t('Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.')}</span>)}
                       {y?.perPortion != null && <span>{t('· surovina za porci')} <b className="font-semibold text-[#16181A] tabular-nums">{cena(y.perPortion)}</b></span>}
                       {num(ing.amount) > 0 && y?.perPortion == null && !(Number(item.unitCost) > 0) && <span className="text-wait-ink">{t('· chybí cena za balení')}</span>}
                       {smiUpravit && (

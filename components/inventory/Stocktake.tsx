@@ -319,15 +319,15 @@ export default function StocktakeModal({ smiZahajit, smiDokoncit, smiZtraty, onC
                     {smiZahajit && (
                       confirmCancel ? (
                         <>
-                          <Button variant="secondary" size="sm" onClick={() => setConfirmCancel(false)}>{t('Nechat běžet')}</Button>
-                          <Button variant="danger-solid" size="sm" onClick={cancel}>{t('Zahodit napočítané')}</Button>
+                          <Button variant="secondary" size="sm" className="tap-target" onClick={() => setConfirmCancel(false)}>{t('Nechat běžet')}</Button>
+                          <Button variant="danger-solid" size="sm" className="tap-target" onClick={cancel}>{t('Zahodit napočítané')}</Button>
                         </>
                       ) : (
-                        <Button variant="danger" size="sm" onClick={() => { setConfirmDone(false); setConfirmCancel(true); }}>{t('Zrušit inventuru')}</Button>
+                        <Button variant="danger" size="sm" className="tap-target" onClick={() => { setConfirmDone(false); setConfirmCancel(true); }}>{t('Zrušit inventuru')}</Button>
                       )
                     )}
                     {smiDokoncit && !confirmCancel && (
-                      <Button variant="primary" size="sm" disabled={countedN === 0 || neplatnych > 0} onClick={otevritSouhrn}>
+                      <Button variant="primary" size="sm" className="tap-target" disabled={countedN === 0 || neplatnych > 0} onClick={otevritSouhrn}>
                         {t('Dokončit a zapsat')}
                       </Button>
                     )}
@@ -353,12 +353,12 @@ export default function StocktakeModal({ smiZahajit, smiDokoncit, smiZtraty, onC
                 {kategorieSeznam.length > 1 && (
                   <>
                     <button type="button" aria-pressed={kategorie === undefined} onClick={() => setKategorie(undefined)}
-                      className={`filter-pill tap-target-sm ${kategorie === undefined ? 'seg-on' : 'seg-off glass'}`}>
+                      className={`filter-pill tap-target ${kategorie === undefined ? 'seg-on' : 'seg-off glass'}`}>
                       {t('Vše')}<span className={`ml-1 tabular-nums ${kategorie === undefined ? 'text-white/60' : 'text-black/45'}`}>{celkem}</span>
                     </button>
                     {kategorieSeznam.map(k => (
                       <button key={k ?? '∅'} type="button" aria-pressed={kategorie === k} onClick={() => setKategorie(kategorie === k ? undefined : k)}
-                        className={`filter-pill tap-target-sm max-w-full ${kategorie === k ? 'seg-on' : 'seg-off glass'}`}>
+                        className={`filter-pill tap-target max-w-full ${kategorie === k ? 'seg-on' : 'seg-off glass'}`}>
                         <span className="truncate">{k ?? t('Bez kategorie')}</span>
                         <span className={`ml-1 tabular-nums ${kategorie === k ? 'text-white/60' : 'text-black/45'}`}>{pocetVKategorii(k)}</span>
                       </button>
@@ -367,7 +367,7 @@ export default function StocktakeModal({ smiZahajit, smiDokoncit, smiZtraty, onC
                 )}
                 {countedN > 0 && countedN < celkem && (
                   <button type="button" aria-pressed={jenNespocitane} onClick={() => setJenNespocitane(v => !v)}
-                    className={`filter-pill tap-target-sm ${jenNespocitane ? 'seg-on' : 'seg-off glass'}`}>
+                    className={`filter-pill tap-target ${jenNespocitane ? 'seg-on' : 'seg-off glass'}`}>
                     {t('Jen nespočítané')}<span className={`ml-1 tabular-nums ${jenNespocitane ? 'text-white/60' : 'text-black/45'}`}>{celkem - countedN}</span>
                   </button>
                 )}

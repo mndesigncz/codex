@@ -1209,7 +1209,8 @@ function Vymeny({ velikost, nahled }: WidgetProps) {
       };
       case 'beru': return {
         lead: <Avatar emoji={o.offeredByAvatar} size="sm" />,
-        meta: t('Bereš si od {od} — čeká na vedení', { od }),
+        // N96: jméno v 1. pádu („Bereš si od Adam Beneš" se neskloňovalo).
+        meta: t('Nabízí {od} — bereš si ji, čeká na vedení', { od }),
         right: <Chip tone="wait" size="sm">{t('Ke schválení')}</Chip>,
       };
       default: return {

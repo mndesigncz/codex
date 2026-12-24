@@ -335,5 +335,6 @@
   "Vyber surovinu, nebo řádek odeber.": "Vyber surovinu alebo riadok odober.",
   "Nejvýš {n}.": "Najviac {n}.",
   "Množství musí být číslo větší než nula.": "Množstvo musí byť číslo väčšie ako nula.",
-  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Doplň množstvo pri surovine {nazev} (číslo väčšie ako nula), alebo ju odober. Dovtedy sa receptúra neukladá."
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Doplň množstvo pri surovine {nazev} (číslo väčšie ako nula), alebo ju odober. Dovtedy sa receptúra neukladá.",
+  "Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.": "Chýba veľkosť balenia — koľko porcií z neho vyjde, nespočítam."
 }

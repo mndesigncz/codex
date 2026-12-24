@@ -21,6 +21,7 @@
 import React, { useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useJazyk, useT } from '@/lib/i18n/client';
+import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import { cisloDoPole, cisloZPole, hodnotaProRodice, ocistiPsaneCislo, rozeberPsaneCislo, textDrziHodnotu, textZRodice, vadaCisla, zaokrouhliNaMista } from '@/lib/cisloZPole';
 import { HlaskaPoleKontext } from './Field';
 
@@ -79,11 +80,13 @@ export const PoleCisla = React.forwardRef<HTMLInputElement, PoleCislaProps>(func
   const vada = vadaCisla(zobrazeno, { required, min, max, step, desetinna, carka });
   // Minus v poli, kam záporné číslo nepatří: neztrácí se potichu (N69), pole to řekne.
   const zakazanyMinus = vada === 'pod' && min != null && min >= 0 && (cisloZPole(zobrazeno, volby) ?? 0) < 0;
+  // Mez v hlášce s oddělovačem tisíců („Nejvýš 1 000 000.", N92) — v poli samotném se tisíce nepíšou.
+  const mez = (n: number | null | undefined) => (n == null ? '' : new Intl.NumberFormat(LOCALE_PRO_JAZYK[jazyk], { maximumFractionDigits: 6 }).format(n));
   const hlaska = vada === 'chybi' ? t('Vyplň číslo.')
     : vada === 'nejasne' ? t('„{co}“ jde číst dvojím způsobem. Napiš číslo bez oddělovače tisíců, třeba 1250,5.', { co: zobrazeno })
     : zakazanyMinus ? t('Záporné číslo sem nepatří.')
-    : vada === 'pod' ? t('Nejméně {n}.', { n: cisloDoPole(min, carka) })
-    : vada === 'nad' ? t('Nejvýš {n}.', { n: cisloDoPole(max, carka) })
+    : vada === 'pod' ? t('Nejméně {n}.', { n: mez(min) })
+    : vada === 'nad' ? t('Nejvýš {n}.', { n: mez(max) })
     : vada === 'krok' ? (step != null && step !== 1 ? t('Číslo po {n}.', { n: cisloDoPole(step, carka) }) : t('Jen celé číslo.'))
     : '';
   useEffect(() => { el.current?.setCustomValidity(hlaska); }, [hlaska]);

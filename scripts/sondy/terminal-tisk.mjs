@@ -136,7 +136,11 @@ async function tok({ sirka, vyska, mobil }) {
     await p.waitForFunction(() => /Ukázka/.test(document.getElementById('uct-email-stav')?.innerText ?? '') && !document.getElementById('uct-email')?.value);
   }
   const hlaska = await stav.innerText();
-  tvrdi(`P3 ${v}: ukázka přizná, že neposílá, a adresu ukáže zamaskovanou`, /Ukázka/.test(hlaska) && /j•+@example\.com/.test(hlaska) && !hlaska.includes('jana.novakova'), hlaska);
+  // Kolo 4 (N81): hláška ukazuje CELOU adresu, jak ji obsluha napsala — z masky „j•••@example.com" překlep poznat nešel
+  // a pole se po odeslání vyprázdní. Maska zůstává tam, kde se něco ukládá (audit, odpověď serveru).
+  tvrdi(`P3 ${v}: ukázka přizná, že neposílá, a ukáže adresu, na kterou by účtenka šla`, /Ukázka/.test(hlaska) && hlaska.includes('jana.novakova@example.com') && !/•/.test(hlaska), hlaska);
+  tvrdi(`P3 ${v}: pole e-mailu má aspoň 240 px (na telefonu celou šířku) a hláška nepřetéká`, (await pole.evaluate(el => el.getBoundingClientRect().width)) >= 240
+    && await stav.evaluate(el => el.scrollWidth <= el.clientWidth + 1) && await bezPosuvu(p), String(await pole.evaluate(el => Math.round(el.getBoundingClientRect().width))));
   await foto(p, `email-${sirka}`);
   await pole.fill('jana.novakova@example.com');
   await poslat.click();

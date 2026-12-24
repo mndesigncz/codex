@@ -335,5 +335,6 @@
   "Vyber surovinu, nebo řádek odeber.": "Choose an ingredient or remove the row.",
   "Nejvýš {n}.": "At most {n}.",
   "Množství musí být číslo větší než nula.": "The amount must be a number greater than zero.",
-  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Enter the amount for {nazev} (a number greater than zero) or remove it. Until then the recipe is not saved."
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Enter the amount for {nazev} (a number greater than zero) or remove it. Until then the recipe is not saved.",
+  "Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.": "Package size is missing — I can't work out how many portions it yields."
 }

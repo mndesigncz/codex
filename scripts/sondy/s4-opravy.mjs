@@ -8,6 +8,7 @@
 //  N68 řádek skladu na telefonu: aria-expanded, množství je pole a zapsaná hodnota odejde
 //  N25 filtr, který se vejde s užším odsazením, se neposouvá a první položka není zeslabená
 //  Terminál: storno odeslané položky odejde hned, „Vrátit zpět" pošle void: false
+//  N77 (nalezy-4.md) receptura: neplatné množství uložení zastaví, prázdná receptura se neposílá; N82 čárka v množství
 import { browser, tvrdi, konec, BASE, OUT, dokud } from './k68-spolecne.mjs';
 
 const b = await browser();
@@ -174,6 +175,44 @@ for (const [w, h] of [[1024, 768], [768, 1024]]) {
     || /2×/.test(await panel.getByRole('button', { name: /^Karkade/ }).first().innerText().catch(() => '')), 2500), await panel.innerText().then(x => x.replace(/\s+/g, ' ').slice(0, 200)));
   await p.screenshot({ path: OUT + 's4-terminal-vratit.png' });
   tvrdi('Terminál: bez chyb v konzoli', chyby.length === 0, chyby.slice(0, 2).join(' | '));
+  await ctx.close();
+}
+
+// N77, N82) Receptura: neplatné množství uložení zastaví s označeným polem; poslední surovina recepturu nesmaže.
+for (const w of [1280, 390]) {
+  const { ctx, p, chyby } = await demo('/demo?scena=sklad&role=vedeni', { w, h: w < 700 ? 844 : 900 });
+  await p.getByRole('tab', { name: 'Receptury' }).or(p.getByRole('link', { name: 'Receptury' })).or(p.getByRole('button', { name: 'Receptury', exact: true })).first().click();
+  await p.getByText('Cappuccino').first().click();
+  const pole = p.locator('[data-mnozstvi-suroviny]');
+  await pole.first().waitFor({ timeout: 10000 });
+  tvrdi(`N82 (${w}): množství suroviny je v editoru s desetinnou čárkou`, (await pole.evaluateAll(els => els.map(e => e.value))).every(x => !x.includes('.')), JSON.stringify(await pole.evaluateAll(els => els.map(e => e.value))));
+  const ulozit = p.getByRole('button', { name: 'Uložit recepturu' });
+  for (const zapis of ['abc', '-5', '0', '']) {
+    await pole.first().fill(zapis);
+    await p.evaluate(() => { window.__poslano = []; });
+    await ulozit.click();
+    await p.waitForTimeout(400);
+    const s = await p.evaluate(() => ({ invalid: document.querySelector('[data-mnozstvi-suroviny]')?.getAttribute('aria-invalid'), fokus: document.activeElement?.hasAttribute('data-mnozstvi-suroviny') === true,
+      hlaska: document.querySelector('[data-vada-suroviny] [data-chyba-suroviny]')?.textContent ?? '', editor: document.querySelectorAll('[data-mnozstvi-suroviny]').length, toast: /Receptura (uložena|smazána)/.test(document.body.innerText) }));
+    tvrdi(`N77 (${w}): množství „${zapis}" uložení zastaví — nic neodejde, pole je označené, má fokus a řekne proč`,
+      (await poslano(p, '/api/pos/products')).length === 0 && s.invalid === 'true' && s.fokus && s.hlaska.length > 5 && s.editor === 2 && !s.toast, JSON.stringify(s));
+  }
+  await p.locator('h2').first().click().catch(() => {});
+  tvrdi(`N77 (${w}): vadné pole má i po opuštění červený rámeček`, await pole.first().evaluate(el => { el.blur(); const c = getComputedStyle(el).borderColor.match(/\d+/g).map(Number); return c[0] > 120 && c[1] < 80 && c[2] < 80; }));
+  await p.screenshot({ path: OUT + `s4-receptura-vada-${w}.png` });
+  while (await p.getByRole('button', { name: /^Odebrat surovinu/ }).count() > 0) await p.getByRole('button', { name: /^Odebrat surovinu/ }).first().click();
+  await p.evaluate(() => { window.__poslano = []; });
+  await ulozit.click();
+  await p.waitForTimeout(400);
+  tvrdi(`N77 (${w}): uložení receptury bez surovin nic nepošle a řekne, že smazat jde jen tlačítkem`, (await poslano(p, '/api/pos/products')).length === 0
+    && /Smazat recepturu/.test(await p.locator('.note-danger').first().innerText().catch(() => '')) && !/Receptura smazána/.test(await p.locator('body').innerText()));
+  await p.getByRole('button', { name: 'Další surovina' }).click();
+  await p.locator('select').filter({ hasText: 'Vyber ze skladu' }).first().selectOption({ index: 1 });
+  await pole.first().fill('18,5');
+  await ulozit.click();
+  tvrdi(`N77 (${w}): platná receptura se uloží (jedna surovina s kladným množstvím)`, await dokud(async () => { const x = await poslano(p, '/api/pos/products'); return x.length === 1 && x[0].telo?.ingredients?.length === 1 && x[0].telo.ingredients[0].amount > 0; }, 3000),
+    JSON.stringify((await poslano(p, '/api/pos/products')).map(x => x.telo?.ingredients)));
+  tvrdi(`N77 (${w}): bez chyb v konzoli a bez vodorovného posunu`, chyby.length === 0 && await bezPreteceni(p), chyby.slice(0, 2).join(' | '));
   await ctx.close();
 }
 

@@ -167,7 +167,10 @@ export function stylTisku(sirka: SirkaTisku): string {
 .mgr-tisk th:first-child, .mgr-tisk td:first-child { text-align: left; padding-left: 0; }
 .mgr-tisk ${sirka === '58' ? '.dph-tab' : sirka === '80' ? '.dph-tab.siroka, .mgr-tisk .dph-rad:not(.siroka)' : '.dph-rad'} { display: none; }
 .mgr-tisk .kod { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; overflow-wrap: anywhere; word-break: break-all; }
-.mgr-tisk .pata { margin-top: 3mm; white-space: pre-line; overflow-wrap: anywhere; }
+.mgr-tisk .pata { margin-top: 3mm; white-space: pre-line; overflow-wrap: anywhere; break-inside: avoid; page-break-inside: avoid; orphans: 3; widows: 3; }
+/* N89: součty, platby a rozpis DPH se na listu A4 a A5 nedělí řádek po řádku přes stránku. */
+.mgr-tisk .rad, .mgr-tisk table { break-inside: avoid; page-break-inside: avoid; }
+.mgr-tisk .cara, .mgr-tisk .plna { break-after: avoid; page-break-after: avoid; }
 .mgr-tisk .maly { font-size: 0.85em; }
 /* Bon pro stanici: čte se z metru od linky, proto velké písmo a silné čáry. */
 .mgr-tisk .bon { break-inside: avoid; page-break-inside: avoid; }

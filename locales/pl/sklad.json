@@ -335,5 +335,6 @@
   "Vyber surovinu, nebo řádek odeber.": "Wybierz składnik albo usuń wiersz.",
   "Nejvýš {n}.": "Najwyżej {n}.",
   "Množství musí být číslo větší než nula.": "Ilość musi być liczbą większą od zera.",
-  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Uzupełnij ilość składnika {nazev} (liczba większa od zera) albo go usuń. Do tego czasu receptura się nie zapisuje."
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Uzupełnij ilość składnika {nazev} (liczba większa od zera) albo go usuń. Do tego czasu receptura się nie zapisuje.",
+  "Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.": "Brakuje wielkości opakowania — nie policzę, ile porcji z niego wyjdzie."
 }
