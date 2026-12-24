@@ -176,6 +176,19 @@ const tvarBonu = (b: DBon) => {
     items: items.map(i => ({ id: i.id, itemId: i.id, name: i.name, qty: i.qty, modifiers: i.modifiers, note: i.note, voided: i.status === 'void' })),
   };
 };
+/** Odešle neodeslané položky daných chodů na stanice: bon na stanici a chod (sdílí „Odeslat“ i platba, N18). */
+const odesliPolozky = (u: DUcet, chody: string[]): { bons: DBon[]; sent: number } => {
+  const kOdeslani = u.items.filter(i => i.status === 'active' && !i.sentAt && chody.includes(i.course ?? '1'));
+  const bons: DBon[] = [];
+  for (const i of kOdeslani) {
+    i.sentAt = new Date().toISOString();
+    const sid = stanicePolozky(i.menuItemId).id; const chod = i.course ?? '1';
+    let b = bons.find(x => x.stationId === sid && x.course === chod);
+    if (!b) { b = { id: dalsiBon++, billId: u.id, stationId: sid, course: chod, sentAt: i.sentAt, doneAt: null, itemIds: [] }; bons.push(b); BONY.push(b); }
+    b.itemIds.push(i.id);
+  }
+  return { bons, sent: kOdeslani.length };
+};
 const tvarPolozky = (p: DPolozka) => ({ ...p, course: p.course ?? null, bon: (() => { const b = p.sentAt ? bonPolozky(p.id) : null; return b ? { id: b.id, stationId: b.stationId, stationName: STANICE.find(s => s.id === b.stationId)?.name ?? null, done: b.doneAt != null } : null; })(), lineAmount: p.lineAmount ?? null, partNo: p.partNo ?? null, partCount: p.partCount ?? null, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, lineAmount: p.lineAmount }) });
 const souhrn = (u: DUcet) => souhrnUctu({
   radky: u.items.map(p => ({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, vatRate: p.vatRate, lineAmount: p.lineAmount })),
@@ -856,17 +869,9 @@ export const terminal: Obsluha = (p, k) => {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const ch = chodyKOdeslani(p.telo?.course);
       if (!ch.ok) return chyba(ch.error);
-      const k_odeslani = u.items.filter(i => i.status === 'active' && !i.sentAt && ch.chody.includes((i.course ?? '1') as any));
-      const bons: DBon[] = [];
-      for (const i of k_odeslani) {
-        i.sentAt = new Date().toISOString();
-        const sid = stanicePolozky(i.menuItemId).id; const chod = i.course ?? '1';
-        let b = bons.find(x => x.stationId === sid && x.course === chod);
-        if (!b) { b = { id: dalsiBon++, billId: u.id, stationId: sid, course: chod, sentAt: i.sentAt, doneAt: null, itemIds: [] }; bons.push(b); BONY.push(b); }
-        b.itemIds.push(i.id);
-      }
+      const { bons, sent } = odesliPolozky(u, ch.chody as string[]);
       if (bons.length) k.hlas('terminal-bon', { bill: u.id });
-      return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent: k_odeslani.length });
+      return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent });
     }
     // F7: znovu otevřít zaplacený účet = vrácení + nový otevřený účet s kopií položek; sloučení dvou otevřených účtů.
     if (akce === 'reopen' && metoda === 'POST') {
@@ -893,6 +898,11 @@ export const terminal: Obsluha = (p, k) => {
     }
     if (akce === 'pay' && metoda === 'POST') {
       if (u.status !== 'open' && u.status !== 'paid') return chyba('Účet už není otevřený.', 409);
+      // N18: neodeslané položky jdou s platbou samy na stanice (bon vznikne), stejně jako na serveru.
+      if (u.status === 'open') {
+        const vse = chodyKOdeslani('all');
+        if (vse.ok && odesliPolozky(u, vse.chody as string[]).bons.length) k.hlas('terminal-bon', { bill: u.id });
+      }
       const z = zaplat(u, p.telo);
       if ('status' in z && 'telo' in z) return z as any;
       k.hlas('terminal-zaplaceno', { bill: u.id });

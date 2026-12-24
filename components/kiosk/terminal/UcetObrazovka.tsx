@@ -225,7 +225,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
       </header>
       <header className="flex items-center gap-2 flex-wrap max-sm:hidden">
         <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
-        <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{titul}</h2>
+        <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{celeJmeno(titul, t)}</h2>
         <button type="button" onClick={() => setHoste(true)} className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
           <Icon name="users" size={16} />{pocetHostu != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: pocetHostu }) : t('Hosté')}
         </button>
