@@ -206,10 +206,18 @@ type PoleVyberu = Extract<PoleNastaveni, { typ: 'vyber' }>;
  */
 const VLASTNI_LISTA_L = new Set(['trzby.po_dnech', 'dochazka.souhrn_hodin', 'uzaverky.souhrn']);
 
+/**
+ * Kolo 2 (vzhled 10): malá dlaždice s jedním číslem, jejíž filtr se nemění ze dne na den („Čí úkoly").
+ * Výběr v patě dlaždici natáhl o 52 px a s ní celou řadu — tři sousední dlaždice pak nesly pod číslem
+ * prázdné místo. Volba zůstává v nastavení widgetu (Upravit) a ve střední a velké kartě.
+ */
+const BEZ_FILTRU_S = new Set(['ukoly.dnes']);
+
 /** Pole rychlého filtru: z `rychlyFiltr`, jinak první viditelné pole `vyber`; null = bez chipu. */
 export function poleRychlehoFiltru(def: DefiniceWidgetu | undefined, smi: Smi, tarif: Tarif, velikost: Velikost): PoleVyberu | null {
   if (!def || def.rychlyFiltr === false) return null;
   if (velikost === 'L' && VLASTNI_LISTA_L.has(def.id)) return null;
+  if (velikost === 'S' && BEZ_FILTRU_S.has(def.id)) return null;
   const pole = viditelnaPole(def, smi, tarif).filter((p): p is PoleVyberu => p.typ === 'vyber');
   const vybrane = def.rychlyFiltr ? pole.find(p => p.klic === def.rychlyFiltr) : pole[0];
   // Jedna volba není filtr.
