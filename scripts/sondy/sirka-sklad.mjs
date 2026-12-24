@@ -10,12 +10,14 @@ const mereni = (p) => p.evaluate(() => {
   const de = document.documentElement, W = innerWidth;
   window.scrollTo(300, 0); const posun = window.scrollX; window.scrollTo(0, 0);
   const popis = (e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : ''}`;
+  // Kolo 2 štafety: pás kategorií je i v klidu záměrně posuvný pás (DESIGN.md „Posuvný pás“) — dřív
+  // dlaždice ve dvou řadách. Výjimku má jen on (data-posuvny-pas); co z něj vyčuhuje ven z okna, hlídá dál `ven`.
   const ven = [], posuvne = [];
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const cs = getComputedStyle(e);
-    if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.closest('[role=tablist]') && cs.display !== 'none')
+    if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.closest('[role=tablist]') && !e.closest('[data-posuvny-pas]') && cs.display !== 'none')
       posuvne.push(`${popis(e)} scroll=${e.scrollWidth} klient=${e.clientWidth} «${(e.textContent || '').trim().slice(0, 24)}»`);
     if (r.right <= W + 1 && r.left >= -1) continue;
     if (cs.position === 'fixed' && r.left >= -1) continue;

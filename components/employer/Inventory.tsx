@@ -860,9 +860,10 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   }] : [];
   // „Nakoupit (7)" v „···" není: na monitoru je vedlejší akcí vedle limetky, na telefonu limetkou (V05).
   const menu: MenuItem[] = [
-    // N29: na telefonu je limetkou Nakoupit a „Přidat položku“ bývala až sedmá v nabídce — patří první.
-    ...(telefon && toBuy.length > 0 && smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: () => openNew() }] : []),
+    // N29: na telefonu je limetkou Nakoupit a „Přidat položku“ bývala až sedmá v nabídce — patří nahoru.
+    // Před ní smí jen nová hlášení od týmu (V05: to, co čeká na vyřízení, je v „···“ první).
     ...(noveHlaseni > 0 ? polozkaHlaseni : []),
+    ...(telefon && toBuy.length > 0 && smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: () => openNew() }] : []),
     ...(smiUpravit || smiMazat ? [{ label: t('Vybrat víc položek'), icon: 'check', onClick: () => setSelecting(true) }] : []),
     ...(smiKategorie ? [{ label: t('Kategorie a balení'), icon: 'settings', onClick: () => setShowCats(true) }] : []),
     ...(smiDodavatele ? [{ label: t('Dodavatelé'), icon: 'users', onClick: () => setShowSuppliers(true) }] : []),
@@ -933,18 +934,21 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
             </Rada>
           )}
         </div>
-        <CategoryNav
-          categories={categories}
-          current={catId}
-          onNavigate={id => { setCatId(id); setOrphanCat(null); }}
-          countOf={countIn}
-          alertOf={alertsIn}
-          extraRoots={orphanNames}
-          onNavigateOrphan={name => { setOrphanCat(name); setCatId(null); }}
-          // Kolo 2 štafety: kategorie jsou pás pilulek na všech šířkách — dlaždice na monitoru zkracovaly názvy
-          // („Mléčn…“, „Provo…“) a braly dvě řady nad seznamem.
-          condensed
-        />
+        {/* Pás bez přesahu −4 px do stran (jinak nástroj přeteče o 4 px); fokus pilulky se proto kreslí dovnitř. */}
+        <div className="min-w-0 [&>[data-posuvny-pas]]:mx-0 [&>[data-posuvny-pas]]:px-0 [&_button:focus-visible]:-outline-offset-2">
+          <CategoryNav
+            categories={categories}
+            current={catId}
+            onNavigate={id => { setCatId(id); setOrphanCat(null); }}
+            countOf={countIn}
+            alertOf={alertsIn}
+            extraRoots={orphanNames}
+            onNavigateOrphan={name => { setOrphanCat(name); setCatId(null); }}
+            // Kolo 2 štafety: kategorie jsou pás pilulek na všech šířkách — dlaždice na monitoru zkracovaly názvy
+            // („Mléčn…“, „Provo…“) a braly dvě řady nad seznamem.
+            condensed
+          />
+        </div>
     </>
   ); };
 
@@ -1216,7 +1220,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
                   <select aria-label={t('Jednotka obsahu')} value={form.contentUnit} onChange={e => setForm(f => ({ ...f, contentUnit: e.target.value }))}
                     className={`${inputClass} min-w-0`}>
                     {balKat?.contentUnit ? <option value="">{balKat.contentUnit}</option> : <option value="" disabled>{t('jednotka')}</option>}
-                    {CONTENT_UNITS.filter(u => u !== balKat?.contentUnit).map(u => <option key={u} value={u}>{u}</option>)}
+                    {CONTENT_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
                   </select>
                 </div>
                 <p className="t-meta text-pretty">
@@ -1795,10 +1799,10 @@ function ListView({ items, step, openEdit, remove, pk, setArchived, selecting, s
                 {jeOtevrena && (
                   <div className="sklad-rozbal" ref={el => { el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }} role="group" aria-label={t('Ovládání: {nazev}', { nazev: i.name })}>
                     {i.updatedAt && <p className="t-meta truncate">{t('Upraveno {kdy}', { kdy: relTime(i.updatedAt, t, loc) })}{i.updatedByName ? ` · ${i.updatedByName}` : ''}</p>}
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       {i.archived && setArchived
                         ? <Button variant="secondary" onClick={() => setArchived(i, false)}>{t('Naskladnit')}</Button>
-                        : step ? <Krokovac i={i} step={step} velke><span className="min-w-[4.5rem] px-1 text-center text-base font-bold tabular-nums text-[#16181A]">{mnozstvi}</span></Krokovac> : <span />}
+                        : step ? <Krokovac i={i} step={step} velke><span className="min-w-[3.5rem] px-1 text-center text-base font-bold tabular-nums text-[#16181A]">{mnozstvi}</span></Krokovac> : <span />}
                       <span className="flex items-center gap-2">
                         {openEdit && <Button variant="secondary" icon="pencil" onClick={() => openEdit(i)}>{t('Upravit')}</Button>}
                         {menu.length > 0 && <Menu size="lg" label={t('Další akce: {nazev}', { nazev: i.name })} items={menu} />}

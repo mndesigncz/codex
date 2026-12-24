@@ -49,7 +49,9 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
   // Účet, platba, stanice a editor jsou celá obrazovka: hlavička a záložky tabletu zmizí a plocha dostane celou výšku.
   const cela = CELA.includes(pohled.druh);
   // Spodní navigace (plán, účty, historie…): hláška patří nad ni. Účet a platba si místo hlídají samy.
-  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 88);
+  // 96, ne 88: když se plán vejde na obrazovku (nižší dlaždice stolů, kolo 2), navigace nestojí přilepená 12 px
+  // nad hranou, ale na konci obsahu nad okrajem stránky — o 8 px výš.
+  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 96);
   useEffect(() => {
     onCelaObrazovka(cela);
     return () => onCelaObrazovka(false);
