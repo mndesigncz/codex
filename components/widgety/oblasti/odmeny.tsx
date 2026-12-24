@@ -107,7 +107,7 @@ import {
   NAVRHU_M, filtrujTresty, lideZTrestu, mesicZNastaveni as mesicTrestu, poctyFiltru, predvolbyZNavrhu, sloucSporne,
   type FiltrTrestu, type PredvolbyTrestu,
 } from '../../tresty-vedeni/logika';
-import { Widget, useWidget, type StavNacteni } from '../Widget';
+import { Widget, useVyrizeno, useWidget, type StavNacteni } from '../Widget';
 import { obnovDataWidgetu, useDataWidgetu } from '../useDataWidgetu';
 import { NavigaceKontext, useNavigace, useSmi } from '../NavigaceKontext';
 
@@ -1008,6 +1008,8 @@ function ZadostiOOdmeny({ velikost, nahled }: WidgetProps) {
   const { ok, ceka } = useBranaWidgetu('odmeny.zadosti', ['odmeny.schvalovat']);
   const data = useDataWidgetu(ok ? URL_KATALOG : null, vyberKatalog);
   const fronta = data.data ? cekajiciZadosti(data.data) : [];
+  // Kolo 2 štafety: prázdná fronta je jeden řádek s fajfkou, ne karta nahoře stránky.
+  useVyrizeno(ok && data.data != null && !data.error && fronta.length === 0, t('Žádná žádost nečeká'));
   const vyber = useSelection<number>();
   // Fronta se nesmí useknout: dřív stránka ukazovala všechny žádosti a „Vybrat vše" bralo
   // celou frontu. Velký widget kreslí všechno, střední pět a zbytek rozbalí na klepnutí;

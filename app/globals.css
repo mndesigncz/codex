@@ -1141,6 +1141,18 @@ button:active:not(:disabled), .pressable:active { transition-duration: var(--dur
   .pop-in-up { animation: pop-in-up 0.16s var(--ease-out) both; }
 }
 
+/* Vyřízený widget (kolo 2 štafety): tenký řádek 52 — fajfka 24 na L karty, název, tichý souhrn, ∨ na R. */
+.w-vyrizeno-radek { display: flex; align-items: center; gap: var(--m-3); min-height: var(--h-s); min-width: 0; padding: var(--m-2) var(--pad-karta); }
+.w-vyrizeno-radek > .stav-titul { flex: 0 1 auto; min-width: 4rem; max-width: 62%; }
+/* Telefon: na řádek se název i souhrn nevejdou („Za poslednic…“) — souhrn je věta, která stačí sama
+   („Nic nečeká na schválení“), název zůstává pro čtečku a v `title`. */
+@media (max-width: 639px) {
+  .w-vyrizeno-radek > .stav-titul { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .w-vyrizeno-radek > p.t-meta { font-size: 0.9375rem; font-weight: 500; color: var(--ink); }
+  :root[data-theme="dark"] .w-vyrizeno-radek > p.t-meta { color: #EDF2E4; }
+}
+.w-vyrizeno-fajfka { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 9999px; flex-shrink: 0; background: var(--ok-bg); color: var(--ok-ink); }
+
 /* Sklad na telefonu (kolo 2 štafety): ovládání položky se rozbalí pod jejím řádkem na ose textu
    (tečka 8 + mezera 14), ne na vlastním řádku u každé položky. Jedna řada 44, stav + úprava. */
 .sklad-rozbal { display: grid; gap: var(--m-2); padding: 0 0 var(--m-3) 1.375rem; scroll-margin-bottom: 7rem; }

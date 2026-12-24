@@ -22,7 +22,7 @@
 import { useMemo, useState, type ComponentProps } from 'react';
 import { Button, Chip, ListRow, Stat, runBulk } from '../../ui';
 import type { KomponentaWidgetu, Navigace, WidgetProps } from '@/lib/widgety/typy';
-import { Widget, type StavNacteni } from '../Widget';
+import { Widget, useVyrizeno, type StavNacteni } from '../Widget';
 import { obnovDataWidgetu, useDataWidgetu } from '../useDataWidgetu';
 import { useNavigace } from '../NavigaceKontext';
 import { useOpravneni } from '../../role/useOpravneni';
@@ -88,6 +88,8 @@ function PovinneCteni({ velikost, nahled }: WidgetProps) {
   const nav = useNavigace();
   const data = useDataWidgetu(ok ? URL_NAVODY : null, vyberNavody);
   const seznam = useMemo(() => povinneNeprectene(data.data ?? []), [data.data]);
+  // Kolo 2 štafety: přečteno = jeden řádek s fajfkou, ne karta s větou pod hlavní akcí stránky.
+  useVyrizeno(ok && data.data != null && !data.error && seznam.length === 0, t('Povinné čtení máš hotové'));
 
   if (!ok && !ceka) return <Widget prazdno={null} />;
 
