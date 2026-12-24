@@ -7,7 +7,6 @@
   "Dnes": "Today",
   "Hledat kolegu": "Search for a colleague",
   "Hledat v konverzacích": "Search conversations",
-  "Hledat v konverzacích…": "Search conversations…",
   "Hledat v týmu…": "Search the team…",
   "Jen vy dva": "Just the two of you",
   "Kolegy se nepodařilo načíst.": "Couldn't load your colleagues.",
@@ -99,5 +98,6 @@
   "Kdo zprávu viděl": "Who has seen the message",
   "{n} z {celkem} lidí ve vlákně": "{n} of {celkem} people in the thread",
   "Ještě neviděli": "Not seen yet",
-  "Viděli": "Seen"
+  "Viděli": "Seen",
+  "Hledat…": "Search…"
 }

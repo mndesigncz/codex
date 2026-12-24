@@ -38,6 +38,7 @@ import { trestyPenize } from './routy/trestyPenize';
 import { ucet } from './routy/ucet';
 import { vedeni } from './routy/vedeni';
 import { hodnoceniSmeny } from './routy/hodnoceniSmeny';
+import { doplnky } from './routy/doplnky';
 import { prazdne } from './routy/prazdne';
 
 declare global {
@@ -50,7 +51,7 @@ declare global {
 }
 
 // Pořadí je důležité: konkrétní handlery před obecným zbytkem.
-const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, uctenky, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni];
+const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, uctenky, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni, doplnky];
 
 let stav: DemoStav | null = null;
 let hlasitel: HlaseniAkce = () => {};

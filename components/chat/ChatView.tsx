@@ -118,7 +118,8 @@ export default function ChatView({ user, openConversationId = null }: Props) {
             <SearchField
               value={q}
               onChange={setQ}
-              placeholder={t('Hledat v konverzacích…')}
+              // Krátká nápověda: vedle „Nepřečtené" zbylo na 390 px „Hledat v konverzacíc" (N22). Celé jméno pole nese ariaLabel.
+              placeholder={t('Hledat…')}
               ariaLabel={t('Hledat v konverzacích')}
               storageKey="chat"
             />

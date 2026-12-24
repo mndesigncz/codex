@@ -580,7 +580,8 @@ function PraveNaSmene({ velikost, nahled }: WidgetProps) {
               lead={<Avatar emoji={r.avatar} size="sm" />}
               title={r.name ?? t('Bez jména')}
               // Po pauze příchod směny (první), ne konec pauzy; délka je odpracovaná bez pauz.
-              meta={t('příchod {cas} · {smena}', { cas: odKdy(r.shiftSince ?? r.openSince), smena })}
+              // `detail`, ne `meta`: meta se zkracuje a na 390 px z ní zbylo „příchod 07:32…" (N22).
+              detail={t('příchod {cas} · {smena}', { cas: odKdy(r.shiftSince ?? r.openSince), smena })}
               value={zapomenuty ? undefined : delkaSlovy(t, odpracovanoVeSmene(r, ted))}
               right={zapomenuty ? <Chip tone="wait" size="sm">{t('Zapomenutý odchod?')}</Chip> : undefined}
               actions={smiUkoncit && r.openEntryId ? (
@@ -1471,7 +1472,7 @@ function DlouhePrichody({ velikost, nahled }: WidgetProps) {
                 <ListRow key={o.id}
                   lead={<Avatar emoji={o.avatar} size="sm" />}
                   title={o.jmeno}
-                  meta={t('příchod {cas} · {smena}', { cas: odKdy(o.od.toISOString()), smena: o.planDo ? t('plán do {cas}', { cas: o.planDo }) : t('bez plánované směny') })}
+                  detail={t('příchod {cas} · {smena}', { cas: odKdy(o.od.toISOString()), smena: o.planDo ? t('plán do {cas}', { cas: o.planDo }) : t('bez plánované směny') })}
                   right={<Chip tone="wait" size="sm">+{delkaSlovy(t, o.pres)}</Chip>}
                   actions={smiUkoncit && o.openEntryId ? (
                     <Button variant="secondary" size="sm" onClick={() => setUkoncit(o)} aria-label={t('Ukončit příchod: {jmeno}', { jmeno: o.jmeno })}>{t('Ukončit')}</Button>

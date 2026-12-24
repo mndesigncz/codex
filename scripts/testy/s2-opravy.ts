@@ -164,4 +164,19 @@ export default function ({ eq, ok }: Testy) {
     ok('N26: chevronDown a stamp jsou v sadě ikon', /\n  chevronDown:/.test(ikony) && /\n  stamp:/.test(ikony));
     ok('N6: Zpět v chatu má ikonu', /iconOnly icon="chevronLeft"[^>]*data-chat-zpet/.test(cti('components/chat/ChatView.tsx')));
   }
+
+  // ---- D2–D7: ukázka ----
+  {
+    const dop = cti('lib/demo/routy/doplnky.ts');
+    ok('D2: ukázka zná nastavení i náhled pro účetní', /cesta === '\/api\/ucetni\/nastaveni'/.test(dop) && /cesta === '\/api\/ucetni\/prehled'/.test(dop));
+    ok('D7: dřív neznámé adresy mají obsluhu', ["'/api/onboarding'", "'/api/organization'", "'/api/organization/overview'", "'/api/rewards/challenges'"].every(a => dop.includes(a)) && /inventory\\\/\(\\d\+\)\\\/production/.test(dop));
+    ok('D2/D7: obsluha je zapojená do falešného serveru', /vedeni, doplnky\];/.test(cti('lib/demo/mockApi.ts')));
+    const roz = cti('lib/demo/routy/rozvrh.ts');
+    ok('D3: publikování vrací publishedAt a GET rozvrhu publication', /telo: \{ ok: true, notified: lidi\.size, publishedAt \}/.test(roz) && /verze: verzeMesice\(s, mesic\), publication \}/.test(roz));
+    const uk = cti('lib/demo/routy/ukoly.ts');
+    ok('D4: „Vyžadovat fotku" se ukládá při založení i úpravě a vrací se v úkolu', /requirePhoto: b\.requirePhoto === true && smiNastavit/.test(uk) && /u\.requirePhoto = b\.requirePhoto === true/.test(uk) && /requirePhoto: u\.requirePhoto === true, completionPhoto:/.test(uk));
+    ok('D5: sklad ukázky unese desetinná množství', /'\/api\/inventory\/format'\) return ok\(\{ mnozstvi: true, prahy: true \}\)/.test(cti('lib/demo/routy/sklad.ts')));
+    ok('D6: Zeď díků má v ukázce vlastní tvar pro každého člena a uložené rozložení nese den uložení',
+      /metoda === 'GET' && q\.get\('zed'\) === '1'/.test(cti('lib/demo/routy/ostatni.ts')) && /upraveno: new Date\(\)\.toISOString\(\) \};/.test(cti('lib/demo/routy/zaklad.ts')));
+  }
 }

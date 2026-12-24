@@ -62,7 +62,10 @@ export const rozvrh: Obsluha = (p, k) => {
       const dny = [...poDni.keys()].sort();
       const gaps = coverageGaps(OTEVIRACI_DOBA, poDni, dny);
       const understaffed = missingSlots(OTEVIRACI_DOBA, typyProGenerator(s) as any, poDni, dny);
-      return ok({ shifts: smeny.map(tvarSmeny), gaps, understaffed, demand: {}, verze: verzeMesice(s, mesic) });
+      // Stav publikování (D3): po „Uložit a publikovat" zůstávalo v ukázce „Nepublikováno".
+      const pub = s.publikaceRozvrhu?.[mesic];
+      const publication = pub ? { publishedAt: pub.publishedAt, zmeneno: pub.verze !== verzeMesice(s, mesic) } : null;
+      return ok({ shifts: smeny.map(tvarSmeny), gaps, understaffed, demand: {}, verze: verzeMesice(s, mesic), publication });
     }
     if (metoda === 'POST') {
       const list: any[] = Array.isArray(p.telo?.shifts) ? p.telo.shifts : [];
@@ -147,7 +150,9 @@ export const rozvrh: Obsluha = (p, k) => {
     const mesic = String(p.telo?.month ?? '');
     const lidi = new Set(s.smeny.filter(x => x.date.startsWith(mesic + '-')).map(x => x.employeeId));
     k.hlas('rozvrh-publikovan', { mesic, lidi: lidi.size });
-    return { status: 200, telo: { ok: true, notified: lidi.size }, zpozdeni: 320 };
+    const publishedAt = new Date().toISOString();
+    (s.publikaceRozvrhu ??= {})[mesic] = { publishedAt, verze: verzeMesice(s, mesic) };
+    return { status: 200, telo: { ok: true, notified: lidi.size, publishedAt }, zpozdeni: 320 };
   }
   if (cesta === '/api/schedule/adjust' && metoda === 'POST') return ok({ changes: [], warnings: [] });
   if (cesta === '/api/schedule/rules') {

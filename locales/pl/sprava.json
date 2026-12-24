@@ -3277,5 +3277,6 @@
   "Vše je objednané": "Wszystko zamówione",
   "{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.": "{n, plural, one {# jest już zamówiona} few {# są już zamówione} many {# jest już zamówionych} other {# jest już zamówionej}} — nie trafią do nowego zamówienia.",
   "objednáno {datum}": "zamówiono {datum}",
-  "objednáno": "zamówiono"
+  "objednáno": "zamówiono",
+  "V ukázce se nic nestahuje — ve skutečném podniku tady dostaneš ZIP s tabulkami a fotkami.": "W wersji demo nic się nie pobiera — w prawdziwym lokalu dostaniesz tu ZIP z tabelami i zdjęciami."
 }

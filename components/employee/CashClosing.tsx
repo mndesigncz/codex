@@ -382,7 +382,7 @@ function MovementEditor({ movements, setMovements, payDailyCash, money, symbol, 
               <div key={i} className="flex items-center gap-2.5 py-2" data-pohyb={m.kind} data-komu={m.userId ?? undefined}>
                 <Chip tone={spec?.sign === 1 ? 'ok' : 'muted'} size="sm" className="shrink-0">{popisekPohybu(t, m.kind)}</Chip>
                 {m.src === 'terminal' && <Chip tone="info" size="sm" icon="qr" className="shrink-0">{t('Z Terminálu')}</Chip>}
-                <span className="min-w-0 flex-1 truncate text-sm text-black/60">
+                <span className="min-w-0 flex-1 break-words text-sm leading-snug text-black/60">
                   {komuText ? <span className="font-medium text-[#16181A]">{komuText}</span> : null}
                   {komuText && m.note ? ' · ' : ''}
                   {m.note || (komuText ? '' : '—')}

@@ -25,6 +25,8 @@ export interface UkolDemo {
   recurrence: string | null; seriesId: string | null; checklist: { text: string; done: boolean }[];
   completedBy: number | null; completedAt: string | null; source: string | null; sourceMeta: unknown;
   requireBeforeClosing: boolean;
+  /** Úkol chce při odškrtnutí fotku (D4) a fotka, kterou dostal. */
+  requirePhoto?: boolean; completionPhoto?: string | null;
 }
 export interface UzaverkaDemo {
   id: number; created_by: number; date: string; shift_date: string; shift_label: string;
@@ -91,7 +93,9 @@ export interface DemoStav {
   uctenky?: UctenkaDemo[];
   hlaseniSkladu: { id: number; items: { id: number; name: string }[]; note: string | null; status: 'new' | 'done'; authorId: number; createdAt: string }[];
   /** Osobní rozložení ploch, které si člověk v ukázce upravil (stránka → položky). */
-  rozlozeni?: Record<string, { polozky: PolozkaRozlozeni[]; verze: number }>;
+  rozlozeni?: Record<string, { polozky: PolozkaRozlozeni[]; verze: number; upraveno?: string }>;
+  /** Publikované měsíce rozvrhu: měsíc → kdy a s jakým otiskem směn (D3). */
+  publikaceRozvrhu?: Record<string, { publishedAt: string; verze: string }>;
   /** Přečtené konverzace (id → přečteno). */
   precteno: Set<number>;
   /** Postup „Zavírací postup" už tým dnes udělal (povinné před uzávěrkou). */
@@ -109,7 +113,7 @@ export interface DemoStav {
   /** Pravidlo „po uzávěrce připomenout ohodnocení směny“ (výchozí vypnuté). */
   hodnoceniPripominat?: boolean;
   /** Pochvaly s body (kolo 5) — v ukázce jen v paměti relace. */
-  pochvaly: { id: number; userId: number; points: number; reason: string | null; givenBy: number; createdAt: string }[];
+  pochvaly: { id: number; userId: number; points: number; reason: string | null; givenBy: number; createdAt: string; kind?: 'vedeni' | 'kolega'; valueTag?: string | null }[];
   /** Receptury: id produktu z kasy → suroviny skladu (množství na jeden prodej). */
   receptury: Record<string, { itemId: number; amount: number }[]>;
   /** Běhy postupů, které v ukázce někdo spustil (checklist v Runneru). */
