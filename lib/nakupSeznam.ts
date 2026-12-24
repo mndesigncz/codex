@@ -309,6 +309,45 @@ export function nactiOdskrtnute(raw: unknown, dnes: string): Set<number> {
 export const serializujOdskrtnute = (ids: Iterable<number>, dnes: string): string =>
   JSON.stringify({ den: dnes, ids: Array.from(ids) });
 
+/** Objednávka, jak ji vrací GET /api/orders — jen pole, která seznam potřebuje. */
+export interface ObjednavkaNakupu {
+  id: number;
+  status: string;
+  createdAt?: string | null;
+  items?: readonly { itemId?: number | string | null; qty?: number | string | null }[] | null;
+}
+
+export interface UzObjednano { objednavka: number; mnozstvi: number; kdy: string | null }
+
+/**
+ * Položky skladu, které už jsou na OTEVŘENÉ objednávce (stav `ordered` = čeká na dodání).
+ * Nákupní seznam je pak do další objednávky nedá: dřív „Vytvořit objednávku" po druhém
+ * otevření seznamu založilo stejné objednávky znovu (nález N4, 2026-12-24). Přijatá nebo
+ * zrušená objednávka položku zase uvolní. U položky na víc objednávkách se množství sčítá
+ * a platí nejnovější datum.
+ */
+export function objednanePolozky(objednavky: readonly ObjednavkaNakupu[] | null | undefined): Map<number, UzObjednano> {
+  const m = new Map<number, UzObjednano>();
+  for (const o of objednavky ?? []) {
+    if (o.status !== 'ordered') continue;
+    for (const i of o.items ?? []) {
+      const id = Number(i?.itemId);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      const mnozstvi = Number(i?.qty) || 0;
+      const kdy = o.createdAt ? String(o.createdAt) : null;
+      const uz = m.get(id);
+      if (!uz) m.set(id, { objednavka: o.id, mnozstvi, kdy });
+      else m.set(id, { objednavka: kdy && (!uz.kdy || kdy > uz.kdy) ? o.id : uz.objednavka, mnozstvi: uz.mnozstvi + mnozstvi, kdy: kdy && (!uz.kdy || kdy > uz.kdy) ? kdy : uz.kdy });
+    }
+  }
+  return m;
+}
+
+/** Co se z viditelného seznamu opravdu objedná: všechno, co ještě na otevřené objednávce není. */
+export function kObjednani<T extends { id: number }>(viditelne: readonly T[], objednane: ReadonlyMap<number, unknown>): T[] {
+  return viditelne.filter(p => !objednane.has(p.id));
+}
+
 /** Kolik z viditelných položek je odškrtnutých (odškrtnutá položka mimo filtr se nepočítá). */
 export function postup(viditelne: readonly PolozkaNakupu[], odskrtnute: ReadonlySet<number>): { hotovo: number; celkem: number } {
   let hotovo = 0;

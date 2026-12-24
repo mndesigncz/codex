@@ -21,12 +21,12 @@ import { useMoney } from '../CurrencyProvider';
 import { useT } from '@/lib/i18n/client';
 import { useLocale } from './jazyk';
 import { openPrint, esc } from '@/lib/printDoc';
-import { obnovDataWidgetu } from '../widgety/useDataWidgetu';
+import { obnovDataWidgetu, useDataWidgetu } from '../widgety/useDataWidgetu';
 import { pragueToday } from '@/lib/pragueTime';
 import {
-  BEZ, PRAZDNY_FILTR, VYCHOZI_STAV, cenaRadku, druhNalehavosti, filtruj, moznostiKategorii, nactiOdskrtnute, nactiStav,
-  odskrtnuteDolu, pocetFiltru, postup, sestavKontext, serializujOdskrtnute, seradit, seskup, souhrn,
-  type FiltrNakupu, type KategorieStrom, type Nalehavost, type PolozkaNakupu, type Razeni, type Seskupit, type UlozenyStav,
+  BEZ, PRAZDNY_FILTR, VYCHOZI_STAV, cenaRadku, druhNalehavosti, filtruj, kObjednani, moznostiKategorii, nactiOdskrtnute, nactiStav,
+  objednanePolozky, odskrtnuteDolu, pocetFiltru, postup, sestavKontext, serializujOdskrtnute, seradit, seskup, souhrn,
+  type FiltrNakupu, type KategorieStrom, type ObjednavkaNakupu, type Nalehavost, type PolozkaNakupu, type Razeni, type Seskupit, type UlozenyStav,
 } from '@/lib/nakupSeznam';
 
 export interface RadekSeznamu extends PolozkaNakupu {
@@ -91,6 +91,15 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
   }, [polozky, filtr, ctx]);
   const moznosti = useMemo(() => moznostiKategorii(filtruj(polozky, { ...filtr, vynechane: [] }, ctx), stav.vynechane, ctx), [polozky, filtr, ctx, stav.vynechane]);
 
+  // Co už je na otevřené objednávce (N4): do další objednávky nejde a řádek to říká. Stejná adresa
+  // jako seznam objednávek ve Skladu (jeden dotaz). Když se objednávky nenačtou (bez práva
+  // nakup.zobrazit, výpadek), okno o nich neví nic a chová se jako dřív.
+  const objednavky = useDataWidgetu<ObjednavkaNakupu[]>('/api/orders', raw => (Array.isArray(raw?.orders) ? raw.orders : []));
+  const objednane = useMemo(() => objednanePolozky(objednavky.data), [objednavky.data]);
+  const neviOObjednavkach = objednavky.data == null && !objednavky.error;
+  const kNove = useMemo(() => kObjednani(viditelne, objednane), [viditelne, objednane]);
+  const uzObjednano = viditelne.length - kNove.length;
+
   const sum = useMemo(() => souhrn(viditelne), [viditelne]);
   const hotovo = postup(viditelne, odskrtnute);
   const skryto = filtruj(polozky, { ...PRAZDNY_FILTR, dodavatel }, ctx).length - viditelne.length;
@@ -123,7 +132,7 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           supplier, supplierId: sp.id, sendEmail: true,
-          items: list.map(i => ({ name: i.name, qty: i.navrh, unit: i.unit, itemId: i.id })),
+          items: kObjednani(list, objednane).map(i => ({ name: i.name, qty: i.navrh, unit: i.unit, itemId: i.id })),
         }),
       });
       const d = await res.json().catch(() => ({}));
@@ -138,8 +147,8 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
 
   // ---- text, kopie, tisk, sdílení: co zbývá koupit (bez odškrtnutého) ----
   const zbyva = useMemo(() => skupiny
-    .map(s => ({ ...s, polozky: s.polozky.filter(p => !odskrtnute.has(p.id)) }))
-    .filter(s => s.polozky.length > 0), [skupiny, odskrtnute]);
+    .map(s => ({ ...s, polozky: s.polozky.filter(p => !odskrtnute.has(p.id) && !objednane.has(p.id)) }))
+    .filter(s => s.polozky.length > 0), [skupiny, odskrtnute, objednane]);
   const pocetZbyva = zbyva.reduce((n, s) => n + s.polozky.length, 0);
 
   const poznamkaVyroba = (i: RadekSeznamu) => (i.naVyrobuJmena.length > 0 ? t('na výrobu: {seznam}', { seznam: i.naVyrobuJmena.join(', ') }) : '');
@@ -204,10 +213,11 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
   // ---- objednávky: jedna na dodavatele, ze všeho, co filtr nechává ----
   const [ordering, setOrdering] = useState(false);
   const createOrders = async () => {
-    if (ordering || viditelne.length === 0) return;
+    // Jen to, co ještě objednané není — druhé kliknutí (nebo znovu otevřený seznam) nezaloží totéž podruhé.
+    if (ordering || neviOObjednavkach || kNove.length === 0) return;
     setOrdering(true);
     let created = 0;
-    const poDodavatelich = seskup(viditelne, 'dodavatel', ctx);
+    const poDodavatelich = seskup(kNove, 'dodavatel', ctx);
     for (const s of poDodavatelich) {
       try {
         const res = await fetch('/api/orders', {
@@ -221,6 +231,8 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
         if (res.ok) created++;
       } catch { /* spočítá se jako nevytvořená */ }
     }
+    // Hned přenačíst objednávky: i kdyby okno zůstalo otevřené, položky se označí „objednáno".
+    if (created > 0) obnovDataWidgetu('/api/orders');
     setOrdering(false);
     onOrdered(created, poDodavatelich.length);
   };
@@ -263,8 +275,8 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
         ]} />
         <Button variant="secondary" icon="copy" onClick={copy} disabled={pocetZbyva === 0} className={smiObjednat ? '' : 'col-span-2'}>{copied ? t('Zkopírováno') : t('Zkopírovat')}</Button>
         {smiObjednat && (
-          <Button variant="primary" loading={ordering} disabled={viditelne.length === 0} onClick={createOrders}>
-            {viditelne.length > 0 ? t('Vytvořit objednávku ({n})', { n: viditelne.length }) : t('Vytvořit objednávku')}
+          <Button variant="primary" loading={ordering || (neviOObjednavkach && viditelne.length > 0)} disabled={kNove.length === 0} onClick={createOrders} data-objednat={kNove.length}>
+            {kNove.length > 0 ? t('Vytvořit objednávku ({n})', { n: kNove.length }) : uzObjednano > 0 ? t('Vše je objednané') : t('Vytvořit objednávku')}
           </Button>
         )}
       </div>}>
@@ -338,6 +350,7 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                 {sum.bezCeny > 0 && ` · ${t('u {n, plural, one {# položky} other {# položek}} chybí cena', { n: sum.bezCeny })}`}
               </p>
             )}
+            {uzObjednano > 0 && <p className="t-meta" data-uz-objednano={uzObjednano}>{t('{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.', { n: uzObjednano })}</p>}
             {nFiltru > 0 && skryto > 0 && <p className="t-meta">{t('Filtr skrývá {n, plural, one {# položku} few {# položky} other {# položek}}.', { n: skryto })}</p>}
             {nFiltru > 0 && <button type="button" onClick={zrusFiltry} className="text-sm underline text-black/70">{t('Zrušit filtry')}</button>}
           </div>
@@ -379,7 +392,7 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                     <span className="t-label truncate">{nadpis}</span>
                     <span className="t-meta tabular-nums shrink-0">· {s.polozky.length}{cenaSkupiny > 0 ? ` · ${money(Math.round(cenaSkupiny))}` : ''}</span>
                   </button>
-                  {smiOdeslat && dodavatelSkupiny && supplierByName(dodavatelSkupiny)?.email && (
+                  {smiOdeslat && dodavatelSkupiny && supplierByName(dodavatelSkupiny)?.email && kObjednani(s.polozky, objednane).length > 0 && (
                     <Button variant="secondary" size="sm" icon="send" loading={emailing === dodavatelSkupiny} onClick={() => emailGroup(dodavatelSkupiny, s.polozky as RadekSeznamu[])}>
                       {t('Objednat e-mailem')}
                     </Button>
@@ -392,6 +405,10 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                     const druh = druhNalehavosti(i);
                     const vKosiku = odskrtnute.has(i.id);
                     const kat = ctxKategorie(i, ctx);
+                    const obj = objednane.get(i.id);
+                    const chip = obj
+                      ? <Chip tone="ok" size="sm" icon="check">{obj.kdy ? t('objednáno {datum}', { datum: new Date(obj.kdy).toLocaleDateString(loc, { day: 'numeric', month: 'numeric' }) }) : t('objednáno')}</Chip>
+                      : <Chip tone={druh === 'critical' ? 'bad' : druh === 'low' ? 'wait' : 'info'} size="sm">{popisChipu(druh, t)}</Chip>;
                     const meta = [
                       t('zbývá {n} {jednotka}', { n: i.zbyva, jednotka: i.unit ?? '' }),
                       stav.seskupit !== 'kategorie' && kat ? kat : null,
@@ -413,9 +430,9 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                         title={<span className={vKosiku ? 'line-through' : ''}>{i.name}</span>}
                         meta={meta}
                         // Na telefonu chip stavu pod meta (osa textu), ne v ocasu pod zaškrtávátkem na L.
-                        detail={telefon ? <span className="mt-1 flex"><Chip tone={druh === 'critical' ? 'bad' : druh === 'low' ? 'wait' : 'info'} size="sm">{popisChipu(druh, t)}</Chip></span> : undefined}
-                        value={<span className="tabular-nums">+{i.navrh} {i.unit}</span>}
-                        right={telefon ? undefined : <Chip tone={druh === 'critical' ? 'bad' : druh === 'low' ? 'wait' : 'info'} size="sm">{popisChipu(druh, t)}</Chip>}
+                        detail={telefon ? <span className="mt-1 flex">{chip}</span> : undefined}
+                        value={<span className={`tabular-nums ${obj ? 'text-black/45' : ''}`}>+{i.navrh} {i.unit}</span>}
+                        right={telefon ? undefined : chip}
                         actions={i.supplierUrl ? (
                           <a href={i.supplierUrl} target="_blank" rel="noopener" className="btn-icon" aria-label={t('Objednat {nazev} u dodavatele', { nazev: i.name })}>
                             <Icon name="external" size={15} />

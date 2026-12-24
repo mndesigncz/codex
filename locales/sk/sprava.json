@@ -3273,5 +3273,9 @@
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Pripočíta sa len to, čo vedieme na sklade ({n} z {celkem}).",
   "bez ceny|uctenka": "bez ceny",
   "Nová účtenka": "Nová účtenka",
-  "Vyfoť ji a připiš, kde a za kolik": "Odfoť ju a pripíš, kde a za koľko"
+  "Vyfoť ji a připiš, kde a za kolik": "Odfoť ju a pripíš, kde a za koľko",
+  "Vše je objednané": "Všetko je objednané",
+  "{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.": "{n, plural, one {# už je objednaná} few {# už sú objednané} other {# už je objednaných}} — do novej objednávky nepôjdu.",
+  "objednáno {datum}": "objednané {datum}",
+  "objednáno": "objednané"
 }

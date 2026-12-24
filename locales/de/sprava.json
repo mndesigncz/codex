@@ -3273,5 +3273,9 @@
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Eingebucht wird nur, was wir im Lager führen ({n} von {celkem}).",
   "bez ceny|uctenka": "ohne Preis",
   "Nová účtenka": "Neuer Beleg",
-  "Vyfoť ji a připiš, kde a za kolik": "Fotografiere ihn und gib an, wo und für wie viel"
+  "Vyfoť ji a připiš, kde a za kolik": "Fotografiere ihn und gib an, wo und für wie viel",
+  "Vše je objednané": "Alles ist bestellt",
+  "{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.": "{n, plural, one {# ist schon bestellt} other {# sind schon bestellt}} – sie kommen nicht in eine neue Bestellung.",
+  "objednáno {datum}": "bestellt {datum}",
+  "objednáno": "bestellt"
 }

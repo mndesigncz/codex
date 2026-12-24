@@ -3273,5 +3273,9 @@
   "Přičte se jen to, co vedeme ve skladu ({n} z {celkem}).": "Only what we keep in stock is added ({n} of {celkem}).",
   "bez ceny|uctenka": "no price",
   "Nová účtenka": "New receipt",
-  "Vyfoť ji a připiš, kde a za kolik": "Snap it and add where and for how much"
+  "Vyfoť ji a připiš, kde a za kolik": "Snap it and add where and for how much",
+  "Vše je objednané": "Everything is ordered",
+  "{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.": "{n, plural, one {# is already ordered} other {# are already ordered}} — they won't go into a new order.",
+  "objednáno {datum}": "ordered {datum}",
+  "objednáno": "ordered"
 }
