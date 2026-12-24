@@ -431,7 +431,6 @@
   "{n, plural, one {# navržená změna} few {# navržené změny} other {# navržených změn}}. Odškrtni, co měnit nechceš.": "{n, plural, one {# vorgeschlagene Änderung} other {# vorgeschlagene Änderungen}}. Hake ab, was du nicht ändern willst.",
   "{n, plural, one {# platná směna} few {# platné směny} other {# platných směn}} k importu": "{n, plural, one {# gültige Schicht} other {# gültige Schichten}} zum Import",
   "{n, plural, one {# problém} few {# problémy} other {# problémů}} (přeskočeno)": "{n, plural, one {# Problem} other {# Probleme}} (übersprungen)",
-  "{n, plural, one {# směna, která už v měsíci je} few {# směny, které už v měsíci jsou} other {# směn, které už v měsíci jsou}}": "{n, plural, one {# Schicht, die schon im Monat steht} other {# Schichten, die schon im Monat stehen}}",
   "{n, plural, one {# směna} few {# směny} other {# směn}}": "{n, plural, one {# Schicht} other {# Schichten}}",
   "{n, plural, one {# typ} few {# typy} other {# typů}}": "{n, plural, one {# Art} other {# Arten}}",
   "{n, plural, one {# upozornění} few {# upozornění} other {# upozornění}}": "{n, plural, one {# Hinweis} other {# Hinweise}}",
@@ -515,5 +514,8 @@
   "Ukázat dny jako seznam": "Tage als Liste zeigen",
   "Potvrdit a uložit rozvrh jen uloží — tým ho uvidí, až ho publikuješ. „Uložit a publikovat“ nahoře udělá obojí najednou.": "Bestätigen und speichern speichert den Dienstplan nur — das Team sieht ihn, sobald du ihn veröffentlichst. „Speichern und veröffentlichen“ oben macht beides auf einmal.",
   "Jak směna dopadla? Pochval nebo zkritizuj celou směnu.": "Wie lief die Schicht? Lob oder Kritik für die ganze Schicht.",
-  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# Person ohne Verfügbarkeit} other {# Personen ohne Verfügbarkeit}}"
+  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# Person ohne Verfügbarkeit} other {# Personen ohne Verfügbarkeit}}",
+  "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# ab morgen gespeicherte Schicht} other {# ab morgen gespeicherte Schichten}}",
+  "Dnešní a dřívější směny zůstanou.": "Heutige und frühere Schichten bleiben.",
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Ab morgen ist im Monat nichts gespeichert – heutige und frühere Schichten bleiben."
 }

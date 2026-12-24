@@ -431,7 +431,6 @@
   "{n, plural, one {# navržená změna} few {# navržené změny} other {# navržených změn}}. Odškrtni, co měnit nechceš.": "{n, plural, one {# proponowana zmiana} few {# proponowane zmiany} many {# proponowanych zmian} other {# proponowanej zmiany}}. Odznacz to, czego nie chcesz zmieniać.",
   "{n, plural, one {# platná směna} few {# platné směny} other {# platných směn}} k importu": "{n, plural, one {# prawidłowa zmiana} few {# prawidłowe zmiany} many {# prawidłowych zmian} other {# prawidłowej zmiany}} do zaimportowania",
   "{n, plural, one {# problém} few {# problémy} other {# problémů}} (přeskočeno)": "{n, plural, one {# problem} few {# problemy} many {# problemów} other {# problemu}} (pominięto)",
-  "{n, plural, one {# směna, která už v měsíci je} few {# směny, které už v měsíci jsou} other {# směn, které už v měsíci jsou}}": "{n, plural, one {# zmiana, która już jest w miesiącu} few {# zmiany, które już są w miesiącu} many {# zmian, które już są w miesiącu} other {# zmiany, które już są w miesiącu}}",
   "{n, plural, one {# směna} few {# směny} other {# směn}}": "{n, plural, one {# zmiana} few {# zmiany} many {# zmian} other {# zmiany}}",
   "{n, plural, one {# typ} few {# typy} other {# typů}}": "{n, plural, one {# typ} few {# typy} many {# typów} other {# typu}}",
   "{n, plural, one {# upozornění} few {# upozornění} other {# upozornění}}": "{n, plural, one {# ostrzeżenie} few {# ostrzeżenia} many {# ostrzeżeń} other {# ostrzeżenia}}",
@@ -515,5 +514,8 @@
   "Ukázat dny jako seznam": "Pokaż dni jako listę",
   "Potvrdit a uložit rozvrh jen uloží — tým ho uvidí, až ho publikuješ. „Uložit a publikovat“ nahoře udělá obojí najednou.": "Potwierdź i zapisz tylko zapisuje grafik — zespół zobaczy go po opublikowaniu. „Zapisz i opublikuj” u góry zrobi obie rzeczy naraz.",
   "Jak směna dopadla? Pochval nebo zkritizuj celou směnu.": "Jak poszła zmiana? Pochwal albo skrytykuj całą zmianę.",
-  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# osoba bez dostępności} few {# osoby bez dostępności} many {# osób bez dostępności} other {# osoby bez dostępności}}"
+  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# osoba bez dostępności} few {# osoby bez dostępności} many {# osób bez dostępności} other {# osoby bez dostępności}}",
+  "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# zmiana zapisana od jutra} few {# zmiany zapisane od jutra} many {# zmian zapisanych od jutra} other {# zmiany zapisanej od jutra}}",
+  "Dnešní a dřívější směny zůstanou.": "Dzisiejsze i wcześniejsze zmiany zostaną.",
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Od jutra w miesiącu nie ma nic zapisanego — dzisiejsze i wcześniejsze zmiany zostaną."
 }

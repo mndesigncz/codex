@@ -10,7 +10,7 @@ import { LIDE, KDO_JSEM, clen } from '../data/lide';
 import { OTEVIRACI_DOBA, type DemoStav, type Smena } from '../stav';
 import { mojeRole } from './zaklad';
 import { coverageGaps, missingSlots } from '@/lib/coverage';
-import { navrhniRozvrh, type ClovekGeneratoru } from '@/lib/rozvrhGenerator';
+import { navrhniRozvrh, prvniDenGenerovani, type ClovekGeneratoru } from '@/lib/rozvrhGenerator';
 
 /** Otisk uložených směn měsíce (jako md5 na serveru: souběh se pozná změnou). */
 function verzeMesice(s: DemoStav, mesic: string): string {
@@ -101,16 +101,18 @@ export const rozvrh: Obsluha = (p, k) => {
       if (verze && verze !== verzeMesice(s, mesic)) {
         return chyba('Rozvrh tohoto měsíce mezitím někdo změnil. Nic se neuložilo, zkontroluj uložené směny a ulož znovu.', 409, { konflikt: true });
       }
-      if (b.replaceMonth === true) s.smeny = s.smeny.filter(x => !x.date.startsWith(mesic + '-'));
+      // Jako server (N1): mazat i vkládat jen od zítřka, dnešek a minulost zůstávají.
+      const od = prvniDenGenerovani(mesic, s.dnes);
+      if (b.replaceMonth === true) s.smeny = s.smeny.filter(x => !x.date.startsWith(mesic + '-') || x.date < od);
       let n = 0;
       for (const x of list) {
         const employeeId = Number(x.employeeId);
-        if (!employeeId || !String(x.date ?? '').startsWith(mesic + '-') || !x.startTime || !x.endTime) continue;
+        if (!employeeId || !String(x.date ?? '').startsWith(mesic + '-') || String(x.date) < od || !x.startTime || !x.endTime) continue;
         s.smeny.push({ id: ++s.dalsiId, employeeId, date: String(x.date), startTime: String(x.startTime), endTime: String(x.endTime), type: String(x.type ?? 'flexible') });
         n++;
       }
       k.hlas('rozvrh-ulozen', { mesic, pocet: n });
-      return { status: 200, telo: { inserted: n, ok: true }, zpozdeni: 260 };
+      return { status: 200, telo: { inserted: n, ok: true, od }, zpozdeni: 260 };
     }
 
     const nahradit = opr.has('rozvrh.mazat_mesic') && b.nahradit !== false;
@@ -127,16 +129,17 @@ export const rozvrh: Obsluha = (p, k) => {
         priorDates: [], splitOk: true,
       };
     });
-    const ulozene = nahradit ? [] : s.smeny.filter(x => x.date.startsWith(mesic + '-'))
+    const od = prvniDenGenerovani(mesic, s.dnes);
+    const ulozene = s.smeny.filter(x => x.date.startsWith(mesic + '-') && (!nahradit || x.date < od))
       .map(x => ({ employeeId: x.employeeId, date: x.date, startTime: x.startTime, endTime: x.endTime, type: x.type }));
     const vysledek = navrhniRozvrh({
       month: mesic, lide, typy: typyProGenerator(s), openingHours: OTEVIRACI_DOBA,
-      pevne: [], pravidla: { balanceShifts: true, splitShifts: false }, trzby: null, ulozene,
+      pevne: [], pravidla: { balanceShifts: true, splitShifts: false }, trzby: null, ulozene, od,
     });
     k.hlas('rozvrh-vygenerovan', { mesic, pocet: vysledek.proposed.length });
     // Generování chvilku trvá i na skutečném serveru; bez prodlevy by tlačítko
     // „Vygenerovat" neukázalo ani stav načítání.
-    return { status: 200, telo: { ...vysledek, nahradit }, zpozdeni: 700 };
+    return { status: 200, telo: { ...vysledek, nahradit, od }, zpozdeni: 700 };
   }
 
   // ---- Zveřejnění: rozešle upozornění lidem se směnou ----

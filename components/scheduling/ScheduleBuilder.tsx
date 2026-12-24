@@ -58,7 +58,7 @@ import {
   BEZ_LIMITU, souhrnVarovani, varovaniLimitu, varovaniNoveSmeny, varovaniPodleSmeny, vycistiLimity,
   type LimityRozvrhu, type SmenaLimitu, type VarovaniSmeny,
 } from '@/lib/rozvrhLimity';
-import { planProtiTrzbam, tonPodilu, type DenProtiTrzbam, type TrzbyDnu } from '@/lib/rozvrhGenerator';
+import { planProtiTrzbam, prvniDenGenerovani, tonPodilu, type DenProtiTrzbam, type TrzbyDnu } from '@/lib/rozvrhGenerator';
 import { nactiTeamsMine, useOpravneni } from '../role/useOpravneni';
 import { nastavRozepsanyNavrh } from '../role/rozepsano';
 import { prepocitejDen, stavClenaDne, seradRadky, kolize, vychoziTyp, type StavClenaDne, type TypDne } from '@/lib/rozvrhDen';
@@ -158,6 +158,8 @@ interface NahledGeneratoru {
   hodiny?: { celkem: number; usporaDoporucenim: number };
   /** Z čeho návrh vyšel: true = uložení přepíše měsíc, false = návrh vedle uložených směn. */
   nahradit?: boolean;
+  /** Od kterého dne návrh je; dřívější dny (dnešek a minulost) uložení nemění. */
+  od?: string;
   /**
    * Vedení návrh ručně upravilo (přidalo nebo odebralo směnu). Pak se před
    * každou akcí, která návrh zahodí (nové generování, Zahodit náhled,
@@ -322,8 +324,9 @@ function monthLabel(month: string, jazyk: Jazyk) {
   return fmtDatum(`${month}-01`, { jazyk, styl: 'mesic' });
 }
 /** „3 směny, které už v měsíci jsou" — kolik uložených směn přepsání měsíce smaže. */
-function ulozeneVMesici(t: PrekladFn, n: number) {
-  return t('{n, plural, one {# směna, která už v měsíci je} few {# směny, které už v měsíci jsou} other {# směn, které už v měsíci jsou}}', { n });
+/** „12 směn uložených od zítřka“ — jen ty, které uložení návrhu opravdu smaže (dnešek a minulost zůstávají). */
+function ulozeneOdZitrka(t: PrekladFn, n: number) {
+  return t('{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}', { n });
 }
 /** „5. 10." — krátce do výčtu dnů. */
 /** Název dne uprostřed věty: malým písmenem, kromě němčiny (tam jsou to podstatná jména: „Montag“). */
@@ -945,7 +948,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
       }
       // Přepsání měsíce smaže i uložené směny a hned je publikuje — přepínač
       // je jen ve Wellu náhledu, který může být odrolovaný pryč.
-      if (nahradiUlozene && shifts.length > 0 && !nahrazeniPotvrzeno) { setPotvrdNahrazeni(true); return; }
+      if (nahradiUlozene && mizejici.length > 0 && !nahrazeniPotvrzeno) { setPotvrdNahrazeni(true); return; }
       setPublishing(true);
       const ulozeno = await commitPreview();
       if (!ulozeno) { setPublishing(false); return; }
@@ -1067,6 +1070,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           ...(data.trzby && typeof data.trzby === 'object' ? { trzby: data.trzby } : {}),
           ...(data.hodiny && typeof data.hodiny === 'object' ? { hodiny: data.hodiny } : {}),
           nahradit: typeof data.nahradit === 'boolean' ? data.nahradit : nahradit && smiMazat,
+          od: typeof data.od === 'string' ? data.od : prvniDenGenerovani(month, pragueToday()),
         });
       } else {
         setPreview({ proposed: [], warnings: [data.error ? tg(data.error) : t('Generování selhalo.')], gaps: [], understaffed: [] });
@@ -1131,8 +1135,18 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
   // databáze a „Potvrdit a uložit" (výchozí s přepsáním měsíce) ho vzápětí
   // smazalo spolu se vším ostatním — v rozvrhu zůstal původní návrh.
   const nahradiUlozene = !!preview && clearBeforeCommit && smiMazat;
+  // Přepis měsíce se týká jen dnů od zítřka (N1): dnešní a minulé směny
+  // uložení návrhu nikdy nesmaže. `nahraditOd` = první den, který se přepíše
+  // (null = nic se nepřepisuje); `zustavajici` = uložené směny, které po
+  // uložení návrhu v měsíci budou, `mizejici` = ty, které uložení smaže —
+  // z nich se počítá i věta „Uložením návrhu zmizí N směn“.
+  const navrhOd = preview ? (preview.od ?? prvniDenGenerovani(month, pragueToday())) : null;
+  const nahraditOd = nahradiUlozene ? navrhOd : null;
+  const zustavajici = useMemo(() => (nahraditOd ? shifts.filter(s => s.date < nahraditOd) : shifts), [shifts, nahraditOd]);
+  const mizejici = useMemo(() => (nahraditOd ? shifts.filter(s => s.date >= nahraditOd) : []), [shifts, nahraditOd]);
+  const zmiziDen = (datum: string) => nahraditOd != null && datum >= nahraditOd;
   const smenyNavrhuDne = (datum: string, proposed: Proposed[]) => [
-    ...(nahradiUlozene ? [] : (shiftsByDay[datum] ?? [])),
+    ...(zmiziDen(datum) ? [] : (shiftsByDay[datum] ?? [])),
     ...proposed.filter((x) => x.date === datum),
   ];
   // Doporučení „stačí jeden" platí i po ruční úpravě: odebraná druhá směna
@@ -1187,15 +1201,15 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
   // Hodnota filtru typů se ukládá do prohlížeče, takže nesmí záviset na jazyce: starší typy
   // (morning/afternoon/flexible) mají v klíči filtru českou podobu a překládá se jen zobrazení.
   const smenyFiltru = useMemo<SmenaFiltru[]>(() => [
-    ...(nahradiUlozene ? [] : shifts.map(s => ({
+    ...zustavajici.map(s => ({
       employeeId: s.employeeId, jmeno: s.employeeName, avatar: s.employeeAvatar || null,
       date: s.date, startTime: s.startTime, endTime: s.endTime, typ: resolveShiftType(s, shiftTypes, KLIC_CS).label,
-    }))),
+    })),
     ...(preview?.proposed ?? []).map(p => ({
       employeeId: p.employeeId, jmeno: p.employeeName, avatar: p.employeeAvatar || null,
       date: p.date, startTime: p.startTime, endTime: p.endTime, typ: p.shiftTypeName || resolveShiftType(p, shiftTypes, KLIC_CS).label,
     })),
-  ], [nahradiUlozene, shifts, preview, shiftTypes]);
+  ], [zustavajici, preview, shiftTypes]);
   const filtrAktivni = jeAktivni(filtr);
   // Lidé a typy filtrují směny; „jen díry" filtruje dny.
   const filtrujeSmeny = filtr.lide.length > 0 || filtr.typy.length > 0;
@@ -1276,14 +1290,14 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
     for (const s of shifts) if (s.hourlyRate != null) sazby.set(Number(s.employeeId), Number(s.hourlyRate));
     const vidi = (employeeId: number, typ: string, datum: string) => projdeSmena({ employeeId, typ }, filtr) && denProjde(denVidet(datum), filtr);
     return [
-      ...(nahradiUlozene ? [] : shifts.filter(s => vidi(s.employeeId, typUlozene(s), s.date))
-        .map(s => ({ employeeId: Number(s.employeeId), startTime: s.startTime, endTime: s.endTime, hourlyRate: s.hourlyRate ?? sazby.get(Number(s.employeeId)) ?? null }))),
+      ...zustavajici.filter(s => vidi(s.employeeId, typUlozene(s), s.date))
+        .map(s => ({ employeeId: Number(s.employeeId), startTime: s.startTime, endTime: s.endTime, hourlyRate: s.hourlyRate ?? sazby.get(Number(s.employeeId)) ?? null })),
       ...(preview?.proposed ?? []).filter(p => vidi(p.employeeId, typNavrhu(p), p.date))
         .map(p => ({ employeeId: Number(p.employeeId), startTime: p.startTime, endTime: p.endTime, hourlyRate: sazby.get(Number(p.employeeId)) ?? null })),
     ];
     // typUlozene/typNavrhu závisí na shiftTypes, denVidet na problemsByDate + drzeneDny
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [members, shifts, preview, nahradiUlozene, filtr, shiftTypes, problemsByDate, drzeneDny]);
+  }, [members, shifts, zustavajici, preview, filtr, shiftTypes, problemsByDate, drzeneDny]);
   const naklad = useMemo(() => {
     const n = nakladPlanu(smenyPlanu);
     return smiMzdy ? n : { ...n, castka: null };
@@ -1297,9 +1311,9 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
   const limity = infoPlanu.data?.limity ?? BEZ_LIMITU;
   const zacatekLimitu: 0 | 1 = infoPlanu.data?.zacatekTydne ?? zacatek;
   const smenyLimitu = useMemo<SmenaLimitu[]>(() => [
-    ...(nahradiUlozene ? [] : shifts).map(s => ({ klic: `u-${s.id}`, employeeId: Number(s.employeeId), date: s.date, startTime: s.startTime, endTime: s.endTime })),
+    ...zustavajici.map(s => ({ klic: `u-${s.id}`, employeeId: Number(s.employeeId), date: s.date, startTime: s.startTime, endTime: s.endTime })),
     ...(preview?.proposed ?? []).map(p => ({ klic: klicNavrhu(p), employeeId: Number(p.employeeId), date: p.date, startTime: p.startTime, endTime: p.endTime })),
-  ], [shifts, preview, nahradiUlozene]);
+  ], [zustavajici, preview]);
   const varovaniLimit = useMemo(() => varovaniLimitu(smenyLimitu, limity, zacatekLimitu), [smenyLimitu, limity, zacatekLimitu]);
   const varovaniSmen = useMemo(() => varovaniPodleSmeny(varovaniLimit), [varovaniLimit]);
   const souhrnLimitu = useMemo(() => souhrnVarovani(varovaniLimit), [varovaniLimit]);
@@ -1312,10 +1326,10 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
     for (const m of members) if (m.hourly_rate != null) sazby.set(Number(m.id), Number(m.hourly_rate));
     for (const s of shifts) if (s.hourlyRate != null) sazby.set(Number(s.employeeId), Number(s.hourlyRate));
     return [
-      ...(nahradiUlozene ? [] : shifts).map(s => ({ date: s.date, startTime: s.startTime, endTime: s.endTime, hourlyRate: s.hourlyRate ?? sazby.get(Number(s.employeeId)) ?? null })),
+      ...zustavajici.map(s => ({ date: s.date, startTime: s.startTime, endTime: s.endTime, hourlyRate: s.hourlyRate ?? sazby.get(Number(s.employeeId)) ?? null })),
       ...(preview?.proposed ?? []).map(p => ({ date: p.date, startTime: p.startTime, endTime: p.endTime, hourlyRate: sazby.get(Number(p.employeeId)) ?? null })),
     ];
-  }, [members, shifts, preview, nahradiUlozene]);
+  }, [members, shifts, zustavajici, preview]);
   const planTrzby = useMemo(() => (trzbyDnu ? planProtiTrzbam(smenyMesiceSeSazbou, trzbyDnu, dnyMesice) : null), [trzbyDnu, smenyMesiceSeSazbou, dnyMesice]);
   const bezSazby = useMemo(() => (smiMzdy ? lideBezSazby(smenyPlanu) : 0), [smiMzdy, smenyPlanu]);
   // Náklad člověka v přehledu „Směny podle lidí": jeho hodiny za měsíc (všech typů, jako přehled)
@@ -1378,7 +1392,9 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
   const hintCelyMesic = filtrAktivni ? ` ${t('Vždy celý měsíc — filtr se nepoužije.')}` : '';
   /** Přidání v okně dne: směnu, kterou filtr mřížky skryje, si zapamatovat na hlášku. */
   const pridejVOkne = async (x: NovaSmena) => {
-    const ok = preview ? pridejDoNavrhu(x) : await addShift(x);
+    // Dnešek a minulost do návrhu nepatří (generátor na ně nesahá, N1):
+    // směna přidaná na takový den jde rovnou do rozvrhu, i když je návrh otevřený.
+    const ok = preview && navrhOd && x.date >= navrhOd ? pridejDoNavrhu(x) : await addShift(x);
     const typ = shiftTypes.find(t => t.name === x.type)?.name ?? x.type;
     if (ok && jeAktivni(filtr) && !projdeSmena({ employeeId: x.employeeId, typ }, filtr)) mimoFiltrRef.current.push({ employeeId: x.employeeId, typ });
     return ok;
@@ -1837,9 +1853,9 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
             <ul className="list">
               <SwitchRow checked={clearBeforeCommit} onChange={(v) => zadejGenerovani(v)} title={t('Nahradit uložené směny měsíce')}
                 hint={clearBeforeCommit
-                  ? (shifts.length > 0
-                    ? `${t('Uložením návrhu zmizí {smeny}.', { smeny: ulozeneVMesici(t, shifts.length) })}${shifts.some(x => x.note) ? ` ${t('Zmizí i jejich poznámky ke směnám.')}` : ''}`
-                    : t('V měsíci zatím nic uloženého není.'))
+                  ? (mizejici.length > 0
+                    ? `${t('Uložením návrhu zmizí {smeny}.', { smeny: ulozeneOdZitrka(t, mizejici.length) })}${mizejici.some(x => x.note) ? ` ${t('Zmizí i jejich poznámky ke směnám.')}` : ''}${zustavajici.length > 0 ? ` ${t('Dnešní a dřívější směny zůstanou.')}` : ''}`
+                    : shifts.length > 0 ? t('Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.') : t('V měsíci zatím nic uloženého není.'))
                   : t('Návrh se přidá k uloženým směnám a počítá s nimi — nic se nesmaže.')} />
             </ul>
           )}
@@ -1896,7 +1912,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           {tydenni ? (
             <TydenniPohled
               tydny={tydny} tyden={tydenAktivni} onTyden={setTyden} mesic={month} zacatek={zacatek} jazyk={jazyk}
-              radky={radkyTydne} dny={dnyAktivnihoTydne} hodiny={hodinyTydne} nahradiUlozene={nahradiUlozene}
+              radky={radkyTydne} dny={dnyAktivnihoTydne} hodiny={hodinyTydne} nahraditOd={nahraditOd}
               mimoFiltr={(d) => !denProjde(denVidet(d), filtr)}
               smenyDne={(d) => ({
                 ulozene: (shiftsByDay[d] ?? []).filter(s => projdeSmena({ employeeId: s.employeeId, typ: typUlozene(s) }, filtr)),
@@ -1918,7 +1934,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
               tecka={(s) => tridaTecky(resolveShiftType(s, shiftTypes, t).color)}
               typ={(s) => resolveShiftType(s, shiftTypes, t).label}
               problem={(d) => { const pr = problemsByDate[d]; return !pr ? null : pr.gaps.some(jePovinna) ? 'povinna' : 'zadouci'; }}
-              nahradiUlozene={nahradiUlozene}
+              nahraditOd={nahraditOd}
               onDen={otevriDen}
             />
           ) : (<>
@@ -1967,7 +1983,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
                   type="button"
                   onClick={() => otevriDen(cell)}
                   title={problemTitle}
-                  aria-label={`${dayLabel(cell, jazyk)}: ${smenTxt(t, dayShifts.length)}${filtrujeSmeny ? ` ${t('podle filtru')}` : ''}${nahradiUlozene && dayShifts.length > 0 ? ` (${t('uložením návrhu se nahradí')})` : ''}${dayProposed.length > 0 ? `, ${t('v návrhu {smen}', { smen: smenTxt(t, dayProposed.length) })}` : ''}${hole ? `, ${t('nikdo neotevře')}` : problem ? `, ${t('chybí druhý člověk')}` : ''}`}
+                  aria-label={`${dayLabel(cell, jazyk)}: ${smenTxt(t, dayShifts.length)}${filtrujeSmeny ? ` ${t('podle filtru')}` : ''}${zmiziDen(cell) && dayShifts.length > 0 ? ` (${t('uložením návrhu se nahradí')})` : ''}${dayProposed.length > 0 ? `, ${t('v návrhu {smen}', { smen: smenTxt(t, dayProposed.length) })}` : ''}${hole ? `, ${t('nikdo neotevře')}` : problem ? `, ${t('chybí druhý člověk')}` : ''}`}
                   data-dira={hole ? 'povinna' : problem ? 'zadouci' : undefined}
                   data-znacka-diry={znacka ? 'ano' : undefined}
                   // Na telefonu jen 2 px do stran: pilulka s tečkou a avatarem potřebuje 32 px.
@@ -2017,7 +2033,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
                           // Uložení návrhu tyhle směny přepíše — v mřížce proto ztlumené a přeškrtnuté,
                           // ať je vidět, co zůstane. Tlumí se tokenem (text-black/45 hlídá kontrola
                           // kontrastu), ne opacity: ta na 11 px srazila kontrast asi na 2 : 1.
-                          className={`${TRIDA_PILULKY} bg-black/[0.05] ${nahradiUlozene ? 'line-through text-black/45' : 'text-black/70'}`}>
+                          className={`${TRIDA_PILULKY} bg-black/[0.05] ${zmiziDen(cell) ? 'line-through text-black/45' : 'text-black/70'}`}>
                           <span className={`${TRIDA_TECKY_PILULKY} ${tridaTecky(rt.color)}`} />
                           <Avatar emoji={s.employeeAvatar} name={s.employeeName} size="2xs" ring={false} className="sm:hidden" />
                           <span className="hidden sm:inline truncate min-w-0">{kratkaFiltru.get(Number(s.employeeId)) ?? s.employeeName}</span>
@@ -2054,7 +2070,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
                   {/* Patička od `sm`: „3 · 24 h" (směny a hodiny, co buňka kreslí — uložené i návrh).
                       Pod `sm` se nekreslí: tři pilulky s patičkou by se do 84 px nevešly. */}
                   {(dayShifts.length > 0 || dayProposed.length > 0) && (() => {
-                    const souhrn = souhrnDne([...(nahradiUlozene ? [] : dayShifts), ...dayProposed]);
+                    const souhrn = souhrnDne([...(zmiziDen(cell) ? [] : dayShifts), ...dayProposed]);
                     return <span aria-hidden className="hidden sm:block mt-auto t-meta tabular-nums truncate" data-paticka-dne>{souhrn.smen} · {hodinyTextJ(souhrn.hodin, jazyk)} {t('h')}</span>;
                   })()}
                 </button>
@@ -2231,7 +2247,7 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           </>}>
           <p className="text-sm text-black/60 text-pretty">
             {t('Navržený rozvrh i s tvými úpravami je zatím jen tady v prohlížeči. Při přepnutí měsíce by se zahodil.')}
-            {nahradiUlozene && shifts.length > 0 ? ` ${t('Uložením zmizí {smeny}.', { smeny: ulozeneVMesici(t, shifts.length) })}` : ''}
+            {mizejici.length > 0 ? ` ${t('Uložením zmizí {smeny}.', { smeny: ulozeneOdZitrka(t, mizejici.length) })}` : ''}
           </p>
         </Modal>
       )}
@@ -2264,8 +2280,8 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
             <Button variant="primary" icon="send" loading={publishing} onClick={async () => { setPotvrdNahrazeni(false); await publish(true); }}>{t('Nahradit a publikovat')}</Button>
           </>}>
           <p className="text-sm text-black/60 text-pretty">
-            {t('Uložením návrhu zmizí {smeny}, a lidé hned dostanou rozvrh jen z návrhu.', { smeny: ulozeneVMesici(t, shifts.length) })}
-            {shifts.some(x => x.note) && <>{' '}{t('Zmizí i jejich poznámky ke směnám.')}</>}
+            {t('Uložením návrhu zmizí {smeny}, a lidé hned dostanou rozvrh jen z návrhu.', { smeny: ulozeneOdZitrka(t, mizejici.length) })}
+            {mizejici.some(x => x.note) && <>{' '}{t('Zmizí i jejich poznámky ke směnám.')}</>}
             {' '}{t('Chceš-li je ponechat, vypni v náhledu „Nahradit uložené směny měsíce".')}
           </p>
         </Modal>
@@ -2297,8 +2313,9 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           openingHours={openingHours}
           unavailable={unavailableOn(dayModal)}
           submissions={submissions}
-          navrh={!!preview}
-          nahradiUlozene={nahradiUlozene}
+          // Návrh se týká jen dnů od zítřka: dnešní a minulý den se upravuje rovnou v rozvrhu.
+          navrh={!!preview && !!navrhOd && dayModal >= navrhOd}
+          nahradiUlozene={zmiziDen(dayModal)}
           filtrAktivni={filtrujeSmeny}
           // Jen se zapnutým doporučením podle tržeb — jinak undefined a okno o tržbách mlčí.
           doporuceni={doporuceniByDate[dayModal]}
@@ -2345,14 +2362,15 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
  * „08–16 · Eva · Ranní". Aktuální měsíc začíná dneškem; dřívější dny se rozbalí tlačítkem.
  * Klepnutí na den otevře stejné okno dne jako mřížka (přidat, upravit, výměna).
  */
-function AgendaMesice({ dny, jazyk, smenyDne, tecka, typ, problem, nahradiUlozene, onDen }: {
+function AgendaMesice({ dny, jazyk, smenyDne, tecka, typ, problem, nahraditOd, onDen }: {
   dny: string[];
   jazyk: Jazyk;
   smenyDne: (den: string) => { ulozene: Shift[]; navrh: Proposed[] };
   tecka: (s: Shift | Proposed) => string;
   typ: (s: Shift | Proposed) => string;
   problem: (den: string) => 'povinna' | 'zadouci' | null;
-  nahradiUlozene: boolean;
+  /** První den, jehož uložené směny uložení návrhu smaže (null = nic se nepřepisuje). */
+  nahraditOd: string | null;
   onDen: (den: string) => void;
 }) {
   const t = useT('rozvrh');
@@ -2393,7 +2411,7 @@ function AgendaMesice({ dny, jazyk, smenyDne, tecka, typ, problem, nahradiUlozen
                 ) : (
                   <span className="mt-2 flex flex-col gap-1.5" aria-hidden>
                     {vse.map(({ s: sm, navrh: jeNavrh }, i) => (
-                      <span key={i} className={`flex items-center gap-2 min-w-0 rounded-xl px-2 py-1.5 ${jeNavrh ? 'border border-dashed border-black/30 dark:border-white/40' : 'bg-black/[0.04]'} ${!jeNavrh && nahradiUlozene ? 'line-through text-black/45' : ''}`}>
+                      <span key={i} className={`flex items-center gap-2 min-w-0 rounded-xl px-2 py-1.5 ${jeNavrh ? 'border border-dashed border-black/30 dark:border-white/40' : 'bg-black/[0.04]'} ${!jeNavrh && nahraditOd != null && den >= nahraditOd ? 'line-through text-black/45' : ''}`}>
                         <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${tecka(sm)}`} />
                         <span className="tabular-nums text-[13px] font-semibold shrink-0">{casKratce(sm.startTime, sm.endTime)}</span>
                         <Avatar emoji={sm.employeeAvatar} name={sm.employeeName} size="2xs" ring={false} />
@@ -2412,7 +2430,7 @@ function AgendaMesice({ dny, jazyk, smenyDne, tecka, typ, problem, nahradiUlozen
   );
 }
 
-function TydenniPohled({ tydny, tyden, onTyden, mesic, zacatek, jazyk, radky, dny, hodiny, nahradiUlozene, mimoFiltr, smenyDne, tecka, varovani, trzby = null, cilMezd = null, onDen }: {
+function TydenniPohled({ tydny, tyden, onTyden, mesic, zacatek, jazyk, radky, dny, hodiny, nahraditOd, mimoFiltr, smenyDne, tecka, varovani, trzby = null, cilMezd = null, onDen }: {
   tydny: string[];
   tyden: string;
   onTyden: (t: string) => void;
@@ -2422,7 +2440,8 @@ function TydenniPohled({ tydny, tyden, onTyden, mesic, zacatek, jazyk, radky, dn
   radky: { id: number; jmeno: string; avatar: string | null }[];
   dny: string[];
   hodiny: Map<number, number>;
-  nahradiUlozene: boolean;
+  /** První den, jehož uložené směny uložení návrhu smaže (null = nic se nepřepisuje). */
+  nahraditOd: string | null;
   /** Den, který filtr „jen dny s dírou" skrývá. */
   mimoFiltr: (den: string) => boolean;
   smenyDne: (den: string) => { ulozene: Shift[]; navrh: Proposed[] };
@@ -2441,7 +2460,7 @@ function TydenniPohled({ tydny, tyden, onTyden, mesic, zacatek, jazyk, radky, dn
   const rozsah = `${fmtDatum(dny[0], { jazyk, styl: 'kratce' })} – ${fmtDatum(dny[6], { jazyk, styl: 'kratce' })}`;
   const poDnech = dny.map(d => ({ den: d, vMesici: d.slice(0, 7) === mesic, mimo: mimoFiltr(d), ...smenyDne(d) }));
   const celkem = poDnech.map(d => {
-    const vse = [...(nahradiUlozene ? [] : d.ulozene), ...d.navrh];
+    const vse = [...(nahraditOd != null && d.den >= nahraditOd ? [] : d.ulozene), ...d.navrh];
     return { lidi: new Set(vse.map(s => Number(s.employeeId))).size, hodin: souhrnDne(vse).hodin };
   });
   const hodinCelkem = radky.reduce((n, c) => n + (hodiny.get(c.id) ?? 0), 0);
@@ -2451,7 +2470,7 @@ function TydenniPohled({ tydny, tyden, onTyden, mesic, zacatek, jazyk, radky, dn
     <span key={klic} title={`${s.employeeName} · ${'shiftTypeName' in s && s.shiftTypeName ? s.shiftTypeName : s.type} · ${fmtHM(s.startTime)}–${fmtHM(s.endTime)}${'note' in s && s.note ? ` · ${s.note}` : ''}`}
       className={`flex items-start gap-0.5 lg:gap-1 min-w-0 rounded-xl px-0.5 lg:px-1 py-0.5 font-medium overflow-hidden ${navrh
         ? 'border border-dashed border-black/30 dark:border-white/40 text-black/70'
-        : `bg-black/[0.05] ${nahradiUlozene ? 'line-through text-black/45' : 'text-black/70'}`}`}>
+        : `bg-black/[0.05] ${nahraditOd != null && s.date >= nahraditOd ? 'line-through text-black/45' : 'text-black/70'}`}`}>
       <span className={`h-2 w-2 mt-[3px] rounded-full shrink-0 ${tecka(s)}`} />
       <span className="flex flex-col min-w-0 leading-snug">
         <span className="flex flex-wrap min-w-0 tabular-nums">

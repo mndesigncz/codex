@@ -431,7 +431,6 @@
   "{n, plural, one {# navržená změna} few {# navržené změny} other {# navržených změn}}. Odškrtni, co měnit nechceš.": "{n, plural, one {# proposed change} other {# proposed changes}}. Untick what you don’t want to change.",
   "{n, plural, one {# platná směna} few {# platné směny} other {# platných směn}} k importu": "{n, plural, one {# valid shift} other {# valid shifts}} to import",
   "{n, plural, one {# problém} few {# problémy} other {# problémů}} (přeskočeno)": "{n, plural, one {# problem} other {# problems}} (skipped)",
-  "{n, plural, one {# směna, která už v měsíci je} few {# směny, které už v měsíci jsou} other {# směn, které už v měsíci jsou}}": "{n, plural, one {# shift that is already in the month} other {# shifts that are already in the month}}",
   "{n, plural, one {# směna} few {# směny} other {# směn}}": "{n, plural, one {# shift} other {# shifts}}",
   "{n, plural, one {# typ} few {# typy} other {# typů}}": "{n, plural, one {# type} other {# types}}",
   "{n, plural, one {# upozornění} few {# upozornění} other {# upozornění}}": "{n, plural, one {# warning} other {# warnings}}",
@@ -515,5 +514,8 @@
   "Ukázat dny jako seznam": "Show days as a list",
   "Potvrdit a uložit rozvrh jen uloží — tým ho uvidí, až ho publikuješ. „Uložit a publikovat“ nahoře udělá obojí najednou.": "Confirm and save only saves the schedule — the team sees it once you publish. “Save and publish” at the top does both at once.",
   "Jak směna dopadla? Pochval nebo zkritizuj celou směnu.": "How did the shift go? Praise or critique the whole shift.",
-  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# person without availability} other {# people without availability}}"
+  "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# person without availability} other {# people without availability}}",
+  "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# shift saved from tomorrow on} other {# shifts saved from tomorrow on}}",
+  "Dnešní a dřívější směny zůstanou.": "Today's and earlier shifts stay.",
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Nothing is saved from tomorrow on — today's and earlier shifts stay."
 }
