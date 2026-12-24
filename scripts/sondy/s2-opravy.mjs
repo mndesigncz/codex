@@ -252,7 +252,13 @@ for (const locale of ['cs-CZ', 'de-DE', 'en-US']) {
   tvrdi('N4: první klepnutí objednávku vytvoří', await dokud(async () => (await objednavek()) > pred, 4000));
   // Po objednání se okno samo zavře; otevřít znovu, jako by člověk klepl na „Nakoupit" podruhé.
   await p.waitForTimeout(1500);
-  if (!(await p.getByRole('dialog').first().isVisible().catch(() => false))) { await p.getByRole('button', { name: /Nakoupit/ }).first().click(); await p.waitForTimeout(600); }
+  // Štafeta kolo 3: po objednání všeho je na telefonu limetkou zase „Přidat položku" a seznam je v „···" jako „Nákupní seznam".
+  if (!(await p.getByRole('dialog').first().isVisible().catch(() => false))) {
+    const vHlavicce = p.locator('main').getByRole('button', { name: /^(Nakoupit|Nákupní seznam)/ }).first();
+    if (await vHlavicce.isVisible().catch(() => false)) await vHlavicce.click();
+    else { await p.locator('main').getByRole('button', { name: 'Další akce', exact: true }).first().click(); await p.getByRole('menuitem', { name: /^Nákupní seznam/ }).click(); }
+    await p.waitForTimeout(600);
+  }
   const tl2 = p.getByRole('dialog').locator('[data-objednat]');
   // Objednávky vznikají po dodavatelích jedna za druhou — počká se, až okno doobjednává.
   tvrdi('N4: podruhé je tlačítko „Vše je objednané" a zamčené', await dokud(async () => /Vše je objednané/.test(await tl2.innerText().catch(() => '')), 8000) && await tl2.isDisabled());

@@ -174,7 +174,6 @@
   "Hledat člověka…": "Szukaj osoby…",
   "Hledat…": "Szukaj…",
   "Hlášení od týmu": "Zgłoszenia od zespołu",
-  "Hlášení od týmu ({n} nových)": "Zgłoszenia od zespołu ({n} nowych)",
   "Hlášení ze skladu": "Zgłoszenia z magazynu",
   "Hlídat zásoby podle": "Pilnuj zapasów według",
   "Hlídání zásob · v {jednotka}": "Pilnowanie zapasów · w {jednotka}",
@@ -3288,5 +3287,13 @@
   "Bere se po částech? Doplnit obsah": "Zużywane po trochu? Podaj zawartość",
   "před uzávěrkou": "przed zamknięciem",
   "Další volby": "Więcej opcji",
-  "Základní údaje": "Podstawowe dane"
+  "Základní údaje": "Podstawowe dane",
+  "Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})": "Zgłoszenia od zespołu ({n, plural, one {# nowe} few {# nowe} many {# nowych} other {# nowych}})",
+  "Všechno pod limitem už je objednané.": "Wszystko poniżej limitu jest już zamówione.",
+  "ve skladu {mnozstvi} {jednotka}, sklad vede celé": "w magazynie {mnozstvi} {jednotka}, magazyn liczy całe",
+  "do skladu nepřibylo nic, sklad vede celé {jednotka}": "nic nie dodano do magazynu, magazyn liczy całe {jednotka}",
+  "do skladu nepřibylo nic": "nic nie dodano do magazynu",
+  "ve skladu už {ma} {jednotka}, přibude {rozdil}": "w magazynie już {ma} {jednotka}, przybędzie {rozdil}",
+  "ve skladu {ma} {jednotka}, ubude {rozdil}": "w magazynie {ma} {jednotka}, ubędzie {rozdil}",
+  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "Po zapisaniu magazyn zostanie wyrównany do pozycji. To, co już jest w magazynie, nie zostanie dodane ponownie."
 }

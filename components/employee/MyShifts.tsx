@@ -176,19 +176,27 @@ export default function MyShifts({ user }: Props) {
                     // Instrukce vedení ke směně (kolo 7: „Otevíráš sám, klíče u Petry") nad tím, s kým směnu máš.
                     detail={s.note || tym.zapnuto ? <>
                       {s.note && (
-                        <span className="flex items-start gap-1.5 text-[#16181A]" data-poznamka-smeny>
+                        <span className="flex items-start gap-1.5 text-[#16181A] max-[640px]:hidden" data-poznamka-smeny>
                           <Icon name="chat" size={13} className="shrink-0 mt-0.5 text-black/45" />
                           <span className="min-w-0 text-pretty">{s.note}</span>
                         </span>
                       )}
                       {tym.zapnuto && <span className="block"><KolegoveSmeny kolegove={kolegoveKeSmene(s, tym.smeny)} hotovo={tym.hotovo} /></span>}
                     </> : undefined}
+                    // N57: na telefonu má poznámka vlastní řádek přes celou šířku. Ve sloupci textu vedle času,
+                    // tlačítka a šipky jí zbylo asi 95 px a lámala se do šesti řádků.
+                    telefon={s.note ? (
+                      <span className="flex items-start gap-1.5 text-[13px] leading-snug text-[#16181A]" data-poznamka-smeny>
+                        <Icon name="chat" size={13} className="shrink-0 mt-0.5 text-black/45" />
+                        <span className="min-w-0 text-pretty">{s.note}</span>
+                      </span>
+                    ) : undefined}
                     value={`${fmtHM(s.startTime ?? s.start_time)}–${fmtHM(s.endTime ?? s.end_time)}`}
                     // Jediná akce směny rovnou jako tlačítko (audit kola 6, Z10) — u zaměstnance i vedení:
                     // „···" s jednou položkou stálo tři klepnutí a dvě vrstvy za to, co se z telefonu
                     // dělá nejčastěji. Okno s poznámkou zůstává (nabídnout = dvě klepnutí).
                     actions={smiBurza ? (!nabidnuto ? (
-                      <Button variant="secondary" size="sm" icon="handover" className="relative z-[1] max-sm:!w-9 max-sm:!px-0 sm:w-32"
+                      <Button variant="secondary" size="sm" icon="handover" className="tap-target relative z-[1] max-sm:!w-9 max-sm:!px-0 sm:w-32"
                         aria-label={t('Nabídnout do burzy směnu {den}', { den: denVeVete(d) })}
                         title={t('Kolega si ji může vzít, vedení výměnu schválí.')}
                         onClick={() => { setNabidnout(s); setPoznamka(''); setChyba(null); }}>

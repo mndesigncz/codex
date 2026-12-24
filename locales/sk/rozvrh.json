@@ -517,5 +517,13 @@
   "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# človek bez dostupnosti} few {# ľudia bez dostupnosti} other {# ľudí bez dostupnosti}}",
   "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# zmena uložená od zajtra} few {# zmeny uložené od zajtra} other {# zmien uložených od zajtra}}",
   "Dnešní a dřívější směny zůstanou.": "Dnešné a skoršie zmeny zostanú.",
-  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Od zajtra v mesiaci nie je nič uložené — dnešné a skoršie zmeny zostanú."
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Od zajtra v mesiaci nie je nič uložené — dnešné a skoršie zmeny zostanú.",
+  "Vymazat směny od zítřka…": "Vymazať zmeny od zajtra…",
+  "V tomhle měsíci nejsou žádné směny.": "V tomto mesiaci nie sú žiadne zmeny.",
+  "Směny do dneška se nemažou: odpracované dny jsou podklad pro mzdy.": "Zmeny do dneška sa nemažú: odpracované dni sú podklad pre mzdy.",
+  "Smaže směny od zítřka do konce měsíce. Dnešek a odpracované dny zůstanou. Potvrdíš to ještě jednou.": "Zmaže zmeny od zajtra do konca mesiaca. Dnešok a odpracované dni zostanú. Potvrdíš to ešte raz.",
+  "Vymazat směny od zítřka?": "Vymazať zmeny od zajtra?",
+  "Vymazat od zítřka": "Vymazať od zajtra",
+  "Smaže {smeny} od zítřka do konce měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.": "Zmaže {smeny} od zajtra do konca mesiaca. Nedá sa to vziať späť — ľudia, ktorým rozvrh prišiel, ho však v upozornení stále majú.",
+  "{smeny} do dneška zůstane: odpracované dny jsou podklad pro docházku a mzdy.": "{smeny} do dneška zostane: odpracované dni sú podklad pre dochádzku a mzdy."
 }

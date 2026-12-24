@@ -21,8 +21,12 @@ import { menaPodniku } from '@/lib/menaPodniku';
 import { pragueDaySafe, pragueToday } from '@/lib/pragueTime';
 import { datumNakupu, jeKategorieUctenky } from '@/lib/financeWidgety';
 import { ocistiKlic } from '@/lib/idempotenceKlic';
-import { castkaZPolozek, cistePolozky, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
-import { overPolozky, polozkyUctenek, polozkyUctenky, ulozPolozky, vratZeSkladu, type KontextUctenky, type VysledekSkladu } from '@/lib/uctenkyPolozkyDb';
+import { castkaUctenky, castkaZPolozek, cistePolozky, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
+import {
+  odemkniUctenku, overPolozky, polozkyUctenek, polozkyUctenky, UCTENKA_ZAMCENA, ulozPolozky, vratZeSkladu, zamkniUctenku,
+  type KontextUctenky, type VysledekSkladu,
+} from '@/lib/uctenkyPolozkyDb';
+import { zajistiUctenky } from '@/lib/uctenkySchema';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,11 +46,15 @@ type Clen = Exclude<Awaited<ReturnType<typeof clen>>, NextResponse>;
 const kontext = (u: Clen, receiptId: number, dodavatel: string | null, den: string): KontextUctenky =>
   ({ teamId: u.team_id, meId: u.id, receiptId, dodavatel, den, smiSklad: u.smiSklad, smiCeny: u.smiCeny });
 
+/** Sloupce a tabulka položek založené i bez /api/init; když to nejde, routy se chovají jako před migrací. */
+const priprav = () => zajistiUctenky().catch(e => { console.error('[uctenky] schéma se nepodařilo připravit', e); });
+
 const NEULOZENE_POLOZKY = 'Účtenka se uložila, ale položky ne. Zkus to odeslat znovu, podruhé se nic nezaloží.';
 
 export async function GET() {
   const u = await clen(['finance.uctenky_zobrazit', 'finance.uctenky_pridat']);
   if (jeOdpoved(u)) return u;
+  await priprav();
   try {
     // Kolo 81: datum nákupu a kategorie (sloupce přibyly s DDL; před migrací GET spadne do catch jako dřív).
     const rows = u.vse
@@ -85,8 +93,9 @@ export async function POST(req: NextRequest) {
   const { polozky } = vstup;
   const doSkladu = b.toStock === true && polozky.length > 0;
   // Chybějící částka se dopočítá z položek (jen když mají cenu všechny).
-  const amount = b.amount === null || b.amount === undefined || b.amount === ''
-    ? castkaZPolozek(polozky) : Math.max(0, Math.round(Number(b.amount)) || 0);
+  const zadana = castkaUctenky(b.amount);
+  if (!zadana.ok) return NextResponse.json({ error: zadana.chyba }, { status: 400 });
+  const amount = zadana.hodnota ?? castkaZPolozek(polozky);
   if (!photoUrl && !supplier && !amount && !note && polozky.length === 0) {
     return NextResponse.json({ error: 'Účtenka je prázdná.' }, { status: 400 });
   }
@@ -97,6 +106,8 @@ export async function POST(req: NextRequest) {
   const category = b.category == null || b.category === '' ? 'suroviny' : (jeKategorieUctenky(b.category) ? b.category : null);
   if (!category) return NextResponse.json({ error: 'Neznámá kategorie účtenky.' }, { status: 400 });
   const klic = ocistiKlic(b.key);
+  await priprav();
+  let zamek: { id: number; token: string } | null = null;
   try {
     // Opakované odeslání: tahle účtenka už je založená, jen se dorovná podle formuláře.
     let [row] = klic
@@ -131,6 +142,10 @@ export async function POST(req: NextRequest) {
         RETURNING id` as any[];
     }
     const id = Number(row.id);
+    // Dvojklik i opakování po výpadku jdou po sobě: druhý požadavek počká, až první srovná sklad.
+    const z = await zamkniUctenku(u.team_id, id);
+    if (!z || z === 'neni') return NextResponse.json({ error: z ? 'Účtenku mezitím někdo smazal. Zavři okno a zapiš ji znovu.' : UCTENKA_ZAMCENA }, { status: 409 });
+    zamek = { id, token: z.token };
     if (!nova) {
       await sql`
         UPDATE receipts SET photo_url = ${photoUrl}, supplier = ${supplier}, amount = ${amount}, note = ${note},
@@ -158,7 +173,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, receipt: { ...ulozena, toStock: doSkladu, items: polozky.length ? await polozkyUctenky(u.team_id, id) : [] }, stock: sklad });
   } catch (e) {
     console.error('[uctenky] uložení selhalo', e);
-    return NextResponse.json({ error: 'Účtenky se ještě připravují. Zkus to za chvíli znovu.' }, { status: 400 });
+    return NextResponse.json({ error: 'Účtenku se nepodařilo uložit. Zkus to za chvíli znovu, podruhé se nic nezaloží.' }, { status: 500 });
+  } finally {
+    if (zamek) await odemkniUctenku(u.team_id, zamek.id, zamek.token);
   }
 }
 
@@ -174,48 +191,62 @@ export async function PATCH(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
   const id = parseInt(b.id);
   if (!Number.isFinite(id)) return NextResponse.json({ error: 'Neplatné ID' }, { status: 400 });
-  const [row] = await sql`SELECT * FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
-  if (!row) return NextResponse.json({ error: 'Účtenka nenalezena' }, { status: 404 });
-  const supplier = b.supplier !== undefined ? (b.supplier ? String(b.supplier).trim().slice(0, 160) : null) : row.supplier;
   // Bez `items` zůstanou položky, jak jsou; prázdný seznam je smaže.
   const vstup = b.items === undefined ? null : cistePolozky(b.items);
   if (vstup && !vstup.ok) return NextResponse.json({ error: vstup.chyba }, { status: 400 });
-  const bezCastky = b.amount === null || b.amount === '';
-  const amount = b.amount !== undefined
-    ? (bezCastky ? (vstup ? castkaZPolozek(vstup.polozky) : null) : Math.max(0, Math.round(Number(b.amount)) || 0))
-    : row.amount;
-  const note = b.note !== undefined ? (b.note ? String(b.note).trim().slice(0, 1000) : null) : row.note;
-  // Kolo 81: datum nákupu a kategorie se dají opravit z detailu v knize výdajů.
-  const dnes = pragueToday();
-  const purchaseDate = b.purchaseDate !== undefined ? datumNakupu(b.purchaseDate, dnes) : (row.purchase_date ?? null);
-  if (b.purchaseDate !== undefined && !purchaseDate) return NextResponse.json({ error: 'Datum nákupu musí být ve tvaru RRRR-MM-DD a nejpozději dnes.' }, { status: 400 });
-  const category = b.category !== undefined ? (jeKategorieUctenky(b.category) ? b.category : null) : (row.category ?? null);
-  if (b.category !== undefined && !category) return NextResponse.json({ error: 'Neznámá kategorie účtenky.' }, { status: 400 });
-  const den = purchaseDate ?? pragueDaySafe(row.created_at);
-  const k = kontext(u, id, supplier, den);
-  let polozky = vstup?.polozky ?? null;
-  let doSkladu = b.toStock === undefined ? row.to_stock === true : b.toStock === true;
-  if (!polozky && b.toStock !== undefined && doSkladu !== (row.to_stock === true)) polozky = await polozkyUctenky(u.team_id, id);
-  if (polozky) {
-    if (polozky.length === 0) doSkladu = false;
-    const vada = await overPolozky(k, polozky, doSkladu);
-    if (vada) return NextResponse.json({ error: vada.chyba }, { status: vada.status });
-  }
-  await sql`UPDATE receipts SET supplier = ${supplier}, amount = ${amount}, note = ${note}, purchase_date = ${purchaseDate}, category = ${category} WHERE id = ${id} AND team_id = ${u.team_id}`;
-  let sklad: VysledekSkladu | null = null;
-  if (polozky) {
-    try {
-      const v = await ulozPolozky(k, polozky, doSkladu);
-      if (!v.ok) return NextResponse.json({ error: v.chyba }, { status: v.status });
-      sklad = v.sklad;
-      await sql`UPDATE receipts SET to_stock = ${doSkladu} WHERE id = ${id} AND team_id = ${u.team_id}`;
-    } catch (e) {
-      console.error('[uctenky] položky se nepodařilo uložit', e);
-      return NextResponse.json({ error: 'Položky se nepodařilo uložit celé. Zkus to znovu, nic se nepřičte dvakrát.' }, { status: 500 });
+  const zadana = castkaUctenky(b.amount);
+  if (!zadana.ok) return NextResponse.json({ error: zadana.chyba }, { status: 400 });
+  await priprav();
+  // Úprava drží účtenku celou dobu: souběžné smazání nebo druhá úprava počkají a pak pracují
+  // s tím, co tahle nechala (dřív se proplétaly a ve skladu zůstalo zboží smazané účtenky).
+  const z = await zamkniUctenku(u.team_id, id);
+  if (z === 'neni') return NextResponse.json({ error: 'Účtenka nenalezena' }, { status: 404 });
+  if (!z) return NextResponse.json({ error: UCTENKA_ZAMCENA }, { status: 409 });
+  try {
+    const [row] = await sql`SELECT * FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
+    if (!row) return NextResponse.json({ error: 'Účtenka nenalezena' }, { status: 404 });
+    const supplier = b.supplier !== undefined ? (b.supplier ? String(b.supplier).trim().slice(0, 160) : null) : row.supplier;
+    const amount = b.amount !== undefined
+      ? (zadana.hodnota ?? (vstup ? castkaZPolozek(vstup.polozky) : null))
+      : row.amount;
+    const note = b.note !== undefined ? (b.note ? String(b.note).trim().slice(0, 1000) : null) : row.note;
+    // Kolo 81: datum nákupu a kategorie se dají opravit z detailu v knize výdajů.
+    const dnes = pragueToday();
+    const purchaseDate = b.purchaseDate !== undefined ? datumNakupu(b.purchaseDate, dnes) : (row.purchase_date ?? null);
+    if (b.purchaseDate !== undefined && !purchaseDate) return NextResponse.json({ error: 'Datum nákupu musí být ve tvaru RRRR-MM-DD a nejpozději dnes.' }, { status: 400 });
+    const category = b.category !== undefined ? (jeKategorieUctenky(b.category) ? b.category : null) : (row.category ?? null);
+    if (b.category !== undefined && !category) return NextResponse.json({ error: 'Neznámá kategorie účtenky.' }, { status: 400 });
+    const den = purchaseDate ?? pragueDaySafe(row.created_at);
+    const k = kontext(u, id, supplier, den);
+    let polozky = vstup?.polozky ?? null;
+    let doSkladu = b.toStock === undefined ? row.to_stock === true : b.toStock === true;
+    if (!polozky && b.toStock !== undefined && doSkladu !== (row.to_stock === true)) polozky = await polozkyUctenky(u.team_id, id);
+    if (polozky) {
+      if (polozky.length === 0) doSkladu = false;
+      const vada = await overPolozky(k, polozky, doSkladu);
+      if (vada) return NextResponse.json({ error: vada.chyba }, { status: vada.status });
     }
+    await sql`UPDATE receipts SET supplier = ${supplier}, amount = ${amount}, note = ${note}, purchase_date = ${purchaseDate}, category = ${category} WHERE id = ${id} AND team_id = ${u.team_id}`;
+    let sklad: VysledekSkladu | null = null;
+    if (polozky) {
+      try {
+        const v = await ulozPolozky(k, polozky, doSkladu);
+        if (!v.ok) return NextResponse.json({ error: v.chyba }, { status: v.status });
+        sklad = v.sklad;
+        await sql`UPDATE receipts SET to_stock = ${doSkladu} WHERE id = ${id} AND team_id = ${u.team_id}`;
+      } catch (e) {
+        console.error('[uctenky] položky se nepodařilo uložit', e);
+        return NextResponse.json({ error: 'Položky se nepodařilo uložit celé. Zkus to znovu, nic se nepřičte dvakrát.' }, { status: 500 });
+      }
+    }
+    audit(u.team_id, u.id, 'receipt.update', 'receipt', id, `${supplier ?? 'Účtenka'}${popisZmeny(polozky?.length ?? 0, sklad)}`);
+    return NextResponse.json({ ok: true, amount, stock: sklad, ...(polozky ? { items: await polozkyUctenky(u.team_id, id), toStock: doSkladu } : {}) });
+  } catch (e) {
+    console.error('[uctenky] úprava selhala', e);
+    return NextResponse.json({ error: 'Účtenku se nepodařilo upravit. Zkus to za chvíli znovu.' }, { status: 500 });
+  } finally {
+    await odemkniUctenku(u.team_id, id, z.token);
   }
-  audit(u.team_id, u.id, 'receipt.update', 'receipt', id, `${supplier ?? 'Účtenka'}${popisZmeny(polozky?.length ?? 0, sklad)}`);
-  return NextResponse.json({ ok: true, amount, stock: sklad, ...(polozky ? { items: await polozkyUctenky(u.team_id, id), toStock: doSkladu } : {}) });
 }
 
 /**
@@ -228,15 +259,26 @@ export async function DELETE(req: NextRequest) {
   const q = new URL(req.url).searchParams;
   const id = parseInt(q.get('id') ?? '');
   if (!Number.isFinite(id)) return NextResponse.json({ error: 'Neplatné ID' }, { status: 400 });
-  const [row] = await sql`SELECT * FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
-  if (!row) return NextResponse.json({ ok: true, stock: null });
-  let sklad: VysledekSkladu | null = null;
-  if (q.get('sklad') === 'vratit') {
-    if (!u.smiSklad) return NextResponse.json({ error: 'Na změnu skladu nemáš oprávnění. Účtenku můžeš smazat a sklad nechat, jak je.' }, { status: 403 });
-    sklad = await vratZeSkladu(kontext(u, id, row.supplier ?? null, row.purchase_date ?? pragueDaySafe(row.created_at)));
+  const vratit = q.get('sklad') === 'vratit';
+  if (vratit && !u.smiSklad) return NextResponse.json({ error: 'Na změnu skladu nemáš oprávnění. Účtenku můžeš smazat a sklad nechat, jak je.' }, { status: 403 });
+  await priprav();
+  // Smazání počká na rozdělanou úpravu téže účtenky: vrací pak ze skladu to, co úprava opravdu nechala.
+  const z = await zamkniUctenku(u.team_id, id);
+  if (z === 'neni') return NextResponse.json({ ok: true, stock: null });
+  if (!z) return NextResponse.json({ error: UCTENKA_ZAMCENA }, { status: 409 });
+  try {
+    const [row] = await sql`SELECT * FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
+    if (!row) return NextResponse.json({ ok: true, stock: null });
+    let sklad: VysledekSkladu | null = null;
+    if (vratit) sklad = await vratZeSkladu(kontext(u, id, row.supplier ?? null, row.purchase_date ?? pragueDaySafe(row.created_at)));
+    await sql`DELETE FROM receipt_items WHERE receipt_id = ${id} AND team_id = ${u.team_id}`.catch(() => { /* před migrací */ });
+    await sql`DELETE FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
+    audit(u.team_id, u.id, 'receipt.delete', 'receipt', id, `${row.supplier ?? 'Účtenka'}${popisZmeny(0, sklad)}`);
+    return NextResponse.json({ ok: true, stock: sklad });
+  } catch (e) {
+    console.error('[uctenky] smazání selhalo', e);
+    return NextResponse.json({ error: 'Účtenku se nepodařilo smazat. Zkus to za chvíli znovu.' }, { status: 500 });
+  } finally {
+    await odemkniUctenku(u.team_id, id, z.token);
   }
-  await sql`DELETE FROM receipt_items WHERE receipt_id = ${id} AND team_id = ${u.team_id}`.catch(() => { /* před migrací */ });
-  await sql`DELETE FROM receipts WHERE id = ${id} AND team_id = ${u.team_id}`;
-  audit(u.team_id, u.id, 'receipt.delete', 'receipt', id, `${row.supplier ?? 'Účtenka'}${popisZmeny(0, sklad)}`);
-  return NextResponse.json({ ok: true, stock: sklad });
 }

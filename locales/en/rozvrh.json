@@ -517,5 +517,13 @@
   "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# person without availability} other {# people without availability}}",
   "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# shift saved from tomorrow on} other {# shifts saved from tomorrow on}}",
   "Dnešní a dřívější směny zůstanou.": "Today's and earlier shifts stay.",
-  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Nothing is saved from tomorrow on — today's and earlier shifts stay."
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Nothing is saved from tomorrow on — today's and earlier shifts stay.",
+  "Vymazat směny od zítřka…": "Clear shifts from tomorrow…",
+  "V tomhle měsíci nejsou žádné směny.": "There are no shifts in this month.",
+  "Směny do dneška se nemažou: odpracované dny jsou podklad pro mzdy.": "Shifts up to today are never deleted: worked days are the basis for payroll.",
+  "Smaže směny od zítřka do konce měsíce. Dnešek a odpracované dny zůstanou. Potvrdíš to ještě jednou.": "Deletes shifts from tomorrow to the end of the month. Today and worked days stay. You’ll confirm it once more.",
+  "Vymazat směny od zítřka?": "Clear shifts from tomorrow?",
+  "Vymazat od zítřka": "Clear from tomorrow",
+  "Smaže {smeny} od zítřka do konce měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.": "Deletes {smeny} from tomorrow to the end of the month. This can’t be undone — people who received the schedule still have it in their notification.",
+  "{smeny} do dneška zůstane: odpracované dny jsou podklad pro docházku a mzdy.": "{smeny} up to today stay: worked days are the basis for attendance and payroll."
 }

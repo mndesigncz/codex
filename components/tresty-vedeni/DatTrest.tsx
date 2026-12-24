@@ -385,7 +385,8 @@ export function DatTrest({ open, onClose, predvolby, upravit, onUlozeno, nadOkny
             <div className="flex flex-wrap gap-1.5" data-trest-vazby>{vazby.map(v => <Chip key={v} tone="muted" size="sm">{v}</Chip>)}</div>
           )}
           {/* 3. Den a body */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* N56: pod 380 px pod sebou. V půlce okna na 320 px se datum nevešlo („12/24/20“). */}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
             <Field id="trest-den" label={t('Den')} hint={t('Nejvýš {n} dní zpětně.', { n: DNI_ZPETNE })}>
               <Input id="trest-den" type="date" value={den} min={minDen} max={dnes} className="appearance-none min-w-0"
                 onChange={e => { setDen(e.target.value); setChybaKraceni(null); setStropServeru(null); if (chyba) setChyba(null); }} />

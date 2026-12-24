@@ -65,6 +65,13 @@ const DRUHY: Record<string, { label: string; tecka: string }> = { // i18n-ok (po
   wage: { label: 'Výplata', tecka: 'cat-dot-4' }, // i18n-ok
   removal: { label: 'Odvod', tecka: 'cat-dot-6' }, // i18n-ok
 };
+/**
+ * Název řádku knihy. Účtenka bez dodavatele chodí ze serveru s českým „Účtenka" (CSV pro účetní
+ * ho tak chce); na obrazovce je to slovo v jazyce uživatele (nález N47).
+ */
+const nazevRadku = (r: Pick<RadekKnihy, 'kind' | 'label' | 'supplier'>, t: PrekladFn): string =>
+  (r.kind === 'receipt' && !r.supplier ? t('Účtenka') : r.label || (r.kind === 'order' ? t('Objednávka') : t('Účtenka')));
+
 const druhyVydaju = (t: PrekladFn): Record<string, { label: string; tecka: string }> => ({
   receipt: { label: t('Účtenka'), tecka: 'cat-dot-2' },
   order: { label: t('Objednávka'), tecka: 'cat-dot-3' },
@@ -449,7 +456,7 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
       <li key={`${r.date}-${i}`}>
         <ListRow as="div" chevron={false}
           lead={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${druh.tecka}`} />}
-          title={r.label}
+          title={nazevRadku(r, t)}
           // S rozpisem položek slovo „Účtenka" vypadne (řekne to tečka i kategorie), jinak by se počet na telefonu uřízl.
           meta={[kratce(r.date), r.kind === 'receipt' && r.category && r.receiptItems?.length ? null : druh.label, r.kind === 'receipt' && r.category ? popiskyKat[r.category] : null,
             r.receiptItems?.length ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: r.receiptItems.length }) : null, r.note, r.photoUrl ? t('s fotkou') : null].filter(Boolean).join(' · ')}
@@ -522,7 +529,7 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
       )}
 
       <Modal open={!!detail} onClose={() => setDetail(null)} size="md"
-        title={detail?.label ?? (detail?.kind === 'order' ? t('Objednávka') : t('Účtenka'))}
+        title={detail ? nazevRadku(detail, t) : undefined}
         subtitle={detail ? `${dlouze(detail.date, loc)} · ${money(detail.amount)}` : undefined}
         footer={detail?.kind === 'receipt' && detail.photoUrl ? (
           // V obalu `download` z odkazu nic neudělá: fotka jde přes lib/stahni (sdílecí list).

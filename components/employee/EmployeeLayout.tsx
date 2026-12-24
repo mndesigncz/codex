@@ -329,7 +329,9 @@ export default function EmployeeLayout({ user }: Props) {
             // jen ukusovalo z plochy na zprávy: z 844px displeje zbývalo
             // na vlákno 467, a pod psacím polem bylo 80px prázdna.
             ? 'pb-[84px] md:pb-4 overflow-hidden flex flex-col mx-2 my-2 md:m-4'
-            : 'pb-28 md:pb-4 overflow-y-auto scrollbar-thin'}`}>
+            // N58: na počítači 96 px dole, ať jde poslední řádek stránky vysunout nad plovoucí chat
+            // (56 px v pravém dolním rohu) — s 16 px zůstala částka posledního řádku knihy pod ním.
+            : 'pb-28 md:pb-24 overflow-y-auto scrollbar-thin'}`}>
           {currentView === 'chat' ? (
             <ErrorBoundary resetKey={currentView}>{renderView()}</ErrorBoundary>
           ) : (

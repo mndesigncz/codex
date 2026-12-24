@@ -299,7 +299,8 @@ export default function ClosingsOverview() {
                 a zapnutý stav prozradí řádek „Zobrazeno N z M" se Zrušit filtry. */}
             <div className="flex gap-2 items-center">
               <SearchField className="flex-1 min-w-0" value={filtr.hledej} onChange={v => nastav({ hledej: v })}
-                placeholder={t('Hledat podle dne, směny, jména nebo poznámky…')} ariaLabel={t('Hledat v uzávěrkách')} storageKey="uzaverky"
+                // N22: na telefonu jen „Hledat…“ — dlouhá nápověda se v poli vedle filtru uřízla v půlce slova.
+                placeholder={telefon ? t('Hledat…') : t('Hledat podle dne, směny, jména nebo poznámky…')} ariaLabel={t('Hledat v uzávěrkách')} storageKey="uzaverky"
                 suggestions={[
                   ...jmena.map(j => ({ label: j, hint: t('na směně') })),
                   ...stitky.map(x => ({ label: x, hint: t('směna') })),

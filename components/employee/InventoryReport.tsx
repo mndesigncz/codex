@@ -413,6 +413,8 @@ export default function InventoryReport({ initialCategory, predani = 0 }: Props)
         nastroj={nastroj}
       />
       {/* Jediná limetka obrazovky (řádkové Uložit je tmavé): uloží všechny rozepsané řádky naráz. */}
+      {/* N60: místo pod seznamem, ať jde poslední řádek (a jeho Uložit) vysunout nad plovoucí lištu. */}
+      {hromadnaLista && <div aria-hidden className="h-14" data-misto-pod-listou />}
       {hromadnaLista && (
         <PlovouciLista label={t('Rozepsané změny skladu')}>
           <span className="text-sm font-semibold whitespace-nowrap px-1 tabular-nums">

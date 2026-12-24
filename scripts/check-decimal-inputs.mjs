@@ -21,8 +21,6 @@ const BAD = /type=["']number["'][^>]*inputMode=["']decimal["']|inputMode=["']dec
 // min/max), množství ve skladu <PoleMnozstvi>.
 // Výjimky smí jen ubývat (soubor → kolik polí type="number" v něm zbývá).
 const VYJIMKY = {
-  // Procenta stupně slevy; soubor byl 24. 12. 2026 rozdělaný jinde, převést při příští úpravě.
-  'components/employer/Inventory.tsx': 1,
 };
 const NUMBER = /type=["']number["']/;
 const KOMENTAR = /^\s*(\/\/|\/?\*|\{\/\*)/;

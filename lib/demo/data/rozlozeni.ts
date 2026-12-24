@@ -28,6 +28,10 @@ export const ROZLOZENI_DEMA: Record<string, VychoziPolozka[]> = {
   'vedeni.rozvrh': [
     { w: 'nastroj' },
     { w: 'rozvrh.dostupnost_tymu', s: 'L' },
+    // D12, D11: fronty Přehledu („1 žádost o volno“, „1 výměna směny“) sem vedou — bez těchhle dvou
+    // widgetů nebylo v ukázce kde žádost schválit ani výměnu potvrdit.
+    { w: 'rozvrh.zadosti_volno', s: 'M' },
+    { w: 'rozvrh.vymeny', s: 'M' },
   ],
   // Bez widgetu „Povinné postupy": počítá jen postupy a tvrdil by „Uzávěrka může jít"
   // přímo nad kartou, že je zamčená (chybí povinný úkol). Zámek ukazuje sám formulář.

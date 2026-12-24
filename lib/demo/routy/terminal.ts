@@ -605,9 +605,11 @@ export const terminal: Obsluha = (p, k) => {
     const d = den();
     const m = rozpisMetod(d.qr, d.methods);
     const vratene = UCTY.filter(u => u.status === 'void' && u.paidAt && u.number != null && (!zPo || String(u.paidAt) > zPo));
+    // D9: `den()` vrácený účet do tržby nepočítá (bere jen zaplacené), takže se tu už neodečítá.
+    // Dřív se odečetl podruhé a po vratce 138 Kč klesla Tržba o 276 Kč, Hotově jen o 138.
     const vratkaKc = naKoruny(vratene.reduce((a, u) => a + naHalere(u.total ?? 0), 0));
     return {
-      day: d.day, from: zPo, to: new Date().toISOString(), bills: d.bills, total: naKoruny(naHalere(d.total) - naHalere(vratkaKc)), average: d.bills ? naKoruny(Math.round((naHalere(d.total) - naHalere(vratkaKc)) / d.bills)) : 0,
+      day: d.day, from: zPo, to: new Date().toISOString(), bills: d.bills, total: d.total, average: d.bills ? naKoruny(Math.round(naHalere(d.total) / d.bills)) : 0,
       cash: d.cash, nonCash: d.qr, methods: m, tips: d.tips, tipsCash: Math.round(d.tips * 0.6 * 100) / 100, tipsNonCash: Math.round(d.tips * 0.4 * 100) / 100,
       discounts: d.discounts, rounding: d.rounding, refunds: { count: vratene.length, total: vratkaKc },
       voids: { items: { count: zPo ? 0 : 3, total: zPo ? 0 : 165 }, bills: zPo ? 0 : 1 }, moves: { in: d.cashIn, out: d.cashOut }, expectedCash: d.expectedCash, open: { count: d.openBills, total: d.openTotal },

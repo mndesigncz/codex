@@ -2813,5 +2813,11 @@
   "Žádná žádost nečeká": "No requests waiting",
   "Za posledních 30 dní nic nechybí": "Nothing missing in the last 30 days",
   "Povinné čtení máš hotové": "Required reading done",
-  "Nové oznámení…": "New notice…"
+  "Nové oznámení…": "New notice…",
+  "Do skladu se pořád nepodařilo přičíst: {polozky}. Zkus to za chvíli znovu.": "Still couldn’t add to stock: {polozky}. Try again in a moment.",
+  "Doplnit do skladu": "Add to stock",
+  "Doplněno do skladu.": "Added to stock.",
+  "Doplnění se nepodařilo. Zkus to znovu.": "Couldn’t add it to stock. Try again.",
+  "Přijato, ale do skladu se nepodařilo přičíst: {polozky}. Objednávka zůstává nahoře, doplň to tlačítkem Doplnit do skladu.": "Received, but couldn’t add to stock: {polozky}. The order stays at the top – finish it with the Add to stock button.",
+  "Přijato, do skladu se nepřičetlo: {polozky}": "Received, not added to stock: {polozky}"
 }

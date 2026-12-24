@@ -353,6 +353,10 @@ export function useModal<T extends HTMLElement = HTMLDivElement>(open: boolean, 
     // Fokus dovnitř až po vykreslení obsahu.
     const t = setTimeout(() => {
       if (!panel) return;
+      // Pole s `autoFocus` už fokus má: nebrat mu ho. Dřív tu vždy vyhrál první prvek okna,
+      // tedy křížek Zavřít, a mezera v hledání (Ctrl K) okno zavřela (nález N35).
+      const aktivni = document.activeElement;
+      if (aktivni && aktivni !== panel && panel.contains(aktivni)) return;
       const first = visible()[0];
       (first ?? panel).focus({ preventScroll: true });
     }, 0);

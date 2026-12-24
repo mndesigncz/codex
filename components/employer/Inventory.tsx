@@ -25,7 +25,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } fro
 import { Icon } from '../Icons';
 import {
   Button, Card, Chip, EmptyState, ErrorState, Field, ListRow, Menu, Modal, Rada, SearchField, Segmented, Skeleton, Toast,
-  BulkBar, SelectBox, Avatar, SwitchRow, type MenuItem,
+  BulkBar, SelectBox, Avatar, SwitchRow, PoleCisla, type MenuItem,
 } from '../ui';
 import CategoryStockView from '../inventory/CategoryStockView';
 import {
@@ -58,6 +58,7 @@ import { openPrint, esc } from '@/lib/printDoc';
 import { obsahujeNekde } from '@/lib/hledani';
 import { cenaDoPole, cenaZFormulare } from '@/lib/cena';
 import { pocetZPole } from '@/lib/inventura';
+import { kObjednani, objednanePolozky, type ObjednavkaNakupu } from '@/lib/nakupSeznam';
 import { PlochaWidgetu } from '../widgety/PlochaWidgetu';
 import { obnovDataWidgetu, useDataWidgetu } from '../widgety/useDataWidgetu';
 import { useSmi } from '../widgety/NavigaceKontext';
@@ -206,6 +207,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   const t = useT('sprava');
   const smi = useSmi();
   // Položky a kategorie přes sdílenou mezipaměť widgetů (viz hlavička souboru).
+  const objednavkyNakupu = useDataWidgetu<ObjednavkaNakupu[]>('/api/orders', raw => (Array.isArray(raw?.orders) ? raw.orders : []));
   const sklad = useDataWidgetu<Item[]>(URL_SKLAD, raw => (Array.isArray(raw) ? raw : []));
   const katData = useDataWidgetu<Category[]>(URL_KATEGORIE, raw => (Array.isArray(raw) ? raw : []));
   const [items, setItems] = useState<Item[]>([]);
@@ -855,15 +857,23 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   const otevriNakup = () => { setShoppingSupplier(null); setShowShopping(true); };
   // Hlášení od týmu: s novými nahoře v „···" (na telefonu je to jediná cesta vedle widgetu), jinak na konci.
   const polozkaHlaseni: MenuItem[] = smiHlaseni && reports.length > 0 ? [{
-    label: noveHlaseni > 0 ? t('Hlášení od týmu ({n} nových)', { n: noveHlaseni }) : t('Hlášení od týmu'),
+    label: noveHlaseni > 0 ? t('Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})', { n: noveHlaseni }) : t('Hlášení od týmu'),
     icon: 'inbox', onClick: () => setShowReports(true),
   }] : [];
+  // Zbytek z kola 2: počet na tlačítku nepočítá, co už je na otevřené objednávce. Dřív „Nakoupit (7)“
+  // svítilo dál, i když bylo všech sedm objednaných a čekalo se jen na dodání. Bez načtených objednávek
+  // (bez práva nakup.zobrazit, výpadek) se počítá jako dřív.
+  const zbyvaKoupit = kObjednani(toBuy, objednanePolozky(objednavkyNakupu.data)).length;
+  const nakupJeHlavni = zbyvaKoupit > 0;
+  const popisNakupu = zbyvaKoupit > 0 ? t('Nakoupit ({n})', { n: zbyvaKoupit }) : t('Nákupní seznam');
   // „Nakoupit (7)" v „···" není: na monitoru je vedlejší akcí vedle limetky, na telefonu limetkou (V05).
   const menu: MenuItem[] = [
     // N29: na telefonu je limetkou Nakoupit a „Přidat položku“ bývala až sedmá v nabídce — patří nahoru.
     // Před ní smí jen nová hlášení od týmu (V05: to, co čeká na vyřízení, je v „···“ první).
     ...(noveHlaseni > 0 ? polozkaHlaseni : []),
-    ...(telefon && toBuy.length > 0 && smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: () => openNew() }] : []),
+    ...(telefon && zbyvaKoupit > 0 && smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: () => openNew() }] : []),
+    // Všechno pod limitem je objednané: na telefonu je limetkou zase Přidat položku a seznam je tady.
+    ...(telefon && toBuy.length > 0 && zbyvaKoupit === 0 ? [{ label: t('Nákupní seznam'), icon: 'cart', hint: t('Všechno pod limitem už je objednané.'), onClick: otevriNakup }] : []),
     ...(smiUpravit || smiMazat ? [{ label: t('Vybrat víc položek'), icon: 'check', onClick: () => setSelecting(true) }] : []),
     ...(smiKategorie ? [{ label: t('Kategorie a balení'), icon: 'settings', onClick: () => setShowCats(true) }] : []),
     ...(smiDodavatele ? [{ label: t('Dodavatelé'), icon: 'users', onClick: () => setShowSuppliers(true) }] : []),
@@ -881,7 +891,6 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   // Na telefonu majitel ze Skladu hlavně objednává, co dochází — zakládá položky u počítače.
   // S položkami pod limitem je proto limetkou „Nakoupit (7)" a „Přidat položku" jde do „···";
   // bez nich zůstává limetkou Přidat položku (V05, vzor Toast Now / MarketMan).
-  const nakupJeHlavni = toBuy.length > 0;
   const tlacitkoPridat = smiPridat ? <Button variant="accent" icon="plus" onClick={openNew}>{t('Přidat položku')}</Button> : undefined;
 
   const subtitle = <>
@@ -1098,13 +1107,13 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
           title: t('Sklad'),
           subtitle,
           hintId: 'inventory',
-          secondary: nakupJeHlavni
-            ? <Button variant="secondary" icon="cart" title={t('Nákupní seznam z položek pod limitem.')} onClick={otevriNakup}>{t('Nakoupit ({n})', { n: toBuy.length })}</Button>
+          secondary: toBuy.length > 0
+            ? <Button variant="secondary" icon="cart" title={zbyvaKoupit > 0 ? t('Nákupní seznam z položek pod limitem.') : t('Všechno pod limitem už je objednané.')} onClick={otevriNakup}>{popisNakupu}</Button>
             : undefined,
           menu,
           primary: tlacitkoPridat,
           ...(nakupJeHlavni ? {
-            primaryTelefon: <Button variant="accent" icon="cart" onClick={otevriNakup}>{t('Nakoupit ({n})', { n: toBuy.length })}</Button>,
+            primaryTelefon: <Button variant="accent" icon="cart" onClick={otevriNakup}>{popisNakupu}</Button>,
             menuTelefon: [],
           } : {}),
           // Sklad › Položky / Receptury z kasy / Inventura — totéž je na stránce Receptury,
@@ -1674,15 +1683,15 @@ function BulkEditModal({ count, vybrane, pk, categories, symbol, smiCenu, onClos
         {pole.map(f => {
           const id = `sklad-hromadne-${f.key}`;
           return (
-            <li key={f.key} className="py-3">
-              <label className="flex items-center gap-2.5 cursor-pointer">
+            <li key={f.key} className="py-1">
+              <label className="flex items-center gap-3 cursor-pointer min-h-11">
                 <input type="checkbox" checked={!!on[f.key]}
                   onChange={e => setOn(v => ({ ...v, [f.key]: e.target.checked }))}
-                  className="h-4 w-4 accent-[#16181A]" />
+                  className="h-5 w-5 shrink-0 accent-[#16181A]" />
                 <span className="text-sm font-medium text-[#16181A]">{f.label}</span>
               </label>
               {on[f.key] && (
-                <div className="mt-2.5">
+                <div className="mt-1 mb-2.5">
                   {f.kind === 'category' ? (
                     <select id={id} aria-label={f.label} value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                       className={inputClass}>
@@ -2422,7 +2431,7 @@ function PackagingEditor({ category, onSaved }: {
                   <input value={s.label} onChange={e => setStep(i, { label: e.target.value })} aria-label={t('Název stupně {n}', { n: i + 1 })}
                     className={`${inputClass} flex-1 min-w-0`} />
                   <div className="flex items-center gap-1 shrink-0">
-                    <input type="number" inputMode="numeric" min={0} max={100} value={s.pct ?? 0} aria-label={t('Procenta stupně {nazev}', { nazev: s.label || i + 1 })}
+                    <PoleCisla bezTridy min={0} max={100} step={1} value={String(s.pct ?? 0)} aria-label={t('Procenta stupně {nazev}', { nazev: s.label || i + 1 })}
                       onChange={e => setStep(i, { pct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })}
                       className={`${inputClass} !w-20 tabular-nums`} />
                     <span className="text-xs text-black/55">%</span>

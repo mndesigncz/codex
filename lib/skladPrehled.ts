@@ -327,6 +327,8 @@ export interface Objednavka {
   /** ISO — kdy zboží přišlo (jen přijaté). */
   prijata: string | null;
   autor: string | null;
+  /** Přijatá objednávka, u které se část nepodařilo přičíst do skladu: názvy položek k doplnění. */
+  nedoplneno: string[];
 }
 
 const objednavka = (o: any): Objednavka => ({
@@ -338,16 +340,22 @@ const objednavka = (o: any): Objednavka => ({
   vytvoreno: o.createdAt ?? null,
   prijata: o.receivedAt ?? null,
   autor: o.createdByName ?? null,
+  nedoplneno: (Array.isArray(o.restockPending) ? o.restockPending : []).map(String).filter(Boolean),
 });
 
 const radkyObjednavek = (raw: any): any[] => (Array.isArray(raw?.orders) ? raw.orders : []).filter((o: any) => o && o.id != null);
 
-/** GET /api/orders → orders[]; čekající na příjem (nejstarší první — ty hoří). */
+/**
+ * GET /api/orders → orders[]; čekající na příjem (nejstarší první — ty hoří). Nahoře jsou přijaté
+ * objednávky, kterým se část nepřičetla do skladu: bez doplnění by zboží ve stavu chybělo napořád.
+ */
 export function cekajiciObjednavky(raw: any): Objednavka[] {
-  return radkyObjednavek(raw)
-    .filter(o => o.status === 'ordered')
-    .map(objednavka)
-    .sort((a, b) => String(a.vytvoreno ?? '').localeCompare(String(b.vytvoreno ?? '')));
+  const vse = radkyObjednavek(raw).map(objednavka);
+  const podleVzniku = (a: Objednavka, b: Objednavka) => String(a.vytvoreno ?? '').localeCompare(String(b.vytvoreno ?? ''));
+  return [
+    ...vse.filter(o => o.stav === 'received' && o.nedoplneno.length > 0).sort(podleVzniku),
+    ...vse.filter(o => o.stav === 'ordered').sort(podleVzniku),
+  ];
 }
 
 /** Přijaté a zrušené objednávky, nejnovější první (podle příjmu, jinak vytvoření). */

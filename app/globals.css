@@ -788,6 +788,10 @@ select option { background-color: #ffffff; color: #16181A; }
    ::before z .tap-target, byla bez ní úplně neúčinná — a tak se taky
    půlka aplikace používala, takže „zvětšené" cíle měly pořád 16 px. */
 .tap-target-sm::before { width: max(100%, 36px); height: max(100%, 36px); }
+/* Cíl 44 px ukotvený k pravé hraně prvku: roste jen doleva (a nahoru a dolů). Pro „···" na konci
+   řádku — vystředěný přesah by čouhal 4 px za pravý okraj karty a dělal vodorovné přetečení
+   (Receptury na 320 a 390 px, štafeta kolo 3, N44). */
+.tap-target-vpravo::before { left: auto; right: 0; transform: translateY(-50%); }
 
 /* ---------- Prohlížečové povrchy ----------
    Výběr textu, kurzor, ohnisko a posuvník kreslí prohlížeč. Ve výchozím

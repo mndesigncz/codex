@@ -29,7 +29,7 @@ import { novyKlic } from '@/lib/idempotenceKlic';
 import { castkaZPolozek, hledejNavrhy, klicNazvu, vyberPolozky, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
 import { Button, Field, Input, ListRow, Modal, Naseptavac, Segmented, Skeleton, ErrorState, PoleCisla } from '../ui';
 import { cenaRadku, chybaRadku, jePrazdny, novyRadek, radekZNavrhu, radkyDoApi, useNavrhy, URL_NAVRHU, type RadekFormulare } from './uctenka/navrhy';
-import { PolozkyUctenky } from './uctenka/PolozkyUctenky';
+import { naPrvniChybu, PolozkyUctenky } from './uctenka/PolozkyUctenky';
 import { DetailUctenky } from './uctenka/DetailUctenky';
 import { useDataWidgetu, obnovDataWidgetu } from '../widgety/useDataWidgetu';
 import { useSmi } from '../widgety/NavigaceKontext';
@@ -170,7 +170,7 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: (hlaska: string) => voi
   const uloz = async () => {
     if (ukladam) return;
     setHotovo('');
-    if (vyplnene.some(chybaRadku)) { setUkazChyby(true); setChyba(t('Zvýrazněným položkám chybí název, množství nebo mají nečitelnou cenu.')); return; }
+    if (vyplnene.some(chybaRadku)) { setUkazChyby(true); setChyba(t('Zvýrazněným položkám chybí název, množství nebo mají nečitelnou cenu.')); naPrvniChybu(); return; }
     setUkladam(true); setChyba('');
     const doSkladu = naSklad && vyplnene.some(r => r.itemId != null);
     try {
@@ -238,7 +238,7 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: (hlaska: string) => voi
       </Field>
       <div>
         <p id="uctenka-kategorie" className="t-label mb-1.5">{t('Kategorie')}</p>
-        <Segmented size="sm" ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
+        <Segmented ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
       </div>
 
       <div>

@@ -113,7 +113,8 @@ export function ZapsatZaClena({ nabidka, clovek, onClose, onHotovo }: {
           <Textarea id="navic-text" rows={3} value={text} aria-invalid={chybiText || undefined} onChange={e => setText(e.target.value)} maxLength={MAX_DELKA_TEXTU}
             placeholder={t('Např. zaskočil za nemocného kolegu')} autoFocus={!!clovek} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        {/* N56: pod 380 px pod sebou, datum se do půlky okna na 320 px nevešlo. */}
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
           <Field id="navic-den" label={t('Den')}>
             <Input id="navic-den" type="date" value={den} max={dnes} onChange={e => setDen(e.target.value)} className="appearance-none min-w-0" />
           </Field>

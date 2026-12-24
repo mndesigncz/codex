@@ -13,7 +13,7 @@
 // člověk vidí před uložením přesně to, co se uloží. `npm test` soubor načítá
 // přímo Nodem: relativní importy s příponou, žádné `@/`.
 
-import { cenaZFormulare, naHalere } from './cena.ts';
+import { cenaZFormulare, MAX_CENA, naHalere } from './cena.ts';
 import { proHledani } from './hledani.ts';
 import { ocistiKlic } from './idempotenceKlic.ts';
 import { faktorJednotky, normJednotka, rodinaJednotky } from './jednotky.ts';
@@ -59,6 +59,24 @@ export function mnozstviZPole(raw: unknown): number | null {
   return n > 0 && n <= MAX_MNOZSTVI ? n : null;
 }
 
+/** Nejvyšší částka účtenky (sloupec je INTEGER; nad ním by databáze zápis odmítla nesrozumitelně). */
+export const MAX_CASTKA_UCTENKY = 99_999_999;
+
+const hrubeCislo = (raw: unknown): number => (typeof raw === 'number' ? raw : Number(String(raw ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')));
+
+/**
+ * Částka účtenky z těla požadavku na celé jednotky měny. Prázdná = null (dopočítá se z položek).
+ * Text, který číslo není, záporná a přes strop se odmítnou s důvodem; dřív z nich byla tiše nula
+ * nebo hláška, že se účtenky „ještě připravují".
+ */
+export function castkaUctenky(raw: unknown): { ok: true; hodnota: number | null } | { ok: false; chyba: string } {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, hodnota: null };
+  const n = hrubeCislo(raw);
+  if (!Number.isFinite(n) || n < 0) return { ok: false, chyba: 'Částka účtenky musí být číslo, třeba 1 250.' };
+  if (n > MAX_CASTKA_UCTENKY) return { ok: false, chyba: 'Částka účtenky může být nejvýš 99 999 999.' };
+  return { ok: true, hodnota: Math.round(n) };
+}
+
 export type OcistenePolozky = { ok: true; polozky: PolozkaUctenky[] } | { ok: false; chyba: string };
 
 /** Řádky z těla požadavku. Jeden vadný řádek odmítne celé uložení — nic se tiše neztratí. */
@@ -74,6 +92,8 @@ export function cistePolozky(raw: unknown): OcistenePolozky {
     if (qty == null) return { ok: false, chyba: `Množství u „${name}“ musí být číslo větší než nula.` };
     const cena = cenaZFormulare(r?.price);
     if (!cena.ok) return { ok: false, chyba: `Cena u „${name}“ musí být číslo, třeba 123,45.` };
+    // Přes strop se cena dřív potichu ořízla na milion a uložila se jiná, než člověk napsal.
+    if (r?.price != null && hrubeCislo(r.price) > MAX_CENA) return { ok: false, chyba: `Cena u „${name}“ může být nejvýš 1 000 000.` };
     const key = ocistiKlic(r?.key);
     if (!key || klice.has(key)) return { ok: false, chyba: 'Položky účtenky přišly v nečekaném tvaru.' };
     klice.add(key);
@@ -161,6 +181,17 @@ export function pomerKeSkladu(jednotka: unknown, s: JednotkaSkladu): number | nu
   return obsah == null ? null : obsah / velikost;
 }
 
+/**
+ * Kolik jednotek obsahu (ks, ml, g) je v jedné jednotce z účtenky u položky vedené po baleních;
+ * null u položky bez balení nebo když převést nejde. Ukládá se k řádku účtenky v den nákupu.
+ */
+export function obsahJednotky(jednotka: unknown, s: JednotkaSkladu | null | undefined): number | null {
+  const velikost = Number(s?.packageSize) || 0;
+  if (!s || velikost <= 0 || !s.contentUnit) return null;
+  const p = pomerKeSkladu(jednotka, s);
+  return p == null ? null : Math.round(p * velikost * 1e6) / 1e6;
+}
+
 /** Množství z účtenky v jednotce skladu (na tisíciny); null = nejde převést. */
 export function mnozstviDoSkladu(qty: number, jednotka: unknown, s: JednotkaSkladu): number | null {
   const p = pomerKeSkladu(jednotka, s);
@@ -187,9 +218,14 @@ export interface JednotkovaCena { cena: number; jednotka: string }
  * skladu (lahev, kg), jinak za litr / kilo, a u ostatních za to, co je napsané.
  * Nezaokrouhluje — z půlhaléřů by se u víček na kelímky ztratila procenta.
  */
-export function jednotkovaCena(p: { price: number | null; qty: number; unit: string }, sklad?: JednotkaSkladu | null): JednotkovaCena | null {
+export function jednotkovaCena(p: { price: number | null; qty: number; unit: string; obsah?: number | null }, sklad?: JednotkaSkladu | null): JednotkovaCena | null {
   if (p.price == null || !(p.price > 0) || !(p.qty > 0)) return null;
   const zaJednu = p.price / p.qty;
+  // Nákup si pamatuje, kolik obsahu (kusů, ml) v něm tehdy bylo: cena za dnešní balení se počítá
+  // z toho, ne z dnešní velikosti balení. Jinak změna „50 ks v balení" na „100 ks" zpětně
+  // přepočítala jen nákupy psané v kusech a ze +30 % udělala +160 % (nález N46).
+  const velikost = Number(sklad?.packageSize) || 0;
+  if (sklad && p.obsah != null && p.obsah > 0 && velikost > 0) return { cena: (zaJednu / p.obsah) * velikost, jednotka: normJednotka(sklad.unit) };
   const kSkladu = sklad ? pomerKeSkladu(p.unit, sklad) : null;
   if (sklad && kSkladu) return { cena: zaJednu / kSkladu, jednotka: normJednotka(sklad.unit) };
   const j = normJednotka(p.unit) || 'ks';
@@ -208,6 +244,8 @@ export interface Nakup {
   qty: number;
   unit: string;
   price: number | null;
+  /** Kolik obsahu (ks, ml) bylo v jedné jednotce v den nákupu (`obsahJednotky`); starší řádky a objednávky ho nemají. */
+  obsah?: number | null;
   /** Den nákupu „RRRR-MM-DD". */
   date: string;
   supplier: string | null;
@@ -252,11 +290,26 @@ export function porovnejCenu(nova: JednotkovaCena | null, minule: CenaNakupu | n
   return { pct: Math.round(presne), stara: minule.cena, nova: nova.cena, jednotka: nova.jednotka, den: minule.date, dodavatel: minule.supplier };
 }
 
-/** Poslední cena před nákupem ze dne `den` (vlastní účtenka se nepočítá). Ceny jsou od nejnovější. */
-export function minulaCena(ceny: readonly CenaNakupu[], den: string, bezUctenky?: number | null): CenaNakupu | null {
+/** Ceny před nákupem ze dne `den` (vlastní účtenka se nepočítá), od nejnovější. */
+export function drivejsiCeny(ceny: readonly CenaNakupu[], den: string, bezUctenky?: number | null): CenaNakupu[] {
   // Týž den rozhoduje pořadí zápisu: u nové účtenky (bez id) je „minule" i dnešní dřívější nákup.
-  return ceny.find(c => c.date < den ? bezUctenky == null || c.receiptId !== bezUctenky
-    : c.date === den && (bezUctenky == null || c.receiptId == null || c.receiptId < bezUctenky)) ?? null;
+  return ceny.filter(c => c.date < den ? bezUctenky == null || c.receiptId !== bezUctenky
+    : c.date === den && (bezUctenky == null || c.receiptId == null || c.receiptId < bezUctenky));
+}
+
+/** Poslední cena před nákupem ze dne `den`. Podle ní se předvyplňuje cena nového řádku. */
+export function minulaCena(ceny: readonly CenaNakupu[], den: string, bezUctenky?: number | null): CenaNakupu | null {
+  return drivejsiCeny(ceny, den, bezUctenky)[0] ?? null;
+}
+
+/**
+ * Cena, proti které se hlásí zdražení: z posledních dvou dřívějších nákupů ta vyšší. Jednorázová
+ * akce (cukr 30 → 20 → 30 Kč) tak není „+50 %"; věc dvakrát po sobě koupená levněji už ano.
+ */
+export function srovnavaciCena(drivejsi: readonly CenaNakupu[]): CenaNakupu | null {
+  const [a, b] = drivejsi;
+  if (!a) return null;
+  return b && b.jednotka === a.jednotka && b.cena > a.cena ? b : a;
 }
 
 // ---------------------------------------------------------------------------
@@ -389,8 +442,8 @@ export interface RadekZdrazeni extends Zdrazeni {
 }
 
 /**
- * Co zdražilo: u každé věci poslední nákup proti předchozímu, když se poslední
- * nákup stal od `od`. Věc, která mezitím zlevnila zpátky, v přehledu není.
+ * Co zdražilo: u každé věci poslední nákup proti předchozím (`srovnavaciCena`), když se
+ * poslední nákup stal od `od`. Věc, která mezitím zlevnila zpátky, v přehledu není.
  */
 export function coZdrazilo(sklad: readonly PolozkaSkladuNakup[], nakupy: readonly Nakup[], od: string, prah = PRAH_ZDRAZENI_PCT): RadekZdrazeni[] {
   const dnes = nakupy.reduce((m, n) => (n.date > m ? n.date : m), od);
@@ -399,7 +452,7 @@ export function coZdrazilo(sklad: readonly PolozkaSkladuNakup[], nakupy: readonl
     const posledni = n.ceny[0];
     if (!posledni || posledni.date < od) continue;
     // Dva řádky téže věci na jedné účtence (akce 1 + 1) nejsou zdražení — porovnává se s jiným nákupem.
-    const minule = n.ceny.find((c, i) => i > 0 && (posledni.receiptId == null || c.receiptId !== posledni.receiptId));
+    const minule = srovnavaciCena(n.ceny.filter((c, i) => i > 0 && (posledni.receiptId == null || c.receiptId !== posledni.receiptId)));
     const z = porovnejCenu(posledni, minule, prah);
     if (z) out.push({ ...z, key: n.key, name: n.name, itemId: n.itemId, novyDen: posledni.date, novyDodavatel: posledni.supplier, receiptId: posledni.receiptId });
   }

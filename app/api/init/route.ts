@@ -735,6 +735,16 @@ export async function GET(request: Request) {
         stocked_item_id INTEGER,
         created_at TIMESTAMP DEFAULT NOW()
       )`);
+    // Stejné příkazy jsou v lib/uctenkySchema.ts (zajistiUctenky) — účtenky s položkami fungují i před spuštěním /api/init.
+    // Zámek účtenky (úprava a smazání téže účtenky jdou po sobě) a nákupní cena, kterou řádek zapsal do skladu
+    // (cost_set), komu (cost_item_id) a jaká tam byla před ním (cost_prev): smazaná účtenka cenu vrací.
+    await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS lock_token TEXT`);
+    await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS lock_until TIMESTAMPTZ`);
+    await ddl(sql`ALTER TABLE receipt_items ADD COLUMN IF NOT EXISTS cost_set NUMERIC(12,2)`);
+    await ddl(sql`ALTER TABLE receipt_items ADD COLUMN IF NOT EXISTS cost_prev NUMERIC(12,2)`);
+    await ddl(sql`ALTER TABLE receipt_items ADD COLUMN IF NOT EXISTS cost_item_id INTEGER`);
+    // Kolik obsahu (ks, ml) bylo v jedné jednotce řádku v den nákupu: Zdražilo pak nepřepočítává historii dnešním balením.
+    await ddl(sql`ALTER TABLE receipt_items ADD COLUMN IF NOT EXISTS content_per_unit NUMERIC(14,6)`);
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS receipts_client_key ON receipts (team_id, client_key) WHERE client_key IS NOT NULL`);
     await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS receipt_items_key ON receipt_items (receipt_id, client_key)`);
     await ddl(sql`CREATE INDEX IF NOT EXISTS receipt_items_team ON receipt_items (team_id, receipt_id)`);
@@ -3645,6 +3655,8 @@ export async function GET(request: Request) {
     // Příjemka: číslo dodacího listu / faktury a fotky dokladu (pole adres /api/upload/<id>, nejvýš 4).
     await ddl(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS doc_number TEXT`);
     await ddl(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS doc_photos JSONB`);
+    // Řádky objednávky (indexy), které se při příjmu nepodařilo přičíst do skladu a čekají na doplnění.
+    await ddl(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS restock_pending JSONB`);
 
 
     // ---- EET 2.0 (zákon 180/2026 Sb.): certifikát pokladny a fronta tržeb k odeslání (lib/eet2) ----

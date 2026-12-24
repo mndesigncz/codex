@@ -48,10 +48,10 @@ for (const dlouhe of [false, true]) {
     over(`${jm} seznam`, await mereni(p));
     if (!dlouhe && w === 390) await p.screenshot({ path: OUT + 'sirka-seznam.png' });
 
-    await p.getByRole('tab', { name: 'Karty' }).click().catch(() => {});
+    await p.getByRole('tab', { name: 'Karty' }).click({ timeout: 2000 }).catch(() => {}); // na telefonu přepínač není: bez limitu tu sonda čekala 30 s naprázdno
     await p.waitForTimeout(500);
     over(`${jm} karty`, await mereni(p));
-    await p.getByRole('tab', { name: 'Seznam' }).click().catch(() => {});
+    await p.getByRole('tab', { name: 'Seznam' }).click({ timeout: 2000 }).catch(() => {});
 
     // Okna z nabídky „···" a formulář nové položky; každé na čerstvě načtené stránce, ať zavřené okno nic nerozbije.
     const nazvy = ['Nakoupit', 'Vybrat víc položek', 'Kategorie a balení', 'Dodavatelé', 'Inventura', 'Receptury a prodeje z kasy'];
@@ -61,11 +61,13 @@ for (const dlouhe of [false, true]) {
       await p.waitForTimeout(600);
       // Kolo 6 (B6): na telefonu je hlavní akcí „Nakoupit (N)" a „Přidat položku" ustoupilo do „···";
       // na monitoru naopak. Akce se proto hledá v hlavičce a teprve pak v nabídce.
-      const vHlavicce = p.locator('main').getByRole('button', { name: new RegExp('^' + n) }).first();
+      // Štafeta kolo 3: když je všechno pod limitem objednané, tlačítko se jmenuje „Nákupní seznam“ (bez počtu).
+      const jm2 = n === 'Nakoupit' ? '(Nakoupit|Nákupní seznam)' : n;
+      const vHlavicce = p.locator('main').getByRole('button', { name: new RegExp('^' + jm2) }).first();
       if (await vHlavicce.isVisible().catch(() => false)) await vHlavicce.click();
       else {
         await p.getByRole('button', { name: /^(Další akce|Více)/ }).first().click();
-        await p.getByRole('menuitem', { name: new RegExp('^' + n) }).first().click();
+        await p.getByRole('menuitem', { name: new RegExp('^' + jm2) }).first().click();
       }
       await p.waitForTimeout(800);
       over(`${jm} okno „${n}"`, await mereni(p));

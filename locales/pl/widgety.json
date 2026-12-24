@@ -2813,5 +2813,11 @@
   "Žádná žádost nečeká": "Żadna prośba nie czeka",
   "Za posledních 30 dní nic nechybí": "Z ostatnich 30 dni niczego nie brakuje",
   "Povinné čtení máš hotové": "Obowiązkowa lektura zaliczona",
-  "Nové oznámení…": "Nowe ogłoszenie…"
+  "Nové oznámení…": "Nowe ogłoszenie…",
+  "Do skladu se pořád nepodařilo přičíst: {polozky}. Zkus to za chvíli znovu.": "Nadal nie udało się dodać do magazynu: {polozky}. Spróbuj ponownie za chwilę.",
+  "Doplnit do skladu": "Uzupełnij",
+  "Doplněno do skladu.": "Dodano do magazynu.",
+  "Doplnění se nepodařilo. Zkus to znovu.": "Nie udało się uzupełnić. Spróbuj ponownie.",
+  "Přijato, ale do skladu se nepodařilo přičíst: {polozky}. Objednávka zůstává nahoře, doplň to tlačítkem Doplnit do skladu.": "Przyjęto, ale nie udało się dodać do magazynu: {polozky}. Zamówienie zostaje na górze – uzupełnij je przyciskiem Uzupełnij.",
+  "Přijato, do skladu se nepřičetlo: {polozky}": "Przyjęto, nie dodano do magazynu: {polozky}"
 }

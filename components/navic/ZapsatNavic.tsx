@@ -223,7 +223,7 @@ export function ZapsatNavic({ open, onClose, predvolby, actingAs = null, userId,
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field id="navic-den" label={t('Den')} hint={vedeni ? undefined : t('Nejvýš {n} dní zpětně.', { n: DNI_ZPETNE })}>
-              <Input id="navic-den" type="date" value={den} min={min} max={dnes} onChange={e => { setDen(e.target.value); if (chyba) setChyba(null); }} />
+              <Input id="navic-den" type="date" value={den} min={min} max={dnes} className="appearance-none min-w-0" onChange={e => { setDen(e.target.value); if (chyba) setChyba(null); }} />
             </Field>
             <div className="min-w-0">
               <p className="field-label">{fotkaPovinna ? t('Fotka (povinná)') : t('Fotka (nepovinná)')}</p>

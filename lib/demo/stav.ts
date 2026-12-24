@@ -365,7 +365,12 @@ export function vytvorStav(role: RoleDema): DemoStav {
       { id: idOd(), employeeId: 6, fromDate: posunDen(d, 9), toDate: posunDen(d, 11), type: 'vacation', note: 'Svatba v rodině', status: 'pending', createdAt: pred(20 * HOD) },
       { id: idOd(), employeeId: 4, fromDate: posunDen(d, 4), toDate: posunDen(d, 4), type: 'other', note: 'Zkouška ve škole', status: 'approved', createdAt: pred(4 * 24 * HOD) },
     ],
-    nabidky: [],
+    // D11: jedna otevřená nabídka od kolegyně, ať jde v ukázce projít celá výměna:
+    // zaměstnanec si směnu vezme, vedení (po přepnutí role) převzetí schválí.
+    nabidky: (() => {
+      const cizi = sm.find(x => x.date >= posunDen(d, 2) && x.employeeId === 6) ?? sm.find(x => x.date > d && x.employeeId !== 3 && x.employeeId !== 1);
+      return cizi ? [{ id: idOd(), shiftId: cizi.id, offeredBy: cizi.employeeId, claimedBy: null, status: 'open' as const, note: 'Mám ten den zkoušku, vezme si to někdo?' }] : [];
+    })(),
     zpravy: [
       { id: idOd(), conversationId: 1, userId: 3, content: 'Dneska nám došel karamel, objednala jsem, ať to není na víkend problém.', createdAt: okamzik(2 * HOD) },
       { id: idOd(), conversationId: 1, userId: 2, content: 'Super, díky. Kdo může v sobotu vzít odpolední navíc?', createdAt: okamzik(95 * MIN) },

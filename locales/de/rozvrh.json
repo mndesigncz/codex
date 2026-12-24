@@ -517,5 +517,13 @@
   "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# Person ohne Verfügbarkeit} other {# Personen ohne Verfügbarkeit}}",
   "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# ab morgen gespeicherte Schicht} other {# ab morgen gespeicherte Schichten}}",
   "Dnešní a dřívější směny zůstanou.": "Heutige und frühere Schichten bleiben.",
-  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Ab morgen ist im Monat nichts gespeichert – heutige und frühere Schichten bleiben."
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Ab morgen ist im Monat nichts gespeichert – heutige und frühere Schichten bleiben.",
+  "Vymazat směny od zítřka…": "Schichten ab morgen löschen …",
+  "V tomhle měsíci nejsou žádné směny.": "In diesem Monat gibt es keine Schichten.",
+  "Směny do dneška se nemažou: odpracované dny jsou podklad pro mzdy.": "Schichten bis heute werden nicht gelöscht: gearbeitete Tage sind die Grundlage für die Löhne.",
+  "Smaže směny od zítřka do konce měsíce. Dnešek a odpracované dny zůstanou. Potvrdíš to ještě jednou.": "Löscht die Schichten von morgen bis Monatsende. Heute und gearbeitete Tage bleiben. Du bestätigst es noch einmal.",
+  "Vymazat směny od zítřka?": "Schichten ab morgen löschen?",
+  "Vymazat od zítřka": "Ab morgen löschen",
+  "Smaže {smeny} od zítřka do konce měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.": "Löscht {smeny} von morgen bis Monatsende. Das lässt sich nicht rückgängig machen – wer den Dienstplan bekommen hat, hat ihn aber weiter in der Benachrichtigung.",
+  "{smeny} do dneška zůstane: odpracované dny jsou podklad pro docházku a mzdy.": "{smeny} bis heute bleiben: gearbeitete Tage sind die Grundlage für Anwesenheit und Löhne."
 }

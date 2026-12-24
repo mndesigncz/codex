@@ -174,7 +174,6 @@
   "Hledat člověka…": "Hľadať človeka…",
   "Hledat…": "Hľadať…",
   "Hlášení od týmu": "Hlásenia od tímu",
-  "Hlášení od týmu ({n} nových)": "Hlásenia od tímu ({n} nových)",
   "Hlášení ze skladu": "Hlásenia zo skladu",
   "Hlídat zásoby podle": "Strážiť zásoby podľa",
   "Hlídání zásob · v {jednotka}": "Sledovanie zásob · v {jednotka}",
@@ -3288,5 +3287,13 @@
   "Bere se po částech? Doplnit obsah": "Berie sa po častiach? Doplniť obsah",
   "před uzávěrkou": "pred uzávierkou",
   "Další volby": "Ďalšie voľby",
-  "Základní údaje": "Základné údaje"
+  "Základní údaje": "Základné údaje",
+  "Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})": "Hlásenia od tímu ({n, plural, one {# nové} few {# nové} other {# nových}})",
+  "Všechno pod limitem už je objednané.": "Všetko pod limitom je už objednané.",
+  "ve skladu {mnozstvi} {jednotka}, sklad vede celé": "v sklade {mnozstvi} {jednotka}, sklad vedie celé",
+  "do skladu nepřibylo nic, sklad vede celé {jednotka}": "do skladu nepribudlo nič, sklad vedie celé {jednotka}",
+  "do skladu nepřibylo nic": "do skladu nepribudlo nič",
+  "ve skladu už {ma} {jednotka}, přibude {rozdil}": "v sklade už {ma} {jednotka}, pribudne {rozdil}",
+  "ve skladu {ma} {jednotka}, ubude {rozdil}": "v sklade {ma} {jednotka}, ubudne {rozdil}",
+  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "Po uložení sa sklad zrovná podľa položiek. Čo už v sklade je, sa nepripočíta znova."
 }

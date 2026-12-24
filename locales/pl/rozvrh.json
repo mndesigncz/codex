@@ -517,5 +517,13 @@
   "{n, plural, one {# člověk bez dostupnosti} few {# lidé bez dostupnosti} other {# lidí bez dostupnosti}}": "{n, plural, one {# osoba bez dostępności} few {# osoby bez dostępności} many {# osób bez dostępności} other {# osoby bez dostępności}}",
   "{n, plural, one {# směna uložená od zítřka} few {# směny uložené od zítřka} other {# směn uložených od zítřka}}": "{n, plural, one {# zmiana zapisana od jutra} few {# zmiany zapisane od jutra} many {# zmian zapisanych od jutra} other {# zmiany zapisanej od jutra}}",
   "Dnešní a dřívější směny zůstanou.": "Dzisiejsze i wcześniejsze zmiany zostaną.",
-  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Od jutra w miesiącu nie ma nic zapisanego — dzisiejsze i wcześniejsze zmiany zostaną."
+  "Od zítřka v měsíci nic uloženého není — dnešní a dřívější směny zůstanou.": "Od jutra w miesiącu nie ma nic zapisanego — dzisiejsze i wcześniejsze zmiany zostaną.",
+  "Vymazat směny od zítřka…": "Usuń zmiany od jutra…",
+  "V tomhle měsíci nejsou žádné směny.": "W tym miesiącu nie ma żadnych zmian.",
+  "Směny do dneška se nemažou: odpracované dny jsou podklad pro mzdy.": "Zmian do dzisiaj się nie usuwa: przepracowane dni są podstawą wypłat.",
+  "Smaže směny od zítřka do konce měsíce. Dnešek a odpracované dny zůstanou. Potvrdíš to ještě jednou.": "Usuwa zmiany od jutra do końca miesiąca. Dzisiaj i przepracowane dni zostają. Potwierdzisz to jeszcze raz.",
+  "Vymazat směny od zítřka?": "Usunąć zmiany od jutra?",
+  "Vymazat od zítřka": "Usuń od jutra",
+  "Smaže {smeny} od zítřka do konce měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.": "Usuwa {smeny} od jutra do końca miesiąca. Nie można tego cofnąć — osoby, które dostały grafik, nadal mają go w powiadomieniu.",
+  "{smeny} do dneška zůstane: odpracované dny jsou podklad pro docházku a mzdy.": "{smeny} do dzisiaj zostaje: przepracowane dni są podstawą obecności i wypłat."
 }

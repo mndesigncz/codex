@@ -10,14 +10,14 @@
 import { useState } from 'react';
 import { apiMessage, okJson } from '@/lib/api';
 import { pragueToday } from '@/lib/pragueTime';
-import { castkaZPolozek, jednotkovaCena, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
+import { castkaZPolozek, jednotkovaCena, mnozstviDoSkladu, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
 import { VYCHOZI_KATEGORIE_UCTENKY, type KategorieUctenky } from '@/lib/financeWidgety';
 import { useT } from '@/lib/i18n/client';
 import { useMoney, usePrice, useSymbol } from '../../CurrencyProvider';
 import { Button, Field, Input, Modal, Segmented, SwitchRow, Well, PoleCisla } from '../../ui';
 import { useLocale } from '../jazyk';
 import { URL_UCTENEK, obnovUctenky, popiskyKategorii, volbyKategorii } from '../ReceiptsPanel';
-import { PolozkyUctenky, textZdrazeni } from './PolozkyUctenky';
+import { naPrvniChybu, PolozkyUctenky, textZdrazeni } from './PolozkyUctenky';
 import { cenaRadku, chybaRadku, jePrazdny, navrhRadku, novyRadek, radekZPolozky, radkyDoApi, useNavrhy, zdrazeniRadku, type RadekFormulare } from './navrhy';
 
 export interface UctenkaDetailu {
@@ -99,7 +99,7 @@ export function DetailUctenky({ uctenka: u, smiUpravit, onSmazano, onHlaska }: {
           </Field>
           <div>
             <p className="t-label mb-1.5">{t('Kategorie')}</p>
-            <Segmented size="sm" ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
+            <Segmented ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
           </div>
           {zmeneno && (
             <div className="flex justify-end">
@@ -135,6 +135,17 @@ function SeznamPolozek({ u, navrhy }: { u: UctenkaDetailu; navrhy: ReturnType<ty
         const n = navrhRadku(p, navrhy?.polozky ?? []);
         const za = jednotkovaCena(p, p.itemId != null ? n?.sklad : null);
         const z = zdrazeniRadku(p, n, u.date, u.id);
+        // Účtenka šla do skladu, ale z řádku tam přibylo míň, než na něm je (sklad vede celé kusy,
+        // 0,25 kg → 0): bez téhle poznámky to z detailu nebylo poznat (nález N48).
+        const melo = u.toStock && p.itemId != null && n?.sklad ? mnozstviDoSkladu(p.qty, p.unit, n.sklad) : null;
+        const jednotkaSkladu = n?.sklad?.unit ?? '';
+        const veSkladu = p.stockedQty
+          ? (melo != null && melo !== p.stockedQty && navrhy?.desetinnySklad === false
+            ? t('ve skladu {mnozstvi} {jednotka}, sklad vede celé', { mnozstvi: `+${cislo(p.stockedQty)}`, jednotka: jednotkaSkladu }).trim()
+            : t('ve skladu {mnozstvi} {jednotka}', { mnozstvi: `+${cislo(p.stockedQty)}`, jednotka: jednotkaSkladu }).trim())
+          : melo != null && melo > 0
+            ? (navrhy?.desetinnySklad === false && Math.round(melo) === 0 ? t('do skladu nepřibylo nic, sklad vede celé {jednotka}', { jednotka: jednotkaSkladu }).trim() : t('do skladu nepřibylo nic'))
+            : null;
         return (
           <li key={p.key} className="flex items-start gap-3 py-2.5">
             <div className="min-w-0 flex-1">
@@ -142,7 +153,7 @@ function SeznamPolozek({ u, navrhy }: { u: UctenkaDetailu; navrhy: ReturnType<ty
               <p className="t-meta text-pretty">{[
                 `${cislo(p.qty)} ${p.unit}`,
                 za && p.qty !== 1 ? `${price(za.cena)} / ${za.jednotka}` : null,
-                p.stockedQty ? t('ve skladu {mnozstvi} {jednotka}', { mnozstvi: `+${cislo(p.stockedQty)}`, jednotka: n?.sklad?.unit ?? '' }).trim() : null,
+                veSkladu,
               ].filter(Boolean).join(' · ')}</p>
               {z && <p className="text-[13px] leading-snug text-[var(--wait-ink)]" data-zdrazeni>{textZdrazeni(t, z)}</p>}
             </div>
@@ -168,7 +179,7 @@ function UpravaPolozek({ u, navrhy, onZpet, onUlozeno }: { u: UctenkaDetailu; na
 
   const uloz = async () => {
     if (ukladam) return;
-    if (vyplnene.some(chybaRadku)) { setUkazChyby(true); setChyba(t('Zvýrazněným položkám chybí název, množství nebo mají nečitelnou cenu.')); return; }
+    if (vyplnene.some(chybaRadku)) { setUkazChyby(true); setChyba(t('Zvýrazněným položkám chybí název, množství nebo mají nečitelnou cenu.')); naPrvniChybu(); return; }
     setUkladam(true); setChyba('');
     try {
       const d = await fetch(URL_UCTENEK, {

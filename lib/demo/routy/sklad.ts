@@ -8,6 +8,7 @@ import { clen, KDO_JSEM } from '../data/lide';
 import type { DemoStav, Zasoba } from '../stav';
 import { mojeRole } from './zaklad';
 import { MENU } from '../data/menu';
+import { pocetZPole } from '@/lib/inventura';
 
 function stavZasoby(z: Zasoba): 'ok' | 'low' | 'critical' {
   if (z.quantity <= z.criticalQuantity) return 'critical';
@@ -32,6 +33,14 @@ function tvar(s: DemoStav, z: Zasoba, vidiCeny: boolean) {
 function zapisPohyb(s: DemoStav, z: Zasoba, puvodni: number, nove: number, poznamka: string | null, kdo: number) {
   s.pohybySkladu.unshift({ id: ++s.dalsiId, itemId: z.id, oldQuantity: puvodni, newQuantity: nove, note: poznamka, createdAt: new Date().toISOString(), userId: kdo });
 }
+
+interface InventuraDemo {
+  id: number; status: 'open' | 'done'; createdAt: string; completedAt: string | null;
+  data: { itemId: number; name: string; category: string | null; unit: string; expected: number; counted: number | null;
+    packageSize: null; contentUnit: null; expectedOpen: null; countedOpen: null; unitCost: number | null }[];
+}
+/** Inventury ukázky: žijí v paměti karty jako účty Terminálu, znovunačtení stránky je zahodí. */
+const INVENTURY: InventuraDemo[] = [];
 
 export const sklad: Obsluha = (p, k) => {
   const s = k.stav;
@@ -151,6 +160,8 @@ export const sklad: Obsluha = (p, k) => {
       const b = p.telo ?? {};
       const akce = b.action ?? (b.status === 'received' || b.status === 'cancelled' ? b.status : null);
       const o = s.objednavky.find(x => x.id === Number(b.id));
+      // Doplnění skladu po neúplném příjmu: v ukázce příjem nikdy nespadne, není co doplnit.
+      if (o && b.action === 'restock') return chyba('U téhle objednávky není co doplnit.', 409);
       if (!o || (akce !== 'received' && akce !== 'cancelled')) return chyba(o ? 'Neplatný požadavek' : 'Objednávka nenalezena', o ? 400 : 404);
       if (o.status !== 'ordered') return chyba('Objednávka už je vyřízená.', 409);
       o.status = akce;
@@ -169,8 +180,68 @@ export const sklad: Obsluha = (p, k) => {
     }
     if (metoda === 'DELETE') { s.objednavky = s.objednavky.filter(x => x.id !== Number(q.get('id'))); return ok(); }
   }
-  if (cesta === '/api/stocktake') return ok({ open: null, history: [] });
-  if (cesta === '/api/production') return ok({ toMake: [] });
+  // D10: inventura v ukázce jde zahájit, počítat, dokončit i zrušit (dřív mock vracel `open: null`
+  // i na POST, takže „Zahájit inventuru“ neudělalo nic). Tvar a pravidla jako app/api/stocktake.
+  if (cesta === '/api/stocktake') {
+    const tvarInv = (i: InventuraDemo) => ({ ...i, data: vidiCeny ? i.data : i.data.map(d => ({ ...d, unitCost: null })) });
+    const bezi = INVENTURY.find(i => i.status === 'open') ?? null;
+    if (metoda === 'GET') {
+      return ok({ open: bezi ? tvarInv(bezi) : null, history: INVENTURY.filter(i => i.status === 'done').slice().reverse().slice(0, 10).map(tvarInv), mnozstviDesetinne: true });
+    }
+    if (metoda === 'POST') {
+      if (!opr.has('inventura.spravovat')) return chyba('Na zahájení inventury nemáš oprávnění.', 403);
+      if (bezi) return chyba('Jedna inventura už běží — dokončete ji nebo zrušte.', 409);
+      if (s.zasoby.length === 0) return chyba('Ve skladu nejsou žádné aktivní položky.');
+      const nova: InventuraDemo = {
+        id: ++s.dalsiId, status: 'open', createdAt: new Date().toISOString(), completedAt: null,
+        data: s.zasoby.map(z => ({
+          itemId: z.id, name: z.name, category: s.kategorie.find(c => c.id === z.categoryId)?.name ?? null, unit: z.unit,
+          expected: z.quantity, counted: null, packageSize: null, contentUnit: null, expectedOpen: null, countedOpen: null, unitCost: z.unitCost,
+        })),
+      };
+      INVENTURY.push(nova);
+      k.hlas('inventura-zahajena', { id: nova.id });
+      return ok({ open: tvarInv(nova) });
+    }
+    if (metoda === 'PATCH') {
+      const b = p.telo ?? {};
+      const inv = INVENTURY.find(i => i.id === Number(b.id));
+      if (!inv) return chyba('Inventura nenalezena', 404);
+      if (inv.status !== 'open') return chyba('Inventura už je uzavřená.');
+      if (b.cancel === true) {
+        if (!opr.has('inventura.spravovat')) return chyba('Na zrušení inventury nemáš oprávnění.', 403);
+        INVENTURY.splice(INVENTURY.indexOf(inv), 1);
+        return ok({ ok: true });
+      }
+      if (b.counts && typeof b.counts === 'object') {
+        for (const [itemId, v] of Object.entries(b.counts as Record<string, unknown>)) {
+          const d = inv.data.find(x => String(x.itemId) === itemId);
+          if (!d) continue;
+          const pocet = pocetZPole(v, true);
+          if (!pocet.ok) return chyba(`Počet u „${d.name}" není číslo.`);
+          d.counted = pocet.hodnota;
+        }
+      }
+      if (b.complete !== true) return ok({ ok: true });
+      if (!opr.has('inventura.dokoncit')) return chyba('Na dokončení inventury nemáš oprávnění.', 403);
+      let applied = 0, diffs = 0;
+      for (const d of inv.data) {
+        if (d.counted == null) continue;
+        applied++;
+        if (Number(d.counted) === Number(d.expected)) continue;
+        diffs++;
+        const z = s.zasoby.find(x => x.id === d.itemId);
+        if (!z) continue;
+        const stara = z.quantity;
+        z.quantity = Number(d.counted); z.updatedAt = new Date().toISOString(); z.updatedBy = meId;
+        zapisPohyb(s, z, stara, z.quantity, `Inventura #${inv.id}`, meId);
+      }
+      inv.status = 'done'; inv.completedAt = new Date().toISOString();
+      k.hlas('inventura-dokoncena', { id: inv.id, diffs });
+      return ok({ ok: true, applied, diffs, stocktake: tvarInv(inv) });
+    }
+  }
+  // /api/production a /api/inventory/<id>/produce obsluhuje routy/doplnky.ts (receptury výroby, D7).
   // Kolo 8 (R8-4): předpověď „dojde za" ze spotřeby — ukázka nemá historii odpisů, widgety řádek vynechají.
   if (cesta === '/api/inventory/forecast') return ok({ days: 28, items: {} });
   if (cesta === '/api/pos/usage') {

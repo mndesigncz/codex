@@ -20,6 +20,7 @@
 // — stejné adresy jako widgety oblasti Tým, takže plocha pošle jeden dotaz
 // a po zápisu (obnovTym) se překreslí widgety i nástroj.
 
+import { nazevRoleVJazyce } from '@/lib/roleNazev';
 import { useEffect, useMemo, useState } from 'react';
 import NoisiumConnect from './NoisiumConnect';
 import KioskSettings from './KioskSettings';
@@ -143,7 +144,7 @@ function vyberRole(raw: any): VolbaRole[] {
  * méně přesně než vymyšlený název.
  */
 function nazevRole(t: PrekladFn, m: Member, role: VolbaRole[]): string {
-  if (m.role_nazev) return m.role_nazev;
+  if (m.role_nazev) return nazevRoleVJazyce(t, m.role_nazev, { klic: m.role_klic, id: m.role_id });
   const v = roleClena(m);
   const r = v ? role.find(x => hodnotaRole(x) === v) : null;
   return r?.nazev ?? (m.role === 'employer' ? t('Vedoucí') : t('Zaměstnanec'));

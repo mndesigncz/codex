@@ -927,10 +927,16 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
     const res = await fetch(`/api/schedule?month=${month}`, { method: 'DELETE' }).catch(() => null);
     setClearing(false);
     setConfirmClear(false);
-    // Znovunačtení srovná i díry a podobsazení (server je počítá z prázdného měsíce).
-    if (res?.ok) { setShifts([]); await poZmene(); }
+    // Znovunačtení srovná i díry a podobsazení. Dnešek a minulé dny server nemaže, zůstávají i tady.
+    if (res?.ok) { setShifts(prev => prev.filter(s => s.date < mazatOd)); await poZmene(); }
     else setBoardError(t('Vymazání měsíce se nepodařilo.'));
   };
+  // „Vymazat měsíc" maže až od zítřka: odpracované dny a dnešek jsou podklad pro mzdy.
+  // U budoucího měsíce je to celý měsíc, u minulého nic.
+  const mazatOd = prvniDenGenerovani(month, pragueToday());
+  const mazeCely = mazatOd === `${month}-01`;
+  const keSmazani = shifts.filter(s => s.date >= mazatOd).length;
+  const zustane = shifts.length - keSmazani;
 
   // Publikovat při otevřeném návrhu: nejdřív uložit návrh (i s ručními
   // úpravami), teprve pak dát lidem vědět. Dřív publish poslal jen {month}
@@ -1548,8 +1554,11 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
       menu.push({ label: t('Vytisknout rozvrh'), icon: 'print', onClick: printSchedule, disabled: shifts.length === 0,
         hint: `${t('Na papír k baru — černobíle, s typem směny slovem.')}${hintCelyMesic}` });
     }
-    if (smiMazat) menu.push({ label: t('Vymazat měsíc…'), icon: 'trash', onClick: () => setConfirmClear(true), danger: true,
-      hint: t('Smaže všechny směny tohoto měsíce. Potvrdíš to ještě jednou.') });
+    if (smiMazat) menu.push({ label: mazeCely ? t('Vymazat měsíc…') : t('Vymazat směny od zítřka…'), icon: 'trash', onClick: () => setConfirmClear(true), danger: true,
+      disabled: keSmazani === 0,
+      hint: keSmazani === 0 ? (shifts.length === 0 ? t('V tomhle měsíci nejsou žádné směny.') : t('Směny do dneška se nemažou: odpracované dny jsou podklad pro mzdy.'))
+        : mazeCely ? t('Smaže všechny směny tohoto měsíce. Potvrdíš to ještě jednou.')
+          : t('Smaže směny od zítřka do konce měsíce. Dnešek a odpracované dny zůstanou. Potvrdíš to ještě jednou.') });
   }
   const hlavicka = {
     title: t('Rozvrh'),
@@ -2141,12 +2150,15 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
       {upgradeFor && <UpgradeModal feature={upgradeFor} onClose={() => setUpgradeFor(null)} />}
 
       {confirmClear && (
-        <Modal open onClose={() => setConfirmClear(false)} size="sm" title={t('Vymazat celý měsíc?')} subtitle={<span className="cz-sentence">{monthLabel(month, jazyk)}</span>}
+        <Modal open onClose={() => setConfirmClear(false)} size="sm" title={mazeCely ? t('Vymazat celý měsíc?') : t('Vymazat směny od zítřka?')} subtitle={<span className="cz-sentence">{monthLabel(month, jazyk)}</span>}
           footer={<>
             <Button variant="secondary" onClick={() => setConfirmClear(false)}>{t('Zrušit', undefined, 'dialog')}</Button>
-            <Button variant="danger-solid" icon="trash" loading={clearing} onClick={clearMonth}>{t('Vymazat měsíc')}</Button>
+            <Button variant="danger-solid" icon="trash" loading={clearing} onClick={clearMonth}>{mazeCely ? t('Vymazat měsíc') : t('Vymazat od zítřka')}</Button>
           </>}>
-          <p className="text-sm text-black/60 text-pretty">{t('Smaže {smeny} tohoto měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.', { smeny: smenTxt(t, shifts.length) })}</p>
+          <p className="text-sm text-black/60 text-pretty" data-vymazat-mesic="">{mazeCely
+            ? t('Smaže {smeny} tohoto měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.', { smeny: smenTxt(t, keSmazani) })
+            : t('Smaže {smeny} od zítřka do konce měsíce. Nejde to vzít zpět — lidé, kterým rozvrh přišel, ho ale v upozornění pořád mají.', { smeny: smenTxt(t, keSmazani) })}</p>
+          {zustane > 0 && <p className="mt-2 text-sm text-black/60 text-pretty">{t('{smeny} do dneška zůstane: odpracované dny jsou podklad pro docházku a mzdy.', { smeny: smenTxt(t, zustane) })}</p>}
         </Modal>
       )}
 

@@ -174,7 +174,6 @@
   "Hledat člověka…": "Personen suchen…",
   "Hledat…": "Suchen…",
   "Hlášení od týmu": "Meldungen vom Team",
-  "Hlášení od týmu ({n} nových)": "Meldungen vom Team ({n} neue)",
   "Hlášení ze skladu": "Lagermeldungen",
   "Hlídat zásoby podle": "Bestand überwachen nach",
   "Hlídání zásob · v {jednotka}": "Bestandsüberwachung · in {jednotka}",
@@ -3288,5 +3287,13 @@
   "Bere se po částech? Doplnit obsah": "Teilentnahme? Inhalt angeben",
   "před uzávěrkou": "vor dem Abschluss",
   "Další volby": "Weitere Optionen",
-  "Základní údaje": "Grunddaten"
+  "Základní údaje": "Grunddaten",
+  "Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})": "Meldungen vom Team ({n, plural, one {# neue} other {# neue}})",
+  "Všechno pod limitem už je objednané.": "Alles unter dem Limit ist schon bestellt.",
+  "ve skladu {mnozstvi} {jednotka}, sklad vede celé": "auf Lager {mnozstvi} {jednotka}, das Lager führt nur Ganze",
+  "do skladu nepřibylo nic, sklad vede celé {jednotka}": "nichts ins Lager gebucht, das Lager führt ganze {jednotka}",
+  "do skladu nepřibylo nic": "nichts ins Lager gebucht",
+  "ve skladu už {ma} {jednotka}, přibude {rozdil}": "schon {ma} {jednotka} auf Lager, {rozdil} kommen dazu",
+  "ve skladu {ma} {jednotka}, ubude {rozdil}": "{ma} {jednotka} auf Lager, {rozdil} gehen ab",
+  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "Nach dem Speichern wird das Lager an die Positionen angeglichen. Was schon im Lager ist, wird nicht noch einmal gebucht."
 }

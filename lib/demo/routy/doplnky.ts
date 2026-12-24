@@ -15,8 +15,15 @@ import { mojeRole } from './zaklad';
 
 interface NastaveniUcetni { email: string; auto: boolean; mzdy: boolean; posledni: string | null }
 let nastaveniUcetni: NastaveniUcetni = { email: '', auto: false, mzdy: false, posledni: null };
-/** Receptury výroby uložené v ukázce (id položky → co poslal formulář). */
-const vyroba = new Map<number, Record<string, unknown>>();
+/**
+ * Receptury výroby v ukázce (id položky → co poslal formulář). Limonáda má recepturu od začátku,
+ * aby šla výroba projít celá (D7): sniž její stav pod 8 l, objeví se v „K výrobě“ a „Vyrobeno“
+ * naskladní dávku a odepíše minerálku.
+ */
+interface RecepturaDemo { madeInHouse: boolean; batchYield: number | null; batchSteps: string; productionLabel: string; ingredients: { ingredientId: number; amount: number }[] }
+const vyroba = new Map<number, RecepturaDemo>([
+  [11, { madeInHouse: true, batchYield: 5, batchSteps: 'Vymačkej citrony, rozmíchej s cukrem a dolij minerálkou.', productionLabel: '', ingredients: [{ ingredientId: 12, amount: 2 }] }],
+]);
 
 const jeDen = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -103,20 +110,77 @@ export const doplnky: Obsluha = (p, k) => {
   if (cesta === '/api/rewards/challenges') return metoda === 'GET' ? ok({ vyzvy: [] }) : ok({ ok: true, vyzvy: [] });
 
   // ---- Výroba z receptur: položka skladu, kterou si podnik dělá sám ----
+  const radkyReceptury = (r: RecepturaDemo | undefined, davek: number) => (r?.ingredients ?? []).flatMap(l => {
+    const sur = s.zasoby.find(x => x.id === l.ingredientId);
+    if (!sur) return [];
+    const need = r2(l.amount * davek);
+    return [{ ingredientId: sur.id, name: sur.name, unit: sur.unit, amount: l.amount, available: sur.quantity, need, missing: Math.max(0, r2(need - sur.quantity)) }];
+  });
+  const stavPolozky = (z: { quantity: number; minQuantity: number; criticalQuantity: number }) => z.quantity <= z.criticalQuantity ? 'critical' : z.quantity <= z.minQuantity ? 'low' : 'ok';
+  const davekK = (z: { quantity: number; maxQuantity: number }, r: RecepturaDemo) => Math.max(1, Math.ceil((z.maxQuantity - z.quantity) / (Number(r.batchYield) || 1)));
+
+  // Co je k výrobě: vlastní výroba s recepturou, která je pod limitem (jako openProduction na serveru).
+  if (cesta === '/api/production' && metoda === 'GET') {
+    const toMake = s.zasoby.flatMap(z => {
+      const r = vyroba.get(z.id);
+      const stav = stavPolozky(z);
+      if (!r?.madeInHouse || !(Number(r.batchYield) > 0) || stav === 'ok') return [];
+      const batches = davekK(z, r);
+      const lines = radkyReceptury(r, batches);
+      const missing = lines.filter(l => l.missing > 0).map(l => l.ingredientId);
+      return [{
+        taskId: 90000 + z.id, title: `Vyrobit ${z.name}`, priority: stav === 'critical' ? 'high' : 'normal', status: 'todo',
+        item: { id: z.id, name: z.name, unit: z.unit, status: stav, quantity: z.quantity, available: z.quantity, recipeUnit: z.unit },
+        batches, yieldTotal: r2(batches * Number(r.batchYield)), batchYield: r.batchYield, steps: r.batchSteps || null,
+        guideId: null, guideTitle: null, lines, missing, ready: missing.length === 0,
+      }];
+    });
+    return ok({ toMake });
+  }
+  // „Vyrobeno“: naskladní dávky a odepíše suroviny (nejvýš do nuly, jako server).
+  const vyrobeno = /^\/api\/inventory\/(\d+)\/produce$/.exec(cesta);
+  if (vyrobeno && metoda === 'POST') {
+    const z = s.zasoby.find(x => x.id === Number(vyrobeno[1]));
+    if (!z) return chyba('Položka nenalezena', 404);
+    const r = vyroba.get(z.id);
+    if (!r?.madeInHouse) return chyba('Tahle položka není označená jako vlastní výroba');
+    if (!(Number(r.batchYield) > 0)) return chyba('Položka nemá nastavenou výtěžnost dávky.');
+    const davek = Math.max(1, Math.min(50, Math.round(Number(p.telo?.batches) || 1)));
+    const ted = new Date().toISOString();
+    const pohyb = (x: typeof z, nove: number, note: string) => {
+      s.pohybySkladu.unshift({ id: ++s.dalsiId, itemId: x.id, oldQuantity: x.quantity, newQuantity: nove, note, createdAt: ted, userId: x.updatedBy });
+      x.quantity = nove; x.updatedAt = ted;
+    };
+    const consumed = radkyReceptury(r, davek).map(l => {
+      const sur = s.zasoby.find(x => x.id === l.ingredientId)!;
+      const vzato = Math.min(sur.quantity, l.need);
+      pohyb(sur, r2(sur.quantity - vzato), `Výroba: ${z.name}`);
+      return { ingredientId: sur.id, name: sur.name, amount: vzato, unit: sur.unit };
+    });
+    const added = r2(davek * Number(r.batchYield));
+    pohyb(z, r2(z.quantity + added), `Vyrobeno ${davek}× dávka`);
+    k.hlas('vyrobeno', { id: z.id, davek });
+    return ok({ ok: true, added, unit: z.unit, batches: davek, consumed });
+  }
   const vyr = /^\/api\/inventory\/(\d+)\/production$/.exec(cesta);
   if (vyr) {
     const z = s.zasoby.find(x => x.id === Number(vyr[1]));
     if (!z) return chyba('Položka nenalezena', 404);
-    const zaklad = { itemId: z.id, name: z.name, unit: z.unit, madeInHouse: false, batchYield: null, batchSteps: '', productionLabel: '', taskTitle: `Vyrobit ${z.name}`, status: 'ok', batches: 0, ingredients: [], guideId: null, guideTitle: null, guideSteps: 0 };
     if (metoda === 'PUT') {
       const b = p.telo ?? {};
-      const suroviny = (Array.isArray(b.ingredients) ? b.ingredients : []).map((l: any) => {
-        const sur = s.zasoby.find(x => x.id === Number(l?.ingredientId));
-        return sur ? { ingredientId: sur.id, name: sur.name, unit: sur.unit, amount: Number(l.amount) || 0, available: sur.quantity, need: 0, missing: 0 } : null;
-      }).filter(Boolean);
-      vyroba.set(z.id, { madeInHouse: b.madeInHouse === true, batchYield: b.batchYield ?? null, batchSteps: String(b.batchSteps ?? ''), productionLabel: String(b.productionLabel ?? ''), ingredients: suroviny });
+      const suroviny = (Array.isArray(b.ingredients) ? b.ingredients : [])
+        .map((l: any) => ({ ingredientId: Number(l?.ingredientId), amount: Number(String(l?.amount ?? '').replace(',', '.')) || 0 }))
+        .filter((l: { ingredientId: number }) => s.zasoby.some(x => x.id === l.ingredientId));
+      vyroba.set(z.id, { madeInHouse: b.madeInHouse === true, batchYield: b.batchYield != null && b.batchYield !== '' ? Number(String(b.batchYield).replace(',', '.')) || null : null,
+        batchSteps: String(b.batchSteps ?? ''), productionLabel: String(b.productionLabel ?? ''), ingredients: suroviny });
     }
-    return ok({ ...zaklad, ...(vyroba.get(z.id) ?? {}) });
+    const r = vyroba.get(z.id);
+    const batches = r && Number(r.batchYield) > 0 ? davekK(z, r) : 0;
+    return ok({
+      itemId: z.id, name: z.name, unit: z.unit, madeInHouse: r?.madeInHouse ?? false, batchYield: r?.batchYield ?? null, batchSteps: r?.batchSteps ?? '',
+      productionLabel: r?.productionLabel ?? '', taskTitle: `Vyrobit ${z.name}`, status: stavPolozky(z), batches,
+      ingredients: radkyReceptury(r, Math.max(1, batches)), guideId: null, guideTitle: null, guideSteps: 0,
+    });
   }
 
   // ---- Nahrání fotky (úkol s fotkou, D4): soubor nikam neodchází, vrací se jen adresa ----

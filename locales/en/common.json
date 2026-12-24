@@ -227,5 +227,11 @@
   "Pro účetní|nav": "For accountant",
   "Terminál|nav": "Terminal",
   "Pokladna|nav": "Till",
-  "Zdroj tržeb a Terminál": "Revenue source and Terminal"
+  "Zdroj tržeb a Terminál": "Revenue source and Terminal",
+  "Majitel / Vedení": "Owner / Management",
+  "Provozní / Manažer směny": "Operations / Shift manager",
+  "Barista / Obsluha": "Barista / Server",
+  "Kuchař": "Cook",
+  "Skladník": "Stock clerk",
+  "Účetní": "Accountant"
 }

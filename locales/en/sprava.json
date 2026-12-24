@@ -174,7 +174,6 @@
   "Hledat člověka…": "Search people…",
   "Hledat…": "Search…",
   "Hlášení od týmu": "Team reports",
-  "Hlášení od týmu ({n} nových)": "Team reports ({n} new)",
   "Hlášení ze skladu": "Stock reports",
   "Hlídat zásoby podle": "Monitor stock by",
   "Hlídání zásob · v {jednotka}": "Stock monitoring · in {jednotka}",
@@ -3288,5 +3287,13 @@
   "Bere se po částech? Doplnit obsah": "Used in portions? Add contents",
   "před uzávěrkou": "before closing",
   "Další volby": "More options",
-  "Základní údaje": "Basic details"
+  "Základní údaje": "Basic details",
+  "Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})": "Team reports ({n} new)",
+  "Všechno pod limitem už je objednané.": "Everything below the limit is already ordered.",
+  "ve skladu {mnozstvi} {jednotka}, sklad vede celé": "in stock {mnozstvi} {jednotka}, stock keeps whole units",
+  "do skladu nepřibylo nic, sklad vede celé {jednotka}": "nothing was added to stock, stock keeps whole {jednotka}",
+  "do skladu nepřibylo nic": "nothing was added to stock",
+  "ve skladu už {ma} {jednotka}, přibude {rozdil}": "already {ma} {jednotka} in stock, {rozdil} more will be added",
+  "ve skladu {ma} {jednotka}, ubude {rozdil}": "{ma} {jednotka} in stock, {rozdil} will be taken off",
+  "Po uložení se sklad srovná podle položek. Co už ve skladu je, se nepřičte znovu.": "After saving, stock is adjusted to match the items. What’s already in stock isn’t added again."
 }

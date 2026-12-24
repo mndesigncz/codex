@@ -7,7 +7,8 @@ import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { platnyCas, platneDatum } from '@/lib/rozvrhCsv';
 import { poznamkaSmeny } from '@/lib/rozvrhPrehled';
 import { stavPublikace } from '@/lib/rozvrhPublikace';
-import { parseDbTime } from '@/lib/pragueTime';
+import { parseDbTime, pragueToday } from '@/lib/pragueTime';
+import { prvniDenGenerovani } from '@/lib/rozvrhGenerator';
 
 export const dynamic = 'force-dynamic';
 
@@ -187,7 +188,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ inserted });
 }
 
-// DELETE ?id= (single) or ?month= (clear month)
+// DELETE ?id= (single) or ?month= (clear month — jen směny od zítřka dál)
 // Smazání jedné směny je běžná úprava; vymazání celého měsíce je hromadná
 // nevratná akce, proto má vlastní klíč (Provozní ho nemá).
 export async function DELETE(req: Request) {
@@ -202,11 +203,16 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: true });
   }
   if (month && /^\d{4}-\d{2}$/.test(month)) {
-    await sql`
+    // Maže se až od zítřka: dnešek a minulé dny jsou odpracované (nebo právě běží) a jejich směny
+    // jsou podklad pro docházku a mzdy. Stejná hranice jako u generování rozvrhu (prvniDenGenerovani).
+    // U minulého měsíce vyjde hranice za jeho koncem, takže se nesmaže nic.
+    const od = prvniDenGenerovani(month, pragueToday());
+    const smazane = await sql`
       DELETE FROM shifts
-      WHERE team_id = ${ctx.teamId} AND to_char(date::date, 'YYYY-MM') = ${month}`;
-    audit(ctx.teamId, ctx.meId, 'schedule.clearMonth', 'schedule', null, month);
-    return NextResponse.json({ ok: true });
+      WHERE team_id = ${ctx.teamId} AND to_char(date::date, 'YYYY-MM') = ${month} AND date >= ${od}
+      RETURNING id` as any[];
+    audit(ctx.teamId, ctx.meId, 'schedule.clearMonth', 'schedule', null, od > `${month}-01` ? `${month} od ${od} (${smazane.length})` : `${month} (${smazane.length})`); // i18n-ok (detail auditu)
+    return NextResponse.json({ ok: true, deleted: smazane.length, from: od });
   }
   return NextResponse.json({ error: 'Chybí id nebo měsíc' }, { status: 400 });
 }

@@ -42,8 +42,6 @@ export function Naseptavac<T>({ id, value, onChange, navrhy, onVyber, onEnter, o
 
   useEffect(() => {
     if (!vidim) return;
-    // Nabídka pod posledním polem by jinak zůstala pod hranou okna nebo pod klávesnicí.
-    panel.current?.scrollIntoView({ block: 'nearest' });
     const mimo = (e: PointerEvent) => { if (!obal.current?.contains(e.target as Node)) setOtevreno(false); };
     // Okno (lib/useModal) poslouchá Escape v zachytávací fázi na dokumentu; tady se zastaví o krok dřív.
     const esc = (e: KeyboardEvent) => {
@@ -54,6 +52,18 @@ export function Naseptavac<T>({ id, value, onChange, navrhy, onVyber, onEnter, o
     document.addEventListener('pointerdown', mimo);
     window.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('pointerdown', mimo); window.removeEventListener('keydown', esc, true); };
+  }, [vidim]);
+
+  // Nabídka pod posledním polem by jinak zůstala pod hranou okna nebo pod klávesnicí. Dosouvá se
+  // při každé změně své výšky (N50): po dalším písmenu bývá seznam vyšší a spodek by zůstal pod hranou.
+  useEffect(() => {
+    const el = panel.current;
+    if (!vidim || !el) return;
+    const dosun = () => el.scrollIntoView({ block: 'nearest' });
+    dosun();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(dosun) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
   }, [vidim]);
 
   useEffect(() => {
@@ -82,8 +92,12 @@ export function Naseptavac<T>({ id, value, onChange, navrhy, onVyber, onEnter, o
         }}
         className="field" />
       {vidim && (
+        // N50: výška na šest běžných řádků (víc jich našeptávač nedává). Dřív 240 px uřízlo pátý návrh
+        // v půlce a šestý nebyl vidět vůbec; panel se po otevření sám dosune nad patičku okna.
         <div ref={panel} id={`${uid}-n`} role="listbox" aria-label={ariaNabidka}
-          className="absolute z-30 left-0 right-0 mt-1.5 card p-1.5 shadow-[shadow:var(--shadow-float)] pop-in origin-top max-h-60 overflow-y-auto scrollbar-thin scroll-mb-3">
+          // Příjezd panel zmenšuje (transform), takže první dosunutí měří menší obdélník: po doběhnutí znovu.
+          onAnimationEnd={e => { if (e.target === e.currentTarget) e.currentTarget.scrollIntoView({ block: 'nearest' }); }}
+          className="absolute z-30 left-0 right-0 mt-1.5 card p-1.5 shadow-[shadow:var(--shadow-float)] pop-in origin-top max-h-[min(20rem,55vh)] overflow-y-auto overscroll-contain scrollbar-thin scroll-mb-3">
           {navrhy.map((n, i) => (
             // Fokus zůstává v poli (preventDefault na stisku), ať na telefonu neproblikne klávesnice.
             <button key={n.klic} id={`${uid}-${i}`} data-poradi={i} type="button" role="option" aria-selected={i === aktivni} tabIndex={-1}

@@ -3,10 +3,10 @@
 // Návrhy k účtence (GET /api/receipts/navrhy) a rozepsané řádky formuláře.
 // Čistý výpočet je v lib/uctenkyPolozky, tady je jen převod mezi poli a daty.
 
-import { cenaDoPole, cenaZFormulare } from '@/lib/cena';
+import { cenaDoPole, cenaZFormulare, MAX_CENA } from '@/lib/cena';
 import { novyKlic } from '@/lib/idempotenceKlic';
 import {
-  cenaZMinula, klicNazvu, minulaCena, jednotkovaCena, mnozstviDoSkladu, mnozstviZPole, porovnejCenu,
+  cenaZMinula, drivejsiCeny, klicNazvu, jednotkovaCena, mnozstviDoSkladu, mnozstviZPole, porovnejCenu, srovnavaciCena,
   type JednotkaSkladu, type NavrhDodavatele, type NavrhPolozky, type PolozkaUctenky, type Zdrazeni,
 } from '@/lib/uctenkyPolozky';
 import { useDataWidgetu } from '../../widgety/useDataWidgetu';
@@ -45,6 +45,8 @@ export interface RadekFormulare {
   cenaRucne: boolean;
   /** Co už účtenka naskladnila (při úpravě). */
   stockedQty: number | null;
+  /** Do které položky skladu to naskladnila; po přepojení řádku jinam už „přibude rozdíl" neplatí. */
+  skladItemId?: number | null;
 }
 
 export const novyRadek = (o: Partial<RadekFormulare> = {}): RadekFormulare =>
@@ -52,6 +54,7 @@ export const novyRadek = (o: Partial<RadekFormulare> = {}): RadekFormulare =>
 
 export const radekZPolozky = (p: PolozkaUctenky): RadekFormulare => ({
   key: p.key, name: p.name, qty: String(p.qty).replace('.', ','), unit: p.unit, price: cenaDoPole(p.price), itemId: p.itemId, cenaRucne: true, stockedQty: p.stockedQty,
+  skladItemId: p.stockedQty ? p.itemId : null,
 });
 
 export const jePrazdny = (r: RadekFormulare) => !r.name.trim() && !r.price.trim();
@@ -77,7 +80,10 @@ export function prepocitejCenu(r: RadekFormulare, n: NavrhPolozky | null, den: s
 
 export interface ChybaRadku { nazev: boolean; mnozstvi: boolean; cena: boolean }
 export function chybaRadku(r: RadekFormulare): ChybaRadku | null {
-  const c = { nazev: !r.name.trim(), mnozstvi: mnozstviZPole(r.qty) == null, cena: !cenaZFormulare(r.price).ok };
+  // Cena přes strop je taky chyba: server ji odmítne, dřív se potichu ořízla na milion.
+  const cena = cenaZFormulare(r.price);
+  const pres = Number(r.price.replace(/\s/g, '').replace(',', '.')) > MAX_CENA;
+  const c = { nazev: !r.name.trim(), mnozstvi: mnozstviZPole(r.qty) == null, cena: !cena.ok || pres };
   return c.nazev || c.mnozstvi || c.cena ? c : null;
 }
 
@@ -91,7 +97,7 @@ export const radkyDoApi = (radky: readonly RadekFormulare[]) => radky.filter(r =
 /** O kolik je řádek dražší než minule; null = není, nebo není s čím srovnat. */
 export function zdrazeniRadku(p: { price: number | null; qty: number | null; unit: string }, n: NavrhPolozky | null, den: string, uctenkaId?: number | null): Zdrazeni | null {
   if (!n || p.qty == null) return null;
-  return porovnejCenu(jednotkovaCena({ price: p.price, qty: p.qty, unit: p.unit }, n.sklad), minulaCena(n.ceny, den, uctenkaId));
+  return porovnejCenu(jednotkovaCena({ price: p.price, qty: p.qty, unit: p.unit }, n.sklad), srovnavaciCena(drivejsiCeny(n.ceny, den, uctenkaId)));
 }
 
 /** Kolik se z řádku naskladní (a jestli to sklad musel zaokrouhlit). */

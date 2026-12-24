@@ -2814,5 +2814,11 @@
   "Žádná žádost nečeká": "Keine Anfrage offen",
   "Za posledních 30 dní nic nechybí": "In den letzten 30 Tagen fehlt nichts",
   "Povinné čtení máš hotové": "Pflichtlektüre erledigt",
-  "Nové oznámení…": "Neue Mitteilung…"
+  "Nové oznámení…": "Neue Mitteilung…",
+  "Do skladu se pořád nepodařilo přičíst: {polozky}. Zkus to za chvíli znovu.": "Weiterhin nicht ins Lager gebucht: {polozky}. Versuch es gleich noch einmal.",
+  "Doplnit do skladu": "Nachbuchen",
+  "Doplněno do skladu.": "Ins Lager gebucht.",
+  "Doplnění se nepodařilo. Zkus to znovu.": "Nachbuchen fehlgeschlagen. Versuch es noch einmal.",
+  "Přijato, ale do skladu se nepodařilo přičíst: {polozky}. Objednávka zůstává nahoře, doplň to tlačítkem Doplnit do skladu.": "Angenommen, aber nicht ins Lager gebucht: {polozky}. Die Bestellung bleibt oben – buche es mit „Nachbuchen“ nach.",
+  "Přijato, do skladu se nepřičetlo: {polozky}": "Angenommen, nicht ins Lager gebucht: {polozky}"
 }
