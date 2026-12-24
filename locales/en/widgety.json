@@ -2801,5 +2801,13 @@
   "Nejvýš {n} fotky — odeber některou, když chceš jinou.": "At most {n} photos — remove one to add another.",
   "Číslo dodacího listu / faktury": "Delivery note / invoice number",
   "Nepovinné — s fotkou dokladu dostane účetní příjemku celou.": "Optional — with a photo of the document the accountant gets the complete record.",
-  "např. FA 2026/123": "e.g. INV 2026/123"
+  "např. FA 2026/123": "e.g. INV 2026/123",
+  "Za posledních {n} dní": "Last {n} days",
+  "Zatím není s čím srovnávat. Připisuj k účtenkám položky a od druhého nákupu tu uvidíš, co zdražilo.": "Nothing to compare yet. Add items to your receipts and from the second purchase on you'll see what got more expensive.",
+  "Za posledních {n} dní nic nezdražilo o víc než {pct} %.": "Nothing went up by more than {pct}% in the last {n} days.",
+  "nejvíc {nazev} o {pct} %": "most: {nazev}, up {pct}%",
+  "minule {den}": "previously {den}",
+  "Zdražilo": "Price rises",
+  "Co jste naposledy koupili o víc než 10 % dráž než předtím: stará a nová cena a dodavatel, z položek účtenek a přijatých objednávek.": "What you last bought for over 10% more than before: old and new price and supplier, from receipt items and received orders.",
+  "Co zdražilo": "What got more expensive"
 }

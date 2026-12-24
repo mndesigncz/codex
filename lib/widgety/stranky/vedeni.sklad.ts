@@ -32,6 +32,7 @@ export const STRANKA: DefiniceStranky = {
     'sklad.inventura',
     'sklad.stav_kategorie',
     'finance.ztraty',
+    'finance.zdrazilo',
     'receptury.bez_receptury',
     'odkaz',
   ],

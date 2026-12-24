@@ -157,7 +157,7 @@ export default function ({ eq, ok }: Testy) {
   ok('výchozí TO GO pro Provozní (N2): žádná tržba ani týden tržeb', !vid('vedeni.togo', role('provozni')).some(w => w === 'pokladna.dnes' || w === 'trzby.po_dnech'));
   eq('výchozí Finance pro Účetní: souhrn, podíl mezd, účtenky… a kniha výdajů na konci',
     vid('vedeni.finance', role('ucetni')).filter(w => w.startsWith('finance.') || w === 'nastroj'),
-    ['finance.souhrn_mesice', 'finance.trzby_vs_mzdy', 'finance.uctenky', 'finance.kam_sly_penize', 'finance.ztraty', 'nastroj']);
+    ['finance.souhrn_mesice', 'finance.trzby_vs_mzdy', 'finance.uctenky', 'finance.kam_sly_penize', 'finance.zdrazilo', 'finance.ztraty', 'nastroj']);
   ok('výchozí Finance bez tarifu Max: marže (tarif max) se nekreslí, souhrn ano',
     (() => { const w = vid('vedeni.finance', { ...vlastnik, tarif: 'zdarma' }); return w.includes('finance.souhrn_mesice') && !w.includes('finance.marze'); })());
   eq('výchozí Všech podniků: součty (M) a seznam podniků', vid('vedeni.vsechny_podniky', vlastnik), ['organizace.podniky', 'nastroj']);

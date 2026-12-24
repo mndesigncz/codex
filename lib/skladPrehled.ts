@@ -719,8 +719,8 @@ export interface PohybProSpotrebu {
   packageSize: number | null;
 }
 
-/** Inventurní opravy nejsou spotřeba (manko je ztráta, ne prodej) — stejně tak založení a návraty z akce. */
-const NENI_SPOTREBA = /^(inventura|založení|zapsáno|návrat)/i;
+/** Inventurní opravy nejsou spotřeba (manko je ztráta, ne prodej) — stejně tak založení, návraty z akce a oprava nebo smazání účtenky. */
+const NENI_SPOTREBA = /^(inventura|založení|zapsáno|návrat|oprava účtenky|smazaná účtenka)/i;
 
 /**
  * Úbytek jednoho pohybu v obsahu (u balení) nebo v kusech; přírůstek a opravy z inventury = 0.

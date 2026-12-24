@@ -14,7 +14,8 @@ import { ensureProductionTasks } from '@/lib/production';
 import { tymyCiselniku } from '@/lib/tenant';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { cenaZDb, cenaZFormulare } from '@/lib/cena';
-import { cenaKZapisu, sloupecJeDesetinny } from '@/lib/cenaSloupce';
+import { cenaKZapisu } from '@/lib/cenaSloupce';
+import { pohybSkladu, zapisNakupniCenu, zaokrouhleniSkladu } from '@/lib/naskladneni';
 import { overPrijem, type PolozkaObjednavky } from '@/lib/skladPrehled';
 import { audit } from '@/lib/audit';
 import { cisloDokladu, fotkyObjednavky, idUploadu, MAX_FOTEK_PRIJEMKY } from '@/lib/ucetniExport';
@@ -188,16 +189,14 @@ export async function PATCH(req: NextRequest) {
 
   // Množství skladu je v DDL INTEGER, dokud někdo nespustí migraci (lib/cenaSloupce):
   // 2,5 kg se pak naskladní zaokrouhleně, jinak by databáze přičtení odmítla.
-  const desetinne = poPolozkach ? await sloupecJeDesetinny('inventory_items.quantity') : true;
-  const prislo = (i: number) => {
-    const q = poPolozkach ? poPolozkach.radky[i].qty : Number(items[i]?.qty) || 0;
-    return desetinne ? q : Math.round(q);
-  };
+  const zaokrouhli = await zaokrouhleniSkladu();
+  const prislo = (i: number) => zaokrouhli(poPolozkach ? poPolozkach.radky[i].qty : Number(items[i]?.qty) || 0);
   // Do řádků objednávky se uloží, co přišlo a za kolik (historie ukáže „nedodáno 2 ks").
   const noveItems = poPolozkach
     ? items.map((it, i) => ({ ...it, received: poPolozkach!.radky[i].qty, ...(poPolozkach!.radky[i].unitCost != null ? { unitCost: poPolozkach!.radky[i].unitCost } : {}) }))
     : null;
 
+  // Podmínka na stav i tady: dvojklik na Přijmout by jinak zboží přičetl dvakrát.
   const [row] = noveItems
     ? await sql`
       UPDATE orders
@@ -205,15 +204,16 @@ export async function PATCH(req: NextRequest) {
           total_cost = ${totalCost},
           received_at = ${new Date().toISOString()},
           items = ${JSON.stringify(noveItems)}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`
     : await sql`
       UPDATE orders
       SET status = ${action},
           total_cost = ${totalCost},
           received_at = ${action === 'received' ? new Date().toISOString() : null}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`;
+  if (!row) return NextResponse.json({ error: 'Objednávka už je vyřízená.' }, { status: 409 });
 
   let radek = row;
   if (action === 'received' && (docNumber || docPhotos.length)) {
@@ -236,35 +236,12 @@ export async function PATCH(req: NextRequest) {
       const q = prislo(i);
       if (!(q > 0)) continue; // nedorazilo nic — sklad se nemění
       try {
-        let updated: any[] = [];
-        if (it.itemId) {
-          updated = await sql`
-            UPDATE inventory_items SET quantity = quantity + ${q}, updated_by = ${c.meId}, updated_at = NOW()
-            WHERE id = ${it.itemId} AND team_id = ${c.teamId}
-            RETURNING id, quantity`;
-        }
-        if (updated.length === 0) {
-          updated = await sql`
-            UPDATE inventory_items SET quantity = quantity + ${q}, updated_by = ${c.meId}, updated_at = NOW()
-            WHERE LOWER(name) = LOWER(${it.name}) AND team_id = ${c.teamId}
-            RETURNING id, quantity`;
-        }
-        if (updated.length > 0) {
+        const pohyb = await pohybSkladu({ teamId: c.teamId, meId: c.meId, itemId: it.itemId ?? null, nazev: it.name, zmena: q, poznamka });
+        if (pohyb) {
           restocked++;
-          try {
-            await sql`
-              INSERT INTO inventory_log (item_id, user_id, old_quantity, new_quantity, note)
-              VALUES (${updated[0].id}, ${c.meId}, ${Number(updated[0].quantity) - q}, ${updated[0].quantity}, ${poznamka})`;
-          } catch { /* log is best-effort */ }
-          // Cena za balení tam, kde přišla: stejná definice jako pole položky a hromadná úprava
-          // (cena balení, bez balení cena jednotky). Haléře jen v NUMERIC sloupci (lib/cenaSloupce).
+          // Cena za balení tam, kde přišla.
           const cena = poPolozkach?.radky[i].unitCost;
-          if (cena != null) {
-            try {
-              const uc = await cenaKZapisu('inventory_items.unit_cost', cena);
-              await sql`UPDATE inventory_items SET unit_cost = ${uc} WHERE id = ${updated[0].id} AND team_id = ${c.teamId}`;
-            } catch { /* sloupec před migrací */ }
-          }
+          if (cena != null) await zapisNakupniCenu(c.teamId, pohyb.itemId, cena);
         }
       } catch { /* skip item */ }
     }

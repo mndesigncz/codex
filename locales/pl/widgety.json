@@ -2801,5 +2801,13 @@
   "Nejvýš {n} fotky — odeber některou, když chceš jinou.": "Najwyżej {n} zdjęcia — usuń jedno, żeby dodać inne.",
   "Číslo dodacího listu / faktury": "Numer dowodu dostawy / faktury",
   "Nepovinné — s fotkou dokladu dostane účetní příjemku celou.": "Opcjonalne — ze zdjęciem dokumentu księgowa dostanie przyjęcie w całości.",
-  "např. FA 2026/123": "np. FV 2026/123"
+  "např. FA 2026/123": "np. FV 2026/123",
+  "Za posledních {n} dní": "Ostatnie {n} dni",
+  "Zatím není s čím srovnávat. Připisuj k účtenkám položky a od druhého nákupu tu uvidíš, co zdražilo.": "Na razie nie ma z czym porównać. Dopisuj pozycje do paragonów, a od drugiego zakupu zobaczysz tu, co zdrożało.",
+  "Za posledních {n} dní nic nezdražilo o víc než {pct} %.": "Przez ostatnie {n} dni nic nie zdrożało o więcej niż {pct}%.",
+  "nejvíc {nazev} o {pct} %": "najbardziej {nazev}, o {pct}%",
+  "minule {den}": "poprzednio {den}",
+  "Zdražilo": "Podrożało",
+  "Co jste naposledy koupili o víc než 10 % dráž než předtím: stará a nová cena a dodavatel, z položek účtenek a přijatých objednávek.": "Co ostatnio kupiliście o ponad 10% drożej niż wcześniej: stara i nowa cena oraz dostawca, z pozycji paragonów i przyjętych zamówień.",
+  "Co zdražilo": "Co zdrożało"
 }

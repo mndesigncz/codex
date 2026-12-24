@@ -33,12 +33,13 @@ import { usePlan, UpgradeModal } from '../Pro';
 import { ulozSoubor, ulozZAdresy, jeObalKlient } from '@/lib/stahni';
 import {
   Button, Card, EmptyState, ErrorState, Field, Input, ListRow, Modal, SearchField, Section,
-  Segmented, Select, Skeleton, SwitchRow, Toast, Well, nazevMesice, type MenuItem,
+  Segmented, Select, Skeleton, SwitchRow, Toast, nazevMesice, type MenuItem,
 } from '../ui';
 import { aktualniJazyk } from '@/lib/i18n/stav';
-import { apiMessage, okJson } from '@/lib/api';
+import { okJson } from '@/lib/api';
 import { otevriDen } from '@/lib/denUdalost';
-import { URL_UCTENEK, popiskyKategorii, volbyKategorii } from './ReceiptsPanel';
+import { NovaUctenka, popiskyKategorii } from './ReceiptsPanel';
+import { DetailUctenky } from './uctenka/DetailUctenky';
 import PevneNaklady from '../settings/PevneNaklady';
 import { obnovDataWidgetu } from '../widgety/useDataWidgetu';
 import { obsahuje } from '@/lib/hledani';
@@ -49,7 +50,7 @@ import { useNavigace, useSmi } from '../widgety/NavigaceKontext';
 import { useOpravneni } from '../role/useOpravneni';
 import { MesicStrankyFinanci, SrovnaniStrankyFinanci } from '../widgety/oblasti/finance';
 import {
-  urlFinanci, vyberFinance, KATEGORIE_UCTENEK, POPISKY_KATEGORII_CS, VYCHOZI_KATEGORIE_UCTENKY, poctyKategorii, podleDodavatele,
+  urlFinanci, vyberFinance, KATEGORIE_UCTENEK, POPISKY_KATEGORII_CS, poctyKategorii, podleDodavatele,
   PRESETY_OBDOBI_FINANCI, obdobiZRozsahu, pocetMesicuRozsahu, posunMesice, rozsahMesicu, rozsahSrovnani, rozsahZVolby,
   type FinanceMesice, type KategorieUctenky, type PresetObdobiFinanci, type RadekKnihy, type SrovnaniFinanci,
 } from '@/lib/financeWidgety';
@@ -86,7 +87,7 @@ const dlouze = (d: string, loc: string) => new Date(`${d}T12:00:00Z`).toLocaleDa
 // CSV pro účetní
 // ---------------------------------------------------------------------------
 
-interface VolbyExportu { from: string; to: string; items: boolean; summary: boolean; guest: boolean; sep: string }
+interface VolbyExportu { from: string; to: string; items: boolean; receiptItems: boolean; summary: boolean; guest: boolean; sep: string }
 
 /** Řádky CSV za jeden měsíc (stejné sloupce jako dřív, ať účetní šablony dál sedí). */
 function radkyCsv(mo: string, raw: any, o: VolbyExportu, symbol: string): string[][] {
@@ -97,6 +98,16 @@ function radkyCsv(mo: string, raw: any, o: VolbyExportu, symbol: string): string
     rows.push(['Datum', 'Typ', 'Popis', `Částka (${symbol})`, 'Poznámka', 'Kategorie']); // i18n-ok (CSV)
     for (const r of (raw.ledger ?? []) as RadekKnihy[]) {
       rows.push([r.date, DRUHY[r.kind]?.label ?? r.kind, r.label, String(r.amount), r.note ?? '', r.kind === 'receipt' && r.category ? POPISKY_KATEGORII_CS[r.category] : '']);
+    }
+    rows.push([]);
+  }
+  // Položky účtenek ve vlastním bloku pod výdaji; bloky nad ním se nemění.
+  const sPolozkami = ((raw.ledger ?? []) as RadekKnihy[]).filter(r => r.receiptItems?.length);
+  if (o.receiptItems && sPolozkami.length) {
+    rows.push([`Položky účtenek ${mo}`, '', '', '', '']); // i18n-ok (CSV)
+    rows.push(['Datum', 'Dodavatel', 'Položka', 'Množství', 'Jednotka', `Cena celkem (${symbol})`]); // i18n-ok (CSV)
+    for (const r of sPolozkami) for (const p of r.receiptItems!) {
+      rows.push([r.date, r.supplier ?? '', p.name, String(p.qty).replace('.', ','), p.unit, p.price == null ? '' : String(p.price).replace('.', ',')]);
     }
     rows.push([]);
   }
@@ -142,6 +153,7 @@ function ExportDialog({ obdobi, onClose }: { obdobi: string; onClose: () => void
   const [od, setOd] = useState(rozsah.od);
   const [doMesice, setDoMesice] = useState(rozsah.do);
   const [polozky, setPolozky] = useState(true);
+  const [polozkyUctenek, setPolozkyUctenek] = useState(true);
   const [souhrn, setSouhrn] = useState(true);
   const [hoste, setHoste] = useState(false);
   const [sep, setSep] = useState(';');
@@ -149,7 +161,7 @@ function ExportDialog({ obdobi, onClose }: { obdobi: string; onClose: () => void
   const [chyba, setChyba] = useState('');
 
   const stahni = async () => {
-    const o: VolbyExportu = { from: od, to: doMesice < od ? od : doMesice, items: polozky, summary: souhrn, guest: hoste, sep };
+    const o: VolbyExportu = { from: od, to: doMesice < od ? od : doMesice, items: polozky, receiptItems: polozkyUctenek, summary: souhrn, guest: hoste, sep };
     setBezi(true); setChyba('');
     try {
       const mesice = mesiceOdDo(o.from, o.to);
@@ -170,7 +182,7 @@ function ExportDialog({ obdobi, onClose }: { obdobi: string; onClose: () => void
       subtitle={t('Stáhne se jeden soubor CSV, který otevře Excel i účetní program.')}
       footer={<>
         <Button variant="secondary" onClick={onClose}>{t('Zrušit')}</Button>
-        <Button variant="primary" icon="download" loading={bezi} disabled={!polozky && !souhrn && !hoste} onClick={stahni}>{t('Stáhnout')}</Button>
+        <Button variant="primary" icon="download" loading={bezi} disabled={!polozky && !polozkyUctenek && !souhrn && !hoste} onClick={stahni}>{t('Stáhnout')}</Button>
       </>}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
@@ -181,6 +193,7 @@ function ExportDialog({ obdobi, onClose }: { obdobi: string; onClose: () => void
           <p className="t-label mb-1">{t('Co zahrnout')}</p>
           <ul className="list">
             <SwitchRow title={t('Jednotlivé výdaje')} checked={polozky} onChange={setPolozky} />
+            <SwitchRow title={t('Položky účtenek')} checked={polozkyUctenek} onChange={setPolozkyUctenek} />
             <SwitchRow title={t('Souhrn měsíce')} checked={souhrn} onChange={setSouhrn} />
             <SwitchRow title={t('Hosté a věrnost')} checked={hoste} onChange={setHoste} />
           </ul>
@@ -334,63 +347,6 @@ function PasKategorii({ pocty, vybrana, onZmena }: { pocty: Record<KategorieUcte
   );
 }
 
-/** Detail účtenky: fotka, poznámka; datum nákupu a kategorie jdou opravit (finance.uctenky_upravit), jinak jen čtení. */
-function DetailUctenky({ r, mesic, smiUpravit, onHlaska }: { r: RadekKnihy; mesic: string; smiUpravit: boolean; onHlaska: (text: string, ton?: 'bad') => void }) {
-  const t = useT('sprava');
-  const loc = useLocale();
-  const popisky = popiskyKategorii(t);
-  const dnes = pragueToday();
-  const [datum, setDatum] = useState(r.date);
-  const [kategorie, setKategorie] = useState<KategorieUctenky>(r.category ?? VYCHOZI_KATEGORIE_UCTENKY);
-  const [ukladam, setUkladam] = useState(false);
-  const zmeneno = datum !== r.date || kategorie !== (r.category ?? VYCHOZI_KATEGORIE_UCTENKY);
-
-  const ulozit = async () => {
-    if (r.receiptId == null) return;
-    setUkladam(true);
-    try {
-      await fetch(URL_UCTENEK, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: r.receiptId, purchaseDate: datum, category: kategorie }),
-      }).then(okJson);
-      // Jiné datum může účtenku přesunout do jiného měsíce — kniha i seznam účtenek se načtou znovu.
-      obnovDataWidgetu(urlFinanci(mesic));
-      obnovDataWidgetu(URL_UCTENEK);
-      onHlaska(t('Účtenka upravena: {datum} · {kategorie}.', { datum: dlouze(datum, loc), kategorie: popisky[kategorie] }));
-    } catch (e) {
-      onHlaska(apiMessage(e, t('Účtenku se nepodařilo upravit.')), 'bad');
-    } finally { setUkladam(false); }
-  };
-
-  return (
-    <div className="space-y-3">
-      {r.note && <Well><p className="text-sm text-[#16181A]">{r.note}</p></Well>}
-      {smiUpravit ? (
-        <div className="space-y-3">
-          <Field id="uct-datum" label={t('Datum nákupu')}>
-            <Input id="uct-datum" type="date" value={datum} max={dnes} onChange={e => setDatum(e.target.value)} />
-          </Field>
-          <div>
-            <p className="t-label mb-1.5">{t('Kategorie')}</p>
-            <Segmented size="sm" ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
-          </div>
-          {zmeneno && (
-            <div className="flex justify-end">
-              <Button variant="secondary" loading={ukladam} disabled={!datum || datum > dnes} onClick={ulozit}>{t('Uložit změnu')}</Button>
-            </div>
-          )}
-        </div>
-      ) : (
-        <p className="t-meta">{t('Nákup {datum}', { datum: dlouze(r.date, loc) })} · {r.category ? popisky[r.category] : t('bez kategorie', undefined, 'uctenka')}</p>
-      )}
-      {r.photoUrl
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={r.photoUrl} alt={t('Účtenka {nazev}', { nazev: r.label })} className="w-full rounded-2xl border border-[var(--surface-line)]" />
-        : <p className="t-meta">{t('Účtenka je bez fotky.')}</p>}
-    </div>
-  );
-}
-
 /** Detail objednávky dodavateli: položky a kdo objednal (kolo 81 — dřív šla rozkliknout jen účtenka). */
 function DetailObjednavky({ r }: { r: RadekKnihy }) {
   const t = useT('sprava');
@@ -432,10 +388,13 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
   const setFiltr = (f: Filtr) => { setFiltrStav(f); if (f !== 'receipt') setKategorie(null); };
   // Účetní se ptá „kolik jsme loni dali Moninu" — klikat se přes celý měsíc je zdlouhavé.
   const [q, setQ] = useState('');
-  const [detail, setDetail] = useState<RadekKnihy | null>(null);
+  const [nova, setNova] = useState(false);
+  const [otevreny, setDetail] = useState<RadekKnihy | null>(null);
   const [toast, setToast] = useState<{ text: string; ton?: 'bad'; id: number } | null>(null);
   const hlaska = (text: string, ton?: 'bad') => setToast({ text, ton, id: Date.now() });
   const kniha = data.data?.kniha ?? [];
+  // Po uložení se kniha načte znovu a okno má ukázat nový stav, ne kopii z klepnutí.
+  const detail = otevreny?.receiptId != null ? kniha.find(r => r.receiptId === otevreny.receiptId) ?? otevreny : otevreny;
   const pocty = useMemo(() => {
     const m: Record<string, number> = { all: kniha.length };
     for (const r of kniha) m[r.kind] = (m[r.kind] ?? 0) + 1;
@@ -491,7 +450,9 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
         <ListRow as="div" chevron={false}
           lead={<span aria-hidden className={`h-2.5 w-2.5 rounded-full ${druh.tecka}`} />}
           title={r.label}
-          meta={[kratce(r.date), druh.label, r.kind === 'receipt' && r.category ? popiskyKat[r.category] : null, r.note, r.photoUrl ? t('s fotkou') : null].filter(Boolean).join(' · ')}
+          // S rozpisem položek slovo „Účtenka" vypadne (řekne to tečka i kategorie), jinak by se počet na telefonu uřízl.
+          meta={[kratce(r.date), r.kind === 'receipt' && r.category && r.receiptItems?.length ? null : druh.label, r.kind === 'receipt' && r.category ? popiskyKat[r.category] : null,
+            r.receiptItems?.length ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: r.receiptItems.length }) : null, r.note, r.photoUrl ? t('s fotkou') : null].filter(Boolean).join(' · ')}
           value={<span className="tabular-nums">−{money(r.amount)}</span>}
           // Výdaj z kasy patří k uzávěrce dne: klepnutí otevře celý den (Finance dne) jako řádek
           // v widgetech. Tlačítko v řádku by odsunulo částku ze sloupce čísel (sonda k69-b5b).
@@ -505,7 +466,8 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
       : `${vybrane.length.toLocaleString(loc)}${vybrane.length !== kniha.length ? ` ${t('z {n}', { n: kniha.length.toLocaleString(loc) })}` : ''} · ${t('celkem {castka}', { castka: money(soucet) })}`;
 
   return (
-    <Section id="finance-vydaje" title={podleDodavatelu ? t('Výdaje podle dodavatele') : t('Výdaje')} hint={hintSekce}>
+    <Section id="finance-vydaje" title={podleDodavatelu ? t('Výdaje podle dodavatele') : t('Výdaje')} hint={hintSekce}
+      action={smi('finance.uctenky_pridat') ? <Button variant="secondary" icon="plus" onClick={() => setNova(true)}>{t('Nová účtenka')}</Button> : undefined}>
       {!podleDodavatelu && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           <SearchField className="min-w-0 sm:w-64" value={q} onChange={setQ}
@@ -570,7 +532,15 @@ function KnihaVydaju({ mesic, podleDodavatelu, onZrusitDodavatele }: { mesic: st
           </a>
         ) : undefined}>
         {detail?.kind === 'order' && <DetailObjednavky r={detail} />}
-        {detail?.kind === 'receipt' && <DetailUctenky key={detail.receiptId ?? detail.date} r={detail} mesic={mesic} smiUpravit={smiUpravitUctenky} onHlaska={hlaska} />}
+        {detail?.kind === 'receipt' && detail.receiptId != null && (
+          <DetailUctenky key={detail.receiptId} smiUpravit={smiUpravitUctenky} onHlaska={hlaska} onSmazano={() => setDetail(null)} uctenka={{
+            id: detail.receiptId, supplier: detail.supplier ?? null, amount: detail.amount || null, note: detail.note ?? null, photoUrl: detail.photoUrl ?? null,
+            date: detail.date, category: detail.category ?? null, items: detail.receiptItems ?? [], toStock: detail.toStock === true,
+          }} />
+        )}
+      </Modal>
+      <Modal open={nova} onClose={() => setNova(false)} size="md" title={t('Nová účtenka')} subtitle={t('Vyfoť ji a připiš, kde a za kolik')}>
+        <NovaUctenka onUlozeno={text => { setNova(false); hlaska(text); }} />
       </Modal>
       {toast && <Toast key={toast.id} id={toast.id} message={toast.text} tone={toast.ton} onClose={() => setToast(null)} />}
     </Section>

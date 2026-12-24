@@ -59,6 +59,8 @@ export const AKCE_HLEDANI: AkceHledani[] = [
   { id: 'uzaverka-nova', nazev: 'Nová uzávěrka', kde: 'Uzávěrky', ikona: 'coins', slova: ['kasa', 'zavřít kasu', 'spočítat kasu', 'tržba', 'konec směny'], stranka: 'reports', rozhrani: V },
   { id: 'uzaverka-zam', nazev: 'Vyplnit uzávěrku', kde: 'Uzávěrka', ikona: 'coins', slova: ['kasa', 'zavřít kasu', 'spočítat kasu', 'tržba', 'konec směny'], stranka: 'closing', rozhrani: Z },
   { id: 'finance-export', nazev: 'Export pro účetní', kde: 'Finance', ikona: 'download', slova: ['účetnictví', 'výdaje', 'účtenky', 'csv'], stranka: 'finance', rozhrani: V },
+  { id: 'uctenka-nova', nazev: 'Nová účtenka', kde: 'Finance', ikona: 'receipt', slova: ['nafotit účtenku', 'přidat účtenku', 'položky účtenky', 'nákup', 'paragon', 'doklad'], stranka: 'finance', arg: 'uctenky', rozhrani: V },
+  { id: 'finance-zdrazilo', nazev: 'Co zdražilo', kde: 'Finance', ikona: 'trend', slova: ['zdražení', 'zdražilo', 'nákupní ceny', 'dražší', 'inflace', 'dodavatel'], stranka: 'finance', rozhrani: V },
   { id: 'finance-dysko', nazev: 'Spropitné za měsíc', kde: 'Finance', ikona: 'coins', slova: ['dýško', 'tips', 'spropitne'], stranka: 'finance', rozhrani: V },
   // Návody, postupy, nápady
   { id: 'navody-kprecteni', nazev: 'Návody k přečtení', kde: 'Návody', ikona: 'book', slova: ['povinné čtení', 'nepřečtené'], stranka: 'guides', arg: 'stav:kprecteni', rozhrani: VZ },

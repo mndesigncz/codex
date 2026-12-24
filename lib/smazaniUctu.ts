@@ -146,7 +146,7 @@ export const TYMOVE_TABULKY = [
   'invitations', 'shifts', 'shift_requests', 'availability_requests', 'inventory_items', 'shift_offers', 'inventory_reports',
   'conversations', 'messages', 'guide_categories', 'guides', 'procedures', 'procedure_runs', 'inventory_categories', 'tasks',
   'planning_cards', 'daily_reports', 'recipes', 'shift_types', 'fixed_assignments', 'cash_closings', 'time_entries', 'uploads',
-  'receipts', 'announcements', 'time_off_requests', 'orders', 'suggestions', 'shift_reviews', 'billing_interest', 'share_links',
+  'receipts', 'receipt_items', 'announcements', 'time_off_requests', 'orders', 'suggestions', 'shift_reviews', 'billing_interest', 'share_links',
   'menu_boards', 'shift_review_items', 'stocktakes', 'suppliers', 'rewards_catalog', 'reward_redemptions', 'wage_adjustments', 'point_awards', 'team_members', 'roles',
   'role_upravy', 'polls', 'audit_log', 'events', 'pos_connections', 'pos_product_map', 'pos_sales', 'pos_processed_bills',
   'pos_unmapped', 'pos_bills', 'pos_bill_items', 'pos_products', 'terminal_bills', 'terminal_bill_items', 'terminal_counters', 'terminal_cash_moves', 'terminal_ops', 'terminal_stations', 'terminal_shifts', 'terminal_rooms', 'terminal_bill_tables', 'terminal_bons', 'terminal_bon_items',

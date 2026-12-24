@@ -713,6 +713,31 @@ export async function GET(request: Request) {
     // ('suroviny' | 'napoje' | 'provoz' | 'vybaveni' | 'jine'; NULL = starší účtenka).
     await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS purchase_date TEXT`);
     await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS category TEXT`);
+    // Položky účtenky (nepovinné). client_key = klíč z prohlížeče: opakované odeslání nezaloží
+    // druhou účtenku ani druhý řádek. stocked_qty + stocked_item_id = co se z řádku OPRAVDU
+    // naskladnilo a kam; úprava a smazání účtenky srovnávají sklad jen o rozdíl proti nim
+    // (lib/uctenkyPolozkyDb), takže se nic nepřičte dvakrát. price je cena za celý řádek.
+    await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS client_key TEXT`);
+    await ddl(sql`ALTER TABLE receipts ADD COLUMN IF NOT EXISTS to_stock BOOLEAN DEFAULT FALSE`);
+    await ddl(sql`
+      CREATE TABLE IF NOT EXISTS receipt_items (
+        id SERIAL PRIMARY KEY,
+        team_id INTEGER NOT NULL,
+        receipt_id INTEGER NOT NULL,
+        client_key TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        name TEXT NOT NULL,
+        qty NUMERIC(12,3) NOT NULL DEFAULT 1,
+        unit TEXT NOT NULL DEFAULT 'ks',
+        price NUMERIC(12,2),
+        item_id INTEGER,
+        stocked_qty NUMERIC(12,3),
+        stocked_item_id INTEGER,
+        created_at TIMESTAMP DEFAULT NOW()
+      )`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS receipts_client_key ON receipts (team_id, client_key) WHERE client_key IS NOT NULL`);
+    await ddl(sql`CREATE UNIQUE INDEX IF NOT EXISTS receipt_items_key ON receipt_items (receipt_id, client_key)`);
+    await ddl(sql`CREATE INDEX IF NOT EXISTS receipt_items_team ON receipt_items (team_id, receipt_id)`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS low_stock_default INTEGER DEFAULT 5`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS critical_stock_default INTEGER DEFAULT 2`);
     await ddl(sql`ALTER TABLE teams ADD COLUMN IF NOT EXISTS business_type TEXT`);
