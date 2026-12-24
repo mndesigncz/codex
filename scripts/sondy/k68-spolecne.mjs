@@ -182,6 +182,10 @@ export async function kontext({ viewport = { width: 1280, height: 950 }, role = 
     return json([]);
   });
   const p = await ctx.newPage();
+  // SONDY_CPU=4 zpomalí procesor stránky čtyřikrát (CDP): závody, které se na rychlém stroji
+  // ukážou jednou z deseti běhů (CI), jdou takhle vyvolat místně a opravu ověřit opakováním.
+  const cpu = Number(process.env.SONDY_CPU) || 0;
+  if (cpu > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const chyby = [];
   p.on('pageerror', e => chyby.push(String(e)));
   p.on('console', msg => { if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text())) chyby.push(msg.text()); });

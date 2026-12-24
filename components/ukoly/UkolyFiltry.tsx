@@ -16,7 +16,7 @@
 // podruhé. Zapnutý stav je vidět jako štítek s křížkem, stejně jako vybraný člověk. Vedení tak
 // má nad seznamem jednu řadu (přidat · hledat · Filtry) místo tří.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Segmented, SearchField } from '../ui';
 import { Icon } from '../Icons';
 import { useT } from '@/lib/i18n/client';
@@ -55,8 +55,16 @@ export function UkolyFiltry({ filtr, onChange, pocty, skrytStav = false, lide = 
   const radekRef = useRef<HTMLDivElement>(null);
   const hledatRef = useRef(filtr.hledat);
   hledatRef.current = filtr.hledat;
-  // Pole je v DOM pořád (jen schované), takže autoFocus by nezabral — fokus se dá ručně, až se ukáže.
-  const otevriHledani = () => { setHledaniOtevreno(true); requestAnimationFrame(() => radekRef.current?.querySelector('input')?.focus()); };
+  // Pole je v DOM pořád (jen schované), takže autoFocus by nezabral — fokus se dá ručně, až se ukáže:
+  // v efektu po vykreslení (schované pole fokus nevezme) a jmenovitě poli hledání. Dřív ho o snímek
+  // později dostal první <input> v řadě, a tím je u vedení rychlé přidání („Přidat úkol…"): po klepnutí
+  // na lupu se psalo do něj a Enter by z hledaného slova založil úkol. Kdo stihl klepnout do hledání
+  // dřív, než snímek doběhl, tomu fokus utekl a prázdné pole se sbalilo.
+  const [fokusDoHledani, setFokusDoHledani] = useState(0);
+  useEffect(() => {
+    if (fokusDoHledani) radekRef.current?.querySelector<HTMLInputElement>('input[role=combobox]')?.focus();
+  }, [fokusDoHledani]);
+  const otevriHledani = () => { setHledaniOtevreno(true); setFokusDoHledani(n => n + 1); };
   // v4 (P10): má-li telefon nad seznamem přepínač pohledu, stojí segment NAHOŘE přes celou šířku a pod ním
   // toolbar [hledání flex:1][Filtry] (44). Dřív segment + lupa v řádku a „Filtry" spadlo samo na druhý řádek vlevo.
   const segmentNahore = kompaktniNaTelefonu && !!vlevoNaTelefonu;
