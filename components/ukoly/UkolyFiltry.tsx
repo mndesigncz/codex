@@ -95,7 +95,7 @@ export function UkolyFiltry({ filtr, onChange, pocty, skrytStav = false, lide = 
 
   return (
     <div className={`space-y-3 ${className}`} role="group" aria-label={t('Filtry úkolů')}>
-      <div ref={radekRef} className={`flex items-center gap-2 min-w-0 ${kompaktniNaTelefonu ? 'max-md:flex-wrap' : ''}`}
+      <div ref={radekRef} className={`ukoly-rada flex items-center gap-2 min-w-0 ${kompaktniNaTelefonu ? 'max-md:flex-wrap' : ''}`}
         // Prázdné hledání se po odchodu z pole (mimo jeho našeptávač) zase sbalí do lupy. Rozhoduje se podle toho,
         // kde fokus skončil: `blur` přijde i z lupy, která při rozbalení zmizí, a pole by se zavřelo pod prstem.
         onBlur={kompaktniNaTelefonu ? (e => {

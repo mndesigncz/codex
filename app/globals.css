@@ -1151,6 +1151,12 @@ button:active:not(:disabled), .pressable:active { transition-duration: var(--dur
   .mrizka-tri > :nth-last-child(2):nth-child(3n+1), .mrizka-tri > :last-child:nth-child(3n+2) { grid-column: span 3; }
 }
 
+/* Rychlé přidání úkolu na telefonu (N21): při psaní si vezme celou řadu — vedle lupy a „Filtry“ zbývalo
+   na text asi 95 px. Sousedé se vrátí, jakmile pole ztratí fokus. */
+@media (max-width: 767px) {
+  .ukoly-rada:has(.rychle-pridani:focus-within) > :not(:has(.rychle-pridani)) { display: none; }
+}
+
 /* Vyřízený widget (kolo 2 štafety): tenký řádek 52 — fajfka 24 na L karty, název, tichý souhrn, ∨ na R. */
 .w-vyrizeno-radek { display: flex; align-items: center; gap: var(--m-3); min-height: var(--h-s); min-width: 0; padding: var(--m-2) var(--pad-karta); }
 .w-vyrizeno-radek > .stav-titul { flex: 0 1 auto; min-width: 4rem; max-width: 62%; }
