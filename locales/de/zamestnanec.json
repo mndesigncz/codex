@@ -37,7 +37,6 @@
   "Do trezoru / odvod.": "In den Tresor / Entnahme.",
   "Do trezoru, odvod": "In den Tresor, Entnahme",
   "Doklady k tržbě": "Belege zum Umsatz",
-  "Dokončit": "Abschließen",
   "Dokončit: {nazev}": "Abschließen: {nazev}",
   "Dokud nevíme, co jsi poslal/a dřív, nejde to odeslat znovu — přepsalo by to původní dostupnost prázdnou.": "Solange wir nicht wissen, was du zuvor gesendet hast, kannst du nicht erneut senden — es würde die frühere Verfügbarkeit mit einer leeren überschreiben.",
   "Doplnit": "Auszufüllen",
@@ -465,5 +464,6 @@
   "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # Verkauf wartet auf die Übermittlung an die Finanzverwaltung.} other {EET: # Verkäufe warten auf die Übermittlung an die Finanzverwaltung.}}",
   "Z toho QR Platbou": "Davon per QR-Zahlung",
   "Terminál": "Terminal",
-  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Während deiner Schicht kannst du dich mit dem Handy im selben Terminal anmelden wie das Tablet des Betriebs."
+  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Während deiner Schicht kannst du dich mit dem Handy im selben Terminal anmelden wie das Tablet des Betriebs.",
+  "V kase nemůže být méně než nic. Zkontroluj stav na začátku, tržbu hotově a co z kasy odešlo.": "In der Kasse kann nicht weniger als nichts sein. Prüfe den Anfangsbestand, den Barumsatz und was aus der Kasse ging."
 }

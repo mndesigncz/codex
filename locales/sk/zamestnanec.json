@@ -37,7 +37,6 @@
   "Do trezoru / odvod.": "Do trezoru / odvod.",
   "Do trezoru, odvod": "Do trezoru, odvod",
   "Doklady k tržbě": "Doklady k tržbe",
-  "Dokončit": "Dokončiť",
   "Dokončit: {nazev}": "Dokončiť: {nazev}",
   "Dokud nevíme, co jsi poslal/a dřív, nejde to odeslat znovu — přepsalo by to původní dostupnost prázdnou.": "Kým nevieme, čo si poslal/a predtým, nedá sa to odoslať znova — prepísalo by to pôvodnú dostupnosť prázdnou.",
   "Doplnit": "Doplniť",
@@ -465,5 +464,6 @@
   "{n, plural, one {EET: # tržba čeká na odeslání Finanční správě.} few {EET: # tržby čekají na odeslání Finanční správě.} other {EET: # tržeb čeká na odeslání Finanční správě.}}": "{n, plural, one {EET: # tržba čaká na odoslanie finančnej správe.} few {EET: # tržby čakajú na odoslanie finančnej správe.} other {EET: # tržieb čaká na odoslanie finančnej správe.}}",
   "Z toho QR Platbou": "Z toho QR platbou",
   "Terminál": "Terminál",
-  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Počas zmeny sa telefónom prihlásiš do rovnakého Terminálu ako tablet podniku."
+  "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "Počas zmeny sa telefónom prihlásiš do rovnakého Terminálu ako tablet podniku.",
+  "V kase nemůže být méně než nic. Zkontroluj stav na začátku, tržbu hotově a co z kasy odešlo.": "V kase nemôže byť menej než nič. Skontroluj stav na začiatku, tržbu v hotovosti a čo z kasy odišlo."
 }

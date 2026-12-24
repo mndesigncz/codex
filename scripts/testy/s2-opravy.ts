@@ -11,6 +11,7 @@ import { cisloDoPole, cisloZPole, normalizujPsaneCislo, ocistiPsaneCislo, stejne
 import { mzdyZaObdobi, mzdyZRadku, souhrnHodin, upravyPoLidech, obdobiDni, zaznamyVRozmezi, VYCHOZI_PRAVIDLA_PRIPLATKU } from '../../lib/dochazkaPrehled.ts';
 import { obdobiZPresetu } from '../../lib/obdobi.ts';
 import { kObjednani, objednanePolozky } from '../../lib/nakupSeznam.ts';
+import { formatMoney } from '../../lib/money.ts';
 
 const cti = (cesta: string) => readFileSync(new URL(`../../${cesta}`, import.meta.url), 'utf8');
 
@@ -145,5 +146,22 @@ export default function ({ eq, ok }: Testy) {
       /const poDodavatelich = seskup\(kNove, 'dodavatel', ctx\)/.test(okno) && !/seskup\(viditelne, 'dodavatel', ctx\)/.test(okno)
       && /t\('Vytvořit objednávku \(\{n\}\)', \{ n: kNove\.length \}\)/.test(okno) && /if \(ordering \|\| neviOObjednavkach \|\| kNove\.length === 0\) return;/.test(okno));
     ok('N4 okno: e-mail dodavateli taky jen neobjednané a řádek říká „objednáno"', /items: kObjednani\(list, objednane\)\.map/.test(okno) && /t\('objednáno \{datum\}'/.test(okno));
+  }
+
+  // ---- N7, N16, N28, Vzhled 4: uzávěrka zaměstnance ----
+  {
+    eq('N28: záporná částka má typografické minus, kladná a nula žádné', [formatMoney(-3183).replace(/\s/g, ' '), formatMoney(3183).replace(/\s/g, ' '), formatMoney(0).replace(/\s/g, ' '), formatMoney(-5, 'USD', 'en-US')], ['−3 183 Kč', '3 183 Kč', '0 Kč', '−$5']);
+    const cc = cti('components/employee/CashClosing.tsx');
+    ok('N28: záporný očekávaný stav kasy má upozornění', /expected < 0 && \(\s*<p className="note note-wait[^>]*data-zaporny-stav/.test(cc));
+    ok('N7: po odeslání se průvodce vrátí na první krok, odroluje k výsledku a potvrzení samo nezmizí',
+      /setAktivniKrok\(0\);\s*setTimeout\(\(\) => vysledekRef\.current\?\.scrollIntoView/.test(cc) && !/setTimeout\(\(\) => setMsg\(''\)/.test(cc));
+    ok('Vzhled 4: kroky uzávěrky nejsou plovoucí lišta', !/PlovouciLista/.test(cc) && /role="region" aria-label=\{t\('Kroky uzávěrky'\)\} data-kroky-uzaverky/.test(cc));
+    ok('N16: pole počtu bankovek pojme tři číslice (šířka 64 px bez širokých vnitřních okrajů)', /className="w-16 h-9 !px-1 text-center field/.test(cc));
+  }
+  // ---- N6, N26: ikony ----
+  {
+    const ikony = cti('components/Icons.tsx');
+    ok('N26: chevronDown a stamp jsou v sadě ikon', /\n  chevronDown:/.test(ikony) && /\n  stamp:/.test(ikony));
+    ok('N6: Zpět v chatu má ikonu', /iconOnly icon="chevronLeft"[^>]*data-chat-zpet/.test(cti('components/chat/ChatView.tsx')));
   }
 }

@@ -247,7 +247,19 @@ for (const o of [OBRAZOVKY[0], OBRAZOVKY[3], OBRAZOVKY[6]]) {
       dalsi: (req, json, stav) => (new URL(req.url()).pathname === '/api/closings' && req.method() === 'GET' ? json(sDaty('k69-b5a-closings-zamestnanec')) : podvrh(req, json, stav)) });
     await otevriEmployee(k.p, { url: '/employee/shifts?view=closing', plocha: 'zamestnanec.uzaverka' });
     const lista = k.p.getByRole('region', { name: 'Kroky uzávěrky' });
-    tvrdi('B5 uzávěrka 390: pevná lišta průvodce „Krok 1 z 4"', await dokud(() => lista.isVisible(), 3000) && (await lista.innerText()).includes('Krok 1 z 4'));
+    tvrdi('B5 uzávěrka 390: průvodce ukazuje „Krok 1 z 4"', await dokud(() => lista.isVisible(), 3000) && (await lista.innerText()).includes('Krok 1 z 4'));
+    // Kolo 2 (Vzhled 4): kroky stojí v toku stránky — dřív plovoucí pilulka nad dokem kryla vyplňovaná čísla.
+    const kryje = await k.p.evaluate(() => {
+      const l = document.querySelector('[data-kroky-uzaverky]');
+      if (!l) return 'chybí';
+      for (let e = l; e && e !== document.body; e = e.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(e).position)) return getComputedStyle(e).position;
+      const r = l.getBoundingClientRect();
+      const pres = [...document.querySelectorAll('form input, form select, form textarea')].filter(e => e.offsetParent).filter(e => { const p = e.getBoundingClientRect(); return p.bottom > r.top + 1 && p.top < r.bottom - 1 && p.right > r.left && p.left < r.right; });
+      return pres.length ? `kryje ${pres.length} polí` : '';
+    });
+    tvrdi('B5 uzávěrka 390: kroky průvodce nejsou plovoucí a nekryjí žádné pole', kryje === '', kryje);
+    const cile = await k.p.evaluate(() => [...document.querySelectorAll('[data-kroky-uzaverky] button')].map(b => Math.round(b.getBoundingClientRect().height)));
+    tvrdi(`B5 uzávěrka 390: tlačítka kroků mají aspoň 44 px (${cile.join(', ')})`, cile.length > 0 && cile.every(v => v >= 44), cile.join(','));
     tvrdi('B5 uzávěrka 390: otevřený je jen první krok (Tržba hotově zatím schovaná)', await k.p.getByLabel('Kasa na začátku').isVisible() && !(await k.p.getByLabel('Tržba hotově').isVisible()));
     const vyska = await k.p.evaluate(() => document.querySelector('main')?.scrollHeight ?? 0);
     tvrdi(`B5 uzávěrka 390: stránka je krátká (main ${vyska} px, dřív 4 720 px)`, vyska > 0 && vyska < 3000, String(vyska));

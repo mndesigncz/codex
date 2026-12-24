@@ -18,7 +18,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Icon } from '../Icons';
-import { Avatar, Button, Card, Chip, Modal, PageHeader, PlovouciLista, Segmented, SwitchRow, PoleCisla } from '../ui';
+import { Avatar, Button, Card, Chip, Modal, PageHeader, Segmented, SwitchRow, PoleCisla } from '../ui';
 import { ZapsatNavic, type PredvolbyNavic } from '../navic/ZapsatNavic';
 import { NabidkaChipy } from '../navic/NabidkaChipy';
 import { urlNavicMine, useDataNavic } from '../navic/data';
@@ -206,7 +206,7 @@ function DrawerCounter({ denomSet, counts, onChange, money, symbol }: {
                      „číselné pole" v řadě dvanácti stejných. */
                   aria-label={t('Počet kusů {hodnota} {mena}', { hodnota: fmtDenom(d), mena: symbol })}
                   placeholder="0"
-                  className="w-14 h-9 text-center field rounded-xl border border-black/[0.08] text-sm font-semibold text-[#16181A] tabular-nums placeholder-black/25 focus:border-[#C8F542]/50 focus:outline-none"
+                  className="w-16 h-9 !px-1 text-center field rounded-xl border border-black/[0.08] text-sm font-semibold text-[#16181A] tabular-nums placeholder-black/25 focus:border-[#C8F542]/50 focus:outline-none"
                 />
                 {/* Plus bylo limetkové — dvanáct limetek pod sebou vedle jediné hlavní akce. */}
                 <button type="button" onClick={() => bump(d, 1)} aria-label={t('Přidat {hodnota} {mena}', { hodnota: fmtDenom(d), mena: symbol })}
@@ -1185,6 +1185,10 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
         obnovDataWidgetu('/api/closings/handover');
         try { sessionStorage.removeItem(KLIC_ROZPRACOVANO); } catch { /* nic k úklidu */ }
         setForm(emptyForm());
+        // N7: průvodce zpátky na začátek a výsledek do obrazu — dřív stránka zůstala dole
+        // na prázdném kroku „Kontrola kasy" a potvrzení nahoře nebylo vidět.
+        setAktivniKrok(0);
+        setTimeout(() => vysledekRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
         setPickedShiftId(null);
         setCoworkerSel({});
         setDenoms({});
@@ -1197,7 +1201,7 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
         setTipsInDrawer(teamTipsInDrawer);
         onSubmitted?.();
         await load();
-        setTimeout(() => setMsg(''), neodpichnuti.length ? 12000 : 4000);
+        // Potvrzení zůstává stát (zmizí až dalším odesláním nebo křížkem).
       } else {
         const d = await res.json().catch(() => ({}));
         if (d?.kod === 'POVINNE_NESPLNENO' && Array.isArray(d.chybi) && d.chybi.length > 0) {
@@ -1237,33 +1241,16 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
   };
 
   // Telefon (audit kola 6, Z1): formulář je průvodce — vidět je jen aktivní
-  // krok, ostatní jsou sbalené na hlavičku se stavem a nad dokem je pevný pruh
-  // Zpět / Další krok / Dokončit. Kroky sbaluje CSS (pod `md`), takže server
-  // i telefon vykreslí totéž a rozepsané hodnoty zůstávají ve `form`; jen pruh
-  // se kreslí podle hooku — PlovouciLista měří výšku pro toast a jen schovaná
-  // by na počítači lhala.
+  // krok, ostatní jsou sbalené na hlavičku se stavem a na konci kroku stojí
+  // řádek Zpět / Krok X z Y / Další krok (v toku stránky, ne plovoucí — nic nekryje).
+  // Kroky sbaluje CSS (pod `md`), takže server i telefon vykreslí totéž
+  // a rozepsané hodnoty zůstávají ve `form`.
   const [aktivniKrok, setAktivniKrok] = useState(0);
   const jeTelefon = useJeTelefon();
   // V úpravách plochy je formulář schovaný (zůstává připojený) — lišta se pak nekreslí.
   const korenRef = useRef<HTMLDivElement>(null);
   const schovany = useSkrytyNastroj(korenRef);
-  // Audit Z06: pruh kroků visel nad dokem i tehdy, když byl formulář mimo obrazovku —
-  // přes zámek uzávěrky nahoře i přes „Moje uzávěrky" pod ním. Ukáže se, jen když
-  // je formulář aspoň kouskem nad dokem (vzor Square: ovládání kroku patří ke kroku).
-  const [formNaObrazovce, setFormNaObrazovce] = useState(true);
-  const sledovanyForm = useRef<{ el: HTMLFormElement; io: IntersectionObserver } | null>(null);
-  // Bez pole závislostí: formulář se vykreslí až po načtení, observer se pověsí na ten, který zrovna je.
-  useEffect(() => {
-    const el = formRef.current;
-    if (sledovanyForm.current?.el === el) return;
-    sledovanyForm.current?.io.disconnect();
-    sledovanyForm.current = null;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([z]) => setFormNaObrazovce(z.isIntersecting), { rootMargin: '0px 0px -140px 0px' });
-    io.observe(el);
-    sledovanyForm.current = { el, io };
-  });
-  useEffect(() => () => sledovanyForm.current?.io.disconnect(), []);
+  const vysledekRef = useRef<HTMLParagraphElement>(null);
   const otevriKrok = (i: number) => {
     const k = Math.max(0, Math.min(totalSteps - 1, i));
     setAktivniKrok(k);
@@ -1294,24 +1281,18 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
   const krokPro = (i: number) => ({ sbaleny: aktivniKrok !== i, stav: stavKroku(i), onOtevrit: () => otevriKrok(i), souhrn: souhrnKroku[i] });
   // Oddíly mimo <Step> (akce dne, kolegové, předávka a poznámka) patří na telefonu ke kroku, se kterým souvisí.
   const jenVKroku = (i: number) => (aktivniKrok === i ? '' : 'hidden md:block');
-  // „Dokončit" v pruhu = totéž, co „Odeslat uzávěrku" na konci kroku Kontrola;
-  // zamčeno bez práva obejít vede k zámku nahoře (stejně jako šedé odeslání).
-  const dokoncit = () => {
-    if (zamceno && !povinne!.smiObejit) {
-      setErr(''); setPulzZamku(x => x + 1);
-      document.getElementById('zamek-uzaverky-titulek')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    formRef.current?.requestSubmit();
-  };
-
   return (
     <div ref={korenRef} className={vPlose ? 'space-y-4' : 'p-4 sm:p-6 space-y-5 sm:space-y-6'}>
       {/* Na ploše hlavičku kreslí plocha (jediný h1); tablet a vedení ji mají tady. */}
       {!vPlose && <PageHeader hintId="cashclosing" title={t('Uzávěrka')} subtitle={t('Spočítej kasu na konci směny — tržby se předvyplní z pokladny.')} />}
       {msg && (
-        <p className="note note-ok text-sm flex items-center gap-2" role="status">
-          <Icon name="check" size={17} className="shrink-0" /> {msg}
+        <p ref={vysledekRef} data-vysledek-uzaverky className="note note-ok text-sm flex items-start gap-2 scroll-mt-24" role="status">
+          <Icon name="check" size={17} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 flex-1">{msg}</span>
+          <button type="button" onClick={() => setMsg('')} aria-label={t('Zavřít')}
+            className="tap-target -my-2 -mr-2 shrink-0 rounded-full p-2 text-black/50 hover:text-black">
+            <Icon name="close" size={15} />
+          </button>
         </p>
       )}
       {navicPoUzaverce && (
@@ -1738,8 +1719,14 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
             ))}
             <div className="flex items-center justify-between gap-3 pt-2.5 mt-1 border-t border-black/[0.08]">
               <span className="text-sm font-semibold text-[#16181A] min-w-0">{t('Očekávaný stav kasy')}</span>
-              <span className="text-lg font-bold tracking-tight text-[#16181A] tabular-nums shrink-0 whitespace-nowrap">{money(expected)}</span>
+              <span className={`text-lg font-bold tracking-tight tabular-nums shrink-0 whitespace-nowrap ${expected < 0 ? 'text-bad-ink' : 'text-[#16181A]'}`}>{money(expected)}</span>
             </div>
+            {/* N28: záporný očekávaný stav znamená, že z kasy podle zápisu odešlo víc, než v ní bylo. */}
+            {expected < 0 && (
+              <p className="note note-wait text-sm mt-2" role="status" data-zaporny-stav>
+                {t('V kase nemůže být méně než nic. Zkontroluj stav na začátku, tržbu hotově a co z kasy odešlo.')}
+              </p>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -1975,6 +1962,26 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
           </div>
         </div>
 
+        {/* Kroky průvodce (telefon): Zpět · krok z celku · Další krok. Dřív plovoucí
+            černá pilulka nad dokem — kryla čísla, která člověk zrovna vyplňoval
+            (audit kola 2, Vzhled 4). Teď stojí v toku na konci kroku, takže nic nekryje;
+            na posledním kroku ji střídá „Odeslat uzávěrku" hned pod ní. */}
+        {jeTelefon && !schovany && (
+          <div role="region" aria-label={t('Kroky uzávěrky')} data-kroky-uzaverky className="flex items-center justify-between gap-2 md:hidden">
+            <Button type="button" variant="ghost" size="md" icon="chevronLeft" onClick={() => otevriKrok(aktivniKrok - 1)} disabled={aktivniKrok === 0}>
+              {t('Zpět')}
+            </Button>
+            <span className="t-meta whitespace-nowrap tabular-nums" aria-live="polite">
+              {t('Krok {krok} z {celkem}', { krok: aktivniKrok + 1, celkem: totalSteps })}
+            </span>
+            {aktivniKrok < totalSteps - 1 ? (
+              <Button type="button" variant="secondary" size="md" iconAfter="chevronRight" onClick={() => otevriKrok(aktivniKrok + 1)}>
+                {t('Další krok')}
+              </Button>
+            ) : <span aria-hidden className="w-24" />}
+          </div>
+        )}
+
         {/* Jediná limetka obrazovky (DP §4 D) — dřív tmavá, zatímco limetku nesl vedlejší „Přidat".
             Zamčeno: limetku přebírá „Dokončit: …" v zámku a odeslání zešedne.
             Kdo smí obejít, odesílá dál (sklo), jen dostane otázku. */}
@@ -1997,38 +2004,6 @@ function FormularUzaverky({ user, onSubmitted, initialDate, jdiNaTerminal, vPlos
           </Button>
         )}
       </form>
-      {/* Místo pro pevný pruh průvodce nad dokem, ať nezakryje konec formuláře. */}
-      <div aria-hidden className="h-14 md:hidden" />
-
-      {/* Pevný pruh průvodce (telefon): Zpět · krok z celku · Další krok / Dokončit.
-          Bez limetky: jediná limetka obrazovky je „Odeslat uzávěrku" na konci
-          formuláře (se zámkem „Dokončit: …" v zámku) a lišta nad dokem by
-          s ní byla v jednom výřezu. „Další krok" je proto zvýrazněná tlumená
-          pilulka a „Dokončit" na posledním kroku odešle totéž co ono tlačítko. */}
-      {jeTelefon && !schovany && formNaObrazovce && (
-        <PlovouciLista label={t('Kroky uzávěrky')}>
-          <button type="button" onClick={() => otevriKrok(aktivniKrok - 1)} disabled={aktivniKrok === 0}
-            // v3: Zpět tiše jako text, pilulku má jen krok dopředu — v liště je jedna akce.
-            className="tap-target rounded-full px-3 py-1.5 text-xs font-medium text-white/80 hover:bg-white/10 transition whitespace-nowrap disabled:opacity-40">
-            <Icon name="chevronLeft" size={14} className="inline -mt-0.5 mr-1" />{t('Zpět')}
-          </button>
-          <span className="text-sm font-semibold whitespace-nowrap px-1 tabular-nums" aria-live="polite">
-            {t('Krok {krok} z {celkem}', { krok: aktivniKrok + 1, celkem: totalSteps })}
-          </span>
-          {aktivniKrok < totalSteps - 1 ? (
-            <button type="button" onClick={() => otevriKrok(aktivniKrok + 1)}
-              className="tap-target rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/30 transition whitespace-nowrap">
-              {t('Další krok')}<Icon name="chevronRight" size={14} className="inline -mt-0.5 ml-1" />
-            </button>
-          ) : (
-            <button type="button" onClick={dokoncit} disabled={submitting}
-              className="tap-target rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/30 transition whitespace-nowrap disabled:opacity-40">
-              <Icon name={zamceno && !povinne!.smiObejit ? 'lock' : 'check'} size={14} className="inline -mt-0.5 mr-1" />{t('Dokončit')}
-            </button>
-          )}
-        </PlovouciLista>
-      )}
-
       {/* Historie „Moje uzávěrky" je od kola 69 widget uzaverky.moje_historie
           (na tabletu a ve vloženém formuláři vedení nebyla nikdy). */}
 
