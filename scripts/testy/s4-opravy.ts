@@ -9,6 +9,7 @@ import { cisloZPole, hodnotaProRodice, normalizujPsaneCislo, ocistiPsaneCislo, r
 import { cenaZFormulare } from '../../lib/cena.ts';
 import { radyNavigace, stejneSloupce } from '../../lib/radyNavigace.ts';
 import { pocetZPole } from '../../lib/inventura.ts';
+import { cistiTextBodu, hodnotaBodu } from '../../lib/bodyVstup.ts';
 import { vadaRadkuReceptury, kontrolaReceptury, MAX_MNOZSTVI_SUROVINY } from '../../lib/recepturyPrehled.ts';
 import { vadaSurovinZTela } from '../../lib/recepturyVerze.ts';
 import { emailHosta, emailUctenky } from '../../lib/terminalEmail.ts';
@@ -136,6 +137,8 @@ export default function ({ eq, ok }: Testy) {
 
   // ---- N25: segment, který se nevejde jen o pár pixelů, zúží odsazení místo posouvání ----
   ok('N25: Segmented má těsný stav počítaný z šířky obsahu', /zmerTesne/.test(cti('components/ui/Segmented.tsx')) && /data-tesne/.test(cti('components/ui/Segmented.tsx')));
+
+  eq('N61: body se znaménkem — desetinná část se neslepí s celou („12,5" není 125)', [cistiTextBodu('12,5'), cistiTextBodu('12.5'), cistiTextBodu('-7,9'), hodnotaBodu('45,5', -500, 500), cistiTextBodu('125'), cistiTextBodu('-')], ['12', '12', '-7', 45, '125', '-']);
 
   // ==== nalezy-4.md ====
 
