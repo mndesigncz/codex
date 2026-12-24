@@ -519,7 +519,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="dik-prispevek" label={t('Měsíční příspěvek na poděkování (b)')} hint={t('Kolik bodů smí každý za měsíc rozdat kolegům.')}>
             <PoleCisla id="dik-prispevek" min={0} max={MAX_PRISPEVEK} value={prispevek}
-              onChange={e => setPrispevek(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
+              onChange={e => setPrispevek(e.target.value)} className="tabular-nums" />
           </Field>
           <Field id="dik-hodnoty" label={t('Hodnoty podniku')} hint={t('Oddělené čárkou, nejvýš {n}. V poděkování jako #ochota, #tým.', { n: MAX_HODNOT })}>
             <Input id="dik-hodnoty" value={hodnoty} onChange={e => setHodnoty(e.target.value)} placeholder={VYCHOZI_HODNOTY.join(', ')} />

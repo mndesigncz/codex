@@ -704,6 +704,9 @@ input::-webkit-date-and-time-value { text-align: left; }
    sjede dolů; při omezeném pohybu rovnou. Na telefonu stejně tak `--dok-vyska`
    (spodní dok, zapisuje ji components/ui/Dock): toast sedí nad ním, ne přes něj. */
 .toast-misto { bottom: max(var(--lista-vyska, 0px), var(--dok-vyska, 0px), env(safe-area-inset-bottom, 0px), 16px); }
+/* N60: pod plovoucí lištou („Rozepsáno 5 · Uložit") nesmí skončit pole, do kterého člověk právě píše, ani
+   řádek, na který skočil klávesnicí nebo odkazem: prohlížeč při fokusu a scrollIntoView dosune cíl NAD lištu. */
+html { scroll-padding-bottom: calc(max(var(--lista-vyska, 0px), var(--dok-vyska, 0px)) + 8px); }
 @media (min-width: 768px) {
   .toast-misto { bottom: max(var(--lista-vyska, 0px), 1.5rem); }
 }
@@ -1163,7 +1166,8 @@ button:active:not(:disabled), .pressable:active { transition-duration: var(--dur
 
 /* Vyřízený widget (kolo 2 štafety): tenký řádek 52 — fajfka 24 na L karty, název, tichý souhrn, ∨ na R. */
 .w-vyrizeno-radek { display: flex; align-items: center; gap: var(--m-3); min-height: var(--h-s); min-width: 0; padding: var(--m-2) var(--pad-karta); }
-.w-vyrizeno-radek > .stav-titul { flex: 0 1 auto; min-width: 4rem; max-width: 62%; }
+.w-vyrizeno-radek > .stav-titul { flex: 0 20 auto; min-width: 4rem; max-width: 62%; }
+.w-vyrizeno-radek > .w-vyrizeno-souhrn { flex: 1 1 auto; line-height: 1.3; }
 /* Telefon: na řádek se název i souhrn nevejdou („Za poslednic…“) — souhrn je věta, která stačí sama
    („Nic nečeká na schválení“), název zůstává pro čtečku a v `title`. */
 @media (max-width: 639px) {

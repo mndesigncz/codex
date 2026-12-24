@@ -557,6 +557,8 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
       if (!i) return out;
       const upravena: TPolozka = { ...i };
       if (op.void === true) { upravena.status = 'void'; upravena.voidReason = String(op.reason ?? '') || null; }
+      // „Vrátit zpět“ po odebrání: položka je zase na účtu (server totéž, jen u čerstvého odebrání).
+      else if (op.void === false) { upravena.status = 'active'; upravena.voidReason = null; }
       else {
         if (op.qty !== undefined) upravena.qty = Math.max(0.001, Number(op.qty) || i.qty);
         if (op.note !== undefined) upravena.note = op.note ? String(op.note).trim().slice(0, 200) || null : null;

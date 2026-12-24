@@ -397,7 +397,7 @@ export function DatTrest({ open, onClose, predvolby, upravit, onUlozeno, nadOkny
                 <Button variant="secondary" size="lg" iconOnly icon="minus" aria-label={t('Méně bodů')} disabled={bodyCislo <= 0} className="tap-target !w-auto"
                   onClick={() => setBody(String(krokBodu(body, -1)))} />
                 <PoleCisla id="trest-body" min={0} max={MAX_BODU} step={1} value={body}
-                  onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="text-center tabular-nums" />
+                  onChange={e => setBody(e.target.value)} className="text-center tabular-nums" />
                 <Button variant="secondary" size="lg" iconOnly icon="plus" aria-label={t('Víc bodů')} disabled={bodyCislo >= MAX_BODU} className="tap-target !w-auto"
                   onClick={() => setBody(String(krokBodu(body, 1)))} />
               </Rada>

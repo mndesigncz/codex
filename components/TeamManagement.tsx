@@ -903,9 +903,9 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
             </Field>
             <Field id="clen-sazba" label={t('Hodinová sazba ({mena}/h)', { mena: symbol })} error={chybaClena}
               hint={smiSazbu ? t('Použije se pro mzdy v Docházce, Financích i uzávěrkách.') : t('Na úpravu sazeb nemáš oprávnění.')}>
-              <Input id="clen-sazba" inputMode="numeric" disabled={!smiSazbu} value={uprava.sazba}
+              <PoleCisla id="clen-sazba" min={0} disabled={!smiSazbu} value={uprava.sazba}
                 placeholder={uprava.m.hourly_rate == null && !ma('finance.mzdy') ? t('skrytá') : '0'}
-                onChange={e => setUprava(u => (u ? { ...u, sazba: e.target.value.replace(/\D/g, '') } : u))} />
+                onChange={e => setUprava(u => (u ? { ...u, sazba: e.target.value } : u))} />
             </Field>
             {/* Nárok na dovolenou (kolo 8): dní za kalendářní rok; zaměstnanec vidí zůstatek v žádosti o volno. */}
             {smiNarok && (

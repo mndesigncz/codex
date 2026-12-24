@@ -160,6 +160,7 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'pos.disconnect': 'Odpojena kasa',
   'pos.sync': 'Odepsány prodeje ze skladu',
   'terminal.storno': 'Storno položky v Terminálu',
+  'terminal.storno_zpet': 'Vrácené odebrání položky v Terminálu',
   'terminal.storno_uctu': 'Storno účtu v Terminálu',
   'terminal.vraceni': 'Vrácen zaplacený účet v Terminálu',
   'terminal.sleva': 'Sleva v Terminálu',

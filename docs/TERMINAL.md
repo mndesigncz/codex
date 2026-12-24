@@ -399,9 +399,10 @@ poděkování, číslo a čas, položky se součtem a způsobem platby, tlačít
   V auditu (`terminal.uctenka_email`, i neúspěšný pokus) je jen zamaskovaná (`j•••@seznam.cz`). Adresa zůstává v záznamech odesílací služby po dobu, kterou určuje Resend; aplikace ji odtud nečte.
   E-mail to hostovi říká poslední větou. Ukázka (`/demo`) nic neposílá: odpověď nese `demo: true` a obrazovka to napíše.
 
-**Drobnosti kola (nálezy testera).** N42: dlaždice stolu „Chce platit“ má na limetce vždy inkoustový text (`on-accent`), i v tmavém motivu. N53: po potvrzení přesunu, rozdělení a odebrání plocha Terminálu 450 ms nebere klepnutí
-(`ztlumKlepnuti`), takže druhé klepnutí z dvojitého klepnutí nepropadne na tlačítko pod oknem. N54: odebrání **už odeslané** položky nemá potvrzení navíc, ale 6 s pruh „Odebráno: … · Vrátit zpět“; obrazovka hned ukazuje účet bez položky
-(`bezPolozky`), operace odejde až po lhůtě, před další akcí s účtem (další odebrání, odeslání, přesun, storno účtu) nebo při odchodu z obrazovky — vrácení tedy na server nic neposílá a stanice storno neuvidí. Zavře-li se prohlížeč během těch 6 s, položka na účtu zůstane.
+**Drobnosti kola (nálezy testera).** N42: dlaždice stolu „Chce platit“ má na limetce vždy inkoustový text (`on-accent`), i v tmavém motivu. N53: po potvrzení přesunu, rozdělení a odebrání plocha Terminálu pohltí **jen to jedno klepnutí prstem**, které přijde do 450 ms a do 48 px od místa, kde se okno zavřelo
+(`ztlumKlepnuti`, `jeDruheKlepnuti`) — druhé klepnutí z dvojitého klepnutí tedy nepropadne na tlačítko pod oknem, ale rychlé klepnutí jinam (další položka) se neztratí; zavření klávesnicí nepohlcuje nic. N54: odebrání **už odeslané** položky nemá potvrzení navíc.
+Storno odejde na server **hned** (stanice ho vidí okamžitě, zavření prohlížeče nic nezmění) a 6 s visí pruh „Odebráno: … · Vrátit zpět“; vrácení pošle `item.update` s `void: false` — server položku obnoví, jen dokud je účet otevřený a storno není starší než 2 minuty
+(audit `terminal.storno_zpet`, řádky bonu se vrátí mezi platné), jinak odpoví 409 „Odebrání už nejde vrátit. Přidej položku znovu.“
 N55: pás tabletu „Bez internetu — píchnutí se uloží…“ se v Terminálu schová, když žádné píchnutí nečeká; o výpadku tam mluví pruh Terminálu („účty se odešlou po připojení“). D1: v ukázce vede „zpět do aplikace“ i tlačítko zámku zpět do ukázky, ne na `/login`.
 
 ### Napojení na zbytek aplikace

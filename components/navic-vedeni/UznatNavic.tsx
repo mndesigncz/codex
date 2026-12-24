@@ -91,7 +91,7 @@ export function UznatNavic({ zapis, akce, onClose, onHotovo, nadOkny = false }: 
                     <Button variant="secondary" size="lg" iconOnly icon="minus" aria-label={t('Méně bodů')} disabled={bodyCislo <= 0} className="tap-target !w-auto"
                       onClick={() => setBody(String(krokBodu(body, -1)))} />
                     <PoleCisla id="navic-body" min={0} max={MAX_BODU} step={1} value={body}
-                      onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="text-center tabular-nums" autoFocus />
+                      onChange={e => setBody(e.target.value)} className="text-center tabular-nums" autoFocus />
                     <Button variant="secondary" size="lg" iconOnly icon="plus" aria-label={t('Víc bodů')} disabled={bodyCislo >= MAX_BODU} className="tap-target !w-auto"
                       onClick={() => setBody(String(krokBodu(body, 1)))} />
                   </Rada>
@@ -99,7 +99,7 @@ export function UznatNavic({ zapis, akce, onClose, onHotovo, nadOkny = false }: 
                 <Field id="navic-premie" label={t('Prémie k výplatě')} hint={t('Nepovinné; zapíše se jako prémie ve výplatě.')}>
                   <div className="relative">
                     <PoleCisla id="navic-premie" min={0} max={MAX_PREMIE} step={1} value={premie}
-                      onChange={e => setPremie(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-12" />
+                      onChange={e => setPremie(e.target.value)} className="tabular-nums pr-12" />
                     <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
                   </div>
                 </Field>

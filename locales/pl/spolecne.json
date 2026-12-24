@@ -371,5 +371,7 @@
   "Nejméně {n}.": "Co najmniej {n}.",
   "Nejvýš {n}.": "Najwyżej {n}.",
   "Číslo po {n}.": "Liczba co {n}.",
-  "Jen celé číslo.": "Tylko liczba całkowita."
+  "Jen celé číslo.": "Tylko liczba całkowita.",
+  "„{co}“ jde číst dvojím způsobem. Napiš číslo bez oddělovače tisíců, třeba 1250,5.": "„{co}” można odczytać na dwa sposoby. Wpisz liczbę bez separatora tysięcy, np. 1250,5.",
+  "Záporné číslo sem nepatří.": "Liczba ujemna tu nie pasuje."
 }

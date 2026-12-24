@@ -83,12 +83,12 @@ export function DruhTrestuOkno({ polozka, onClose, onHotovo }: {
         <div className="grid grid-cols-2 gap-3">
           <Field id="druh-body" label={t('Body dolů')} hint={t('0–{max}', { max: MAX_BODU })}>
             <PoleCisla id="druh-body" min={0} max={MAX_BODU} step={1} value={body}
-              onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
+              onChange={e => setBody(e.target.value)} className="tabular-nums" />
           </Field>
           <Field id="druh-kraceni" label={t('Krácení prémie')} hint={t('Nepovinné; jen z prémie.')}>
             <div className="relative">
               <PoleCisla id="druh-kraceni" min={0} max={MAX_KRACENI} step={1} value={kraceni}
-                onChange={e => setKraceni(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-10" />
+                onChange={e => setKraceni(e.target.value)} className="tabular-nums pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>

@@ -350,5 +350,6 @@
   "Podnik poslal za poslední hodinu příliš mnoho účtenek. Zkus to později, nebo ukaž hostovi QR kód.": "The business has sent too many receipts in the last hour. Try again later, or show the guest the QR code.",
   "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "The email could not be sent. Try again, or show the guest the receipt QR code.",
   "Neznámá šířka papíru.": "Unknown paper width.",
-  "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "The print settings could not be saved. Try again."
+  "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "The print settings could not be saved. Try again.",
+  "Odebrání už nejde vrátit. Přidej položku znovu.": "The removal can no longer be undone. Add the item again."
 }

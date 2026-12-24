@@ -473,7 +473,7 @@ function Thread({
   return (
     <>
       <header className="px-4 py-3 border-b border-black/[0.06] flex items-center gap-3">
-        <Button variant="ghost" size="sm" iconOnly icon="chevronLeft" aria-label={t('Zpět')} onClick={onBack} className="md:hidden -ml-1" data-chat-zpet />
+        <Button variant="ghost" size="sm" iconOnly icon="chevronLeft" aria-label={t('Zpět')} onClick={onBack} className="md:hidden -ml-1 tap-target" data-chat-zpet />
         <Avatar conv={conv} size={38} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[#16181A] truncate">{conv.name}</div>

@@ -32,6 +32,7 @@ import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import { useSmi } from '../widgety/NavigaceKontext';
 import { useDataWidgetu } from '../widgety/useDataWidgetu';
 import { pragueToday } from '@/lib/pragueTime';
+import { radyNavigace, stejneSloupce } from '@/lib/radyNavigace';
 import { vyberUkoly } from '@/lib/ukolyPrehled';
 import { URL_POSTUPY, URL_PRUBEHY_DNES, vyberPostupy, vyberPrubehy } from '@/lib/postupyPrehled';
 import {
@@ -266,6 +267,75 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
   const popisekUkolu = t('Nesplněné úkoly: {n}', { n: pocetUkolu });
   const popisekPostupu = t('Nehotové povinné postupy: {n}', { n: pocetPostupu });
 
+  // Navigace tabletu (N66): řady podle toho, co se vejde celými slovy.
+  const navRef = useRef<HTMLElement>(null);
+  const [radyZmerene, setRady] = useState<{ pocet: number; sloupcu: number; stejne: boolean; rady: number[][] } | null>(null);
+  // Změřené řady platí jen pro stejný počet pilulek, pro jaký vznikly. Když záložky přibudou (oprávnění a
+  // Terminál dorazí až po prvním vykreslení), staré řady by vykreslily jen tolik pilulek, kolik znaly — a nové
+  // měření by z toho zase napočítalo totéž. Do přeměření se proto kreslí všechny ve výchozím rozvržení.
+  const rady = radyZmerene && radyZmerene.rady.reduce((a, r) => a + r.length, 0) === viditelne.length ? radyZmerene : null;
+  const klicNavigace = `${jazyk}|${viditelne.map(z => z.id).join(',')}|${newOrders}|${pocetUkolu}|${pocetPostupu}`;
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) { setRady(null); return; }
+    const zmer = () => {
+      const tl = [...nav.querySelectorAll<HTMLElement>('button[data-zalozka]')];
+      if (tl.length === 0) return;
+      // Přirozená šířka pilulky: odsazení + děti (text celou šířkou, i když je teď zkrácený) + mezery.
+      const sirky = tl.map(b => {
+        const cs = getComputedStyle(b);
+        const deti = [...b.children] as HTMLElement[];
+        const obsah = deti.reduce((a, d) => a + (d.dataset.nazev != null ? d.scrollWidth : d.getBoundingClientRect().width) + (parseFloat(getComputedStyle(d).marginLeft) || 0), 0);
+        return Math.ceil(parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + obsah + (parseFloat(cs.columnGap) || 0) * Math.max(0, deti.length - 1)) + 2;
+      });
+      const misto = nav.clientWidth - (parseFloat(getComputedStyle(nav).paddingLeft) || 0) - (parseFloat(getComputedStyle(nav).paddingRight) || 0);
+      const r = radyNavigace(sirky, 6, misto);
+      // Stejně široké sloupce jen když vyjdou řady plné (8 = 4 + 4): mřížka 5 + 3 nechala v druhé řadě díru.
+      // Jinak řady s různě širokými pilulkami, každá přes celou šířku.
+      const sl = Math.ceil(sirky.length / r.length);
+      const plne = r.length > 1 && sirky.length % sl === 0 && stejneSloupce(sirky, 6, misto, Array.from({ length: r.length }, () => Array<number>(sl).fill(0)));
+      const dalsi = { pocet: r.length, sloupcu: plne ? sl : Math.max(...r.map(x => x.length), 1), stejne: plne, rady: r };
+      setRady(p => (p && JSON.stringify(p) === JSON.stringify(dalsi) ? p : dalsi));
+    };
+    zmer();
+    const ro = new ResizeObserver(zmer);
+    ro.observe(nav);
+    // Písmo se může načíst až po prvním změření.
+    void document.fonts?.ready.then(zmer);
+    return () => ro.disconnect();
+  }, [klicNavigace, mobile, cela]);
+
+  const pilulka = (t: (typeof viditelne)[number]) => t && (
+          // aria-current: odečítač musí říct, na které obrazovce obsluha je —
+          // třída seg-on je jen pro oko (v tmavém režimu ji odliší světlý okraj v globals.css).
+    <button key={t.id} type="button" onClick={() => setTab(t.id)}
+            aria-current={tab === t.id ? 'page' : undefined}
+            // v4 (P2, P11): na tabletu záložky rostou rovným dílem a vyplní řadu L→R — dřív se
+            // poslední („Návody") zalomila sama na další řádek k levému okraji.
+            data-zalozka={t.id}
+            className={`inline-flex items-center justify-center gap-2 sm:gap-1.5 px-5 sm:px-2 py-3 rounded-full text-sm font-semibold whitespace-nowrap min-h-[48px] transition active:scale-[0.97] ${
+              rady ? (rady.stejne ? 'min-w-0' : 'flex-auto min-w-0')
+                : `shrink-0 sm:shrink sm:min-w-0 lg:flex-auto ${viditelne.length > 5 && viditelne.length % 2 === 1 ? 'sm:max-lg:last:col-span-2' : ''}`} ${
+              tab === t.id ? 'seg-on' : 'btn-secondary'
+            }`}>
+            <Icon key={tab === t.id ? 'on' : 'off'} name={t.icon} size={17}
+              className="i-lead shrink-0" motion={tab === t.id ? 'pop' : undefined} /> <span data-nazev="" className="min-w-0 truncate">{nazevZalozky(t.id)}</span>
+            {/* Jeden odznak jako v doku a na zvonku (DP §3.20): inkoust
+                s limetkovým číslem, ne ručně limetková pilulka. Na vybrané
+                (inkoustové) záložce odliší odznak prstenec plochy. Úkoly a
+                Postupy nesou počet stejně jako Objednávky; Uzávěrka tečku nemá. */}
+            {t.id === 'orders' && (
+              <Badge count={newOrders} max={99} className="ml-0.5" label={popisekObjednavek} />
+            )}
+            {t.id === 'tasks' && (
+              <Badge count={pocetUkolu} max={99} className="ml-0.5" label={popisekUkolu} />
+            )}
+            {t.id === 'procedures' && (
+              <Badge count={pocetPostupu} max={99} className="ml-0.5" label={popisekPostupu} />
+            )}
+          </button>
+  );
+
   return (
     <NavigaceKontext.Provider value={navigaceWidgetu}>
     <div className={`kiosk-surface flex flex-col ${cela ? 'terminal-cela h-[calc(100dvh-var(--obal-top,0px))] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : mobile ? 'min-h-[calc(100dvh-var(--obal-top,0px))] px-4 pt-3 sm:p-8' : 'min-h-[100dvh] p-5 sm:p-8 md:pr-20'}`}>
@@ -325,36 +395,18 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
       {/* Kolo 2 štafety (vzhled 5, N19): na tabletu na šířku (od 1024) je navigace JEDNA řada — osm pilulek se
           zalamovalo na 7 + 1 a „Návody" natažené přes celou druhou řadu vypadaly jako chyba. Užší tablet (768)
           má mřížku dvou stejných řad (4 + 4), ne zbytek na vlastním řádku. */}
-      {!mobile && !cela && <nav style={{ '--sl': viditelne.length > 5 ? Math.ceil(viditelne.length / 2) : Math.max(1, viditelne.length) } as React.CSSProperties}
-        className="mt-5 flex gap-1.5 lg:max-xl:gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 sm:grid sm:overflow-x-visible sm:grid-cols-[repeat(var(--sl),minmax(0,1fr))] lg:flex lg:flex-nowrap">
-        {viditelne.map(t => (
-          // aria-current: odečítač musí říct, na které obrazovce obsluha je —
-          // třída seg-on je jen pro oko (v tmavém režimu ji odliší světlý okraj v globals.css).
-          <button key={t.id} type="button" onClick={() => setTab(t.id)}
-            aria-current={tab === t.id ? 'page' : undefined}
-            // v4 (P2, P11): na tabletu záložky rostou rovným dílem a vyplní řadu L→R — dřív se
-            // poslední („Návody") zalomila sama na další řádek k levému okraji.
-            className={`inline-flex items-center justify-center gap-2 sm:gap-1.5 px-5 sm:px-2 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 sm:shrink sm:min-w-0 lg:flex-auto min-h-[48px] transition active:scale-[0.97] ${
-              viditelne.length > 5 && viditelne.length % 2 === 1 ? 'sm:max-lg:last:col-span-2' : ''} ${
-              tab === t.id ? 'seg-on' : 'btn-secondary'
-            }`}>
-            <Icon key={tab === t.id ? 'on' : 'off'} name={t.icon} size={17}
-              className="i-lead shrink-0" motion={tab === t.id ? 'pop' : undefined} /> <span className="min-w-0 truncate">{nazevZalozky(t.id)}</span>
-            {/* Jeden odznak jako v doku a na zvonku (DP §3.20): inkoust
-                s limetkovým číslem, ne ručně limetková pilulka. Na vybrané
-                (inkoustové) záložce odliší odznak prstenec plochy. Úkoly a
-                Postupy nesou počet stejně jako Objednávky; Uzávěrka tečku nemá. */}
-            {t.id === 'orders' && (
-              <Badge count={newOrders} max={99} className="ml-0.5" label={popisekObjednavek} />
-            )}
-            {t.id === 'tasks' && (
-              <Badge count={pocetUkolu} max={99} className="ml-0.5" label={popisekUkolu} />
-            )}
-            {t.id === 'procedures' && (
-              <Badge count={pocetPostupu} max={99} className="ml-0.5" label={popisekPostupu} />
-            )}
-          </button>
-        ))}
+      {/* Kolo 4 (N66): německy bylo na 1024 px všech osm pilulek zkrácených („Termi…", „Kassenabsch…"). Počet řad
+          teď určuje, co se vejde CELÝMI slovy (lib/radyNavigace): česky na šířku jedna řada jako dřív, delší jazyk
+          dvě vyrovnané řady, úzký tablet podle potřeby víc. Než se změří (první vykreslení), platí staré rozvržení. */}
+      {!mobile && !cela && <nav ref={navRef} data-rady={rady ? rady.pocet : undefined}
+        style={{ '--sl': rady ? rady.sloupcu : viditelne.length > 5 ? Math.ceil(viditelne.length / 2) : Math.max(1, viditelne.length) } as React.CSSProperties}
+        className={rady
+          ? `mt-5 gap-1.5 ${rady.stejne ? 'grid grid-cols-[repeat(var(--sl),minmax(0,1fr))]' : 'flex flex-col'}`
+          : 'mt-5 flex gap-1.5 lg:max-xl:gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 sm:grid sm:overflow-x-visible sm:grid-cols-[repeat(var(--sl),minmax(0,1fr))] lg:flex lg:flex-nowrap'}>
+        {rady && !rady.stejne
+          // Řady s různě širokými pilulkami: každá řada vyplní šířku, slova zůstávají celá.
+          ? rady.rady.map((rada, i) => <div key={i} className="flex gap-1.5">{rada.map(x => pilulka(viditelne[x])).filter(Boolean)}</div>)
+          : viditelne.map(pilulka)}
       </nav>}
 
       {/* Směna je vždy dostupná — tady se píchá příchod. Od kola 69 je to

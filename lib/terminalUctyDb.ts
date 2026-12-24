@@ -551,6 +551,28 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     if (r.sent_at) await sql`UPDATE terminal_bon_items SET voided = TRUE WHERE team_id = ${teamId} AND item_id = ${itemId}`.catch(() => undefined);
     return hotovo();
   }
+  if (v.void === false) {
+    // „Vrátit zpět“ po odebrání (kolo 4): storno odchází na server hned (dřív až po 6 s — kdo mezitím zavřel
+    // prohlížeč, tomu položka na účtu zůstala), takže omyl se vrací tady. Jde jen ČERSTVÉ odebrání obsluhou
+    // (do 2 minut) na otevřeném účtu: staré storno se neoživuje, to je nová položka.
+    if (r.status !== 'void') return hotovo();
+    const rows = await sql`
+      WITH b AS (UPDATE terminal_bills SET version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' RETURNING id)
+      UPDATE terminal_bill_items SET status = 'active', void_reason = NULL, void_by = NULL, void_at = NULL
+      WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'void'
+        AND void_at > NOW() - INTERVAL '2 minutes' AND EXISTS (SELECT 1 FROM b)
+      RETURNING id` as any[];
+    if (!rows.length) {
+      const cur = await radekUctu(teamId, { id: billId });
+      if (!cur || cur.status !== 'open') return UCET_NEOTEVREN;
+      const [pol] = await sql`SELECT status FROM terminal_bill_items WHERE id = ${itemId} AND team_id = ${teamId}` as any[];
+      if (pol?.status === 'active') return hotovo();
+      return { ok: false, status: 409, error: 'Odebrání už nejde vrátit. Přidej položku znovu.' };
+    }
+    await audit(teamId, userId, 'terminal.storno_zpet', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}`);
+    if (r.sent_at) await sql`UPDATE terminal_bon_items SET voided = FALSE WHERE team_id = ${teamId} AND item_id = ${itemId}`.catch(() => undefined);
+    return hotovo();
+  }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
 
   // 1) ověř všechno a spočítej, co se zapíše (nic se zatím nezapisuje)

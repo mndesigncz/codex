@@ -102,7 +102,6 @@ async function tok({ sirka, vyska, mobil }) {
   const zpet = nabidka.getByRole('button', { name: 'Vrátit zpět' });
   tvrdi(`P5 ${v}: odeslaná položka zmizí hned a nabídne se Vrátit zpět`, await zpet.waitFor().then(() => true, () => false) && await panel.getByRole('button', { name: /^Kombucha/ }).count() === 0);
   await foto(p, `vratit-zpet-${sirka}`);
-  await p.waitForTimeout(500); // ztlumené klepnutí po zavření okna (N53)
   await zpet.click();
   tvrdi(`P5 ${v}: Vrátit zpět položku vrátí`, await panel.getByRole('button', { name: /^Kombucha/ }).waitFor().then(() => true, () => false));
 

@@ -31,7 +31,9 @@ export function pocetZPole(raw: unknown, desetinny: boolean): Pocet {
   if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) return { ok: false, duvod: 'cislo' };
   const n = Number(text);
   if (!Number.isFinite(n)) return { ok: false, duvod: 'cislo' };
-  const v = round3(Math.min(n, STROP));
+  // Nad strop to není počet, ale překlep (20 číslic): odmítnout, ne potichu uložit 10 000 000 (N75).
+  if (n > STROP) return { ok: false, duvod: 'cislo' };
+  const v = round3(n);
   if (!desetinny && !Number.isInteger(v)) return { ok: false, duvod: 'cele' };
   return { ok: true, hodnota: v };
 }

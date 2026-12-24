@@ -350,7 +350,7 @@ export default function NakupniSeznamOkno({ polozky, kategorie, dodavatel: dodav
                 {sum.bezCeny > 0 && ` · ${t('u {n, plural, one {# položky} other {# položek}} chybí cena', { n: sum.bezCeny })}`}
               </p>
             )}
-            {uzObjednano > 0 && <p className="t-meta" data-uz-objednano={uzObjednano}>{t('{n, plural, one {# už je objednaná} few {# už jsou objednané} other {# už je objednaných}} — do nové objednávky nepůjdou.', { n: uzObjednano })}</p>}
+            {uzObjednano > 0 && <p className="t-meta" data-uz-objednano={uzObjednano}>{t('{n, plural, one {# už je objednaná — do nové objednávky nepůjde.} few {# už jsou objednané — do nové objednávky nepůjdou.} other {# už je objednaných — do nové objednávky nepůjdou.}}', { n: uzObjednano })}</p>}
             {nFiltru > 0 && skryto > 0 && <p className="t-meta">{t('Filtr skrývá {n, plural, one {# položku} few {# položky} other {# položek}}.', { n: skryto })}</p>}
             {nFiltru > 0 && <button type="button" onClick={zrusFiltry} className="text-sm underline text-black/70">{t('Zrušit filtry')}</button>}
           </div>

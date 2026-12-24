@@ -1872,7 +1872,9 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
           {/* v4 (P12): pár akcí ½ + ½ přes šířku; dřív dvě obsahové pilulky vlevo. */}
           {/* N30: v řadě 36 px se „Potvrdit a uložit" lámalo na dva řádky a přetékalo výšku —
               hlavní pár akcí návrhu má 44 (stupeň M), kam se dva řádky vejdou a prst taky. */}
-          <div className="rada rada-rovne rada-m" data-akce-navrhu>
+          {/* Kolo 4 (N30): na 320 px se německé „Bestätigen und speichern" do půlky řady nevešlo ani na dva řádky —
+              pod 360 px stojí akce pod sebou přes celou šířku. */}
+          <div className="rada rada-rovne rada-m max-[359px]:[grid-auto-flow:row]" data-akce-navrhu>
             <Button variant="primary" icon="check" loading={committing} disabled={preview.proposed.length === 0 || publishing} onClick={() => { void commitPreview(); }}>
               {t('Potvrdit a uložit')}
             </Button>

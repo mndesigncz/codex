@@ -402,14 +402,31 @@ export default function ClosingsOverview() {
                     title={telefon
                       ? <span className="cz-sentence">{denKratce(denUzaverky(c), loc)}</span>
                       : <span className="cz-sentence">{denKratce(denUzaverky(c), loc)}{c.shift_label ? <> · <span className="whitespace-nowrap">{c.shift_label}</span></> : ''}</span>}
-                    meta={telefon ? [c.shift_label, crewOf(c).map(p => String(p.name ?? '').trim().split(/\s+/)[0]).filter(Boolean).join(' + ')].filter(Boolean).join(' · ') || undefined : undefined}
+                    // Kolo 4 (N67): čas, hosté a CELÁ posádka mají na telefonu vlastní řádek přes celou šířku pod
+                    // dnem a tržbou (slot `telefon`). Dřív stály v úzkém sloupci vedle tržby a řezaly se na
+                    // „07:30–20:00 · Jakub + P…"; počet hostů na telefonu nebyl vůbec.
+                    telefon={telefon ? (
+                      <>
+                        <span className="min-w-0 text-[13px] leading-snug text-black/55" data-uzaverka-radek2>
+                          {(c.shift_label || hosteUzaverky(c) != null) && (
+                            <span className="block">
+                              {c.shift_label && <span className="whitespace-nowrap tabular-nums">{c.shift_label}</span>}
+                              {c.shift_label && hosteUzaverky(c) != null && ' · '}
+                              {hosteUzaverky(c) != null && <span className="whitespace-nowrap">{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: hosteUzaverky(c)! })}</span>}
+                            </span>
+                          )}
+                          {crew && <span className="line-clamp-2 break-words">{t('Směna: {crew}', { crew })}</span>}
+                        </span>
+                        {c.approved === false && <Chip tone="wait" size="sm" className="shrink-0">{t('Čeká na schválení')}</Chip>}
+                      </>
+                    ) : undefined}
                     // Posádka na vlastním řádku, nejvýš na dva (V04): v jednom řádku s tržbou se utínala
                     // na „Směna: Jakub Kolář + Petra Mar…". Tržba je číslo řádku — pevný sloupec
                     // s tabulkovými číslicemi na monitoru, na telefonu vlevo pod jménem a rozdíl kasy vedle ní.
                     detail={telefon ? undefined : <span className="line-clamp-2 break-words">{t('Směna: {crew}', { crew })}</span>}
                     // v4: stavové chipy (rozdíl kasy, čeká na schválení, akce) jsou doplněk řádku — na telefonu druhý
                     // řádek na ose textu pod tržbou (ListRow „OSA TEXTU"), na monitoru sloupec před tržbou.
-                    right={telefon ? (c.approved === false ? <Chip tone="wait" size="sm">{t('Čeká na schválení')}</Chip> : undefined) : (c.event_title || covered.length > 0 || c.approved === false || d != null) ? (
+                    right={telefon ? undefined : (c.event_title || covered.length > 0 || c.approved === false || d != null) ? (
                         <span className="flex flex-wrap items-center gap-1.5">
                           {c.event_title && <Chip tone="info" size="sm" icon="calendarCheck" className="hidden sm:inline-flex">{c.event_title}</Chip>}
                           {covered.length > 0 && <Chip tone="muted" size="sm" icon="users" className="hidden sm:inline-flex">+{covered.length}</Chip>}
@@ -426,7 +443,7 @@ export default function ClosingsOverview() {
                     // Hosté, když je tým v uzávěrce vyplnil — pod tržbou ve stejném sloupci (číslo k číslu),
                     // ne za posádkou, kde by je dlouhá směna uřízla na druhém řádku.
                     valueMeta={telefon && d != null
-                      ? <span className={d === 0 ? '' : d > 0 ? 'font-medium text-info-ink' : 'font-semibold text-bad-ink'}>
+                      ? <span data-rozdil-kasy className={d === 0 ? '' : d > 0 ? 'font-medium text-info-ink' : 'font-semibold text-bad-ink'}>
                           <span className="sr-only">{t('rozdíl kasy')} </span>{d === 0 ? t('Sedí') : `${d > 0 ? '+' : '−'}${money(Math.abs(d))}`}
                         </span>
                       : hosteUzaverky(c) != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: hosteUzaverky(c)! }) : undefined}

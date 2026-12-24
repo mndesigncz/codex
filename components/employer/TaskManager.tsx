@@ -533,6 +533,8 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
     form.recurrence ? moznostiOpakovani.find(o => o.value === form.recurrence)?.label ?? null : t('bez opakování'),
     form.requireBeforeClosing ? t('před uzávěrkou') : null,
     form.requirePhoto ? t('s fotkou') : null,
+    // N75: zadané body za úkol sbalený souhrn neukazoval.
+    bodyRezim?.zaklad != null ? t('{n} b', { n: bodyRezim.zaklad }) : null,
   ].filter(Boolean).join(' · ');
 
   const nastroj = (
@@ -832,7 +834,7 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
           onStav={smiSplnit(detail) ? s => void setStatus(detail, s) : undefined}
           onUpravit={smiUpravit(detail) ? () => { setDetailId(null); openEdit(detail); } : undefined}
           onSmazat={smiSmazat(detail) ? () => { setDetailId(null); setMazani(detail); } : undefined}
-          onOdlozit={smiUpravit(detail) ? den => { setDetailId(null); void moveTask(detail, den); setZprava(t('Úkol je odložený na {den}.', { den: denKratce(den, loc) })); } : undefined}
+          onOdlozit={smiUpravit(detail) ? den => { setDetailId(null); void moveTask(detail, den); setZprava(t('Úkol je odložený na {den}.', { den: denKratce(den, loc).replace(/\.$/, '') })); } : undefined}
           onChecklist={smiSplnit(detail) ? i => toggleChecklistItem(detail, i) : undefined}
           onChecklistVse={smiSplnit(detail) ? d => toggleChecklistAll(detail, d) : undefined} />
       )}

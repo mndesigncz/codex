@@ -39,7 +39,18 @@ const ZNAK = `(() => {
   // Řádek seznamu kreslí prstenec přes celý řádek na ::after (Procedures, Guides) — i to je vidět.
   const prstenec = znak(getComputedStyle(el, '::after')) || znak(getComputedStyle(el, '::before'));
   const kde = (el.className || '').toString().replace(/\\s+/g, ' ').slice(0, 46) || el.tagName.toLowerCase();
-  return { ok: obrys || prstenec, kde, tag: el.tagName.toLowerCase(),
+  // Pole vsazené do pilulky (rychlé přidání úkolu): samo obrys nemá, prstenec kreslí jeho těsný obal přes
+  // :focus-within. Uznává se jen obal POLE — nejvýš dva kroky nahoru, sám bez fokusu neoznačený, nejvýš
+  // o 24 px vyšší než pole a jen u psacích polí. Prstenec kolem celé karty nebo stránky se nepočítá.
+  let obal = false;
+  if (!obrys && !prstenec && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) {
+    const vyska = el.getBoundingClientRect().height;
+    for (let r = el.parentElement, i = 0; r && i < 2 && !obal; r = r.parentElement, i++) {
+      if (r.getBoundingClientRect().height > vyska + 24) break;
+      obal = r.matches(':focus-within') && znak(getComputedStyle(r));
+    }
+  }
+  return { ok: obrys || prstenec || obal, kde, tag: el.tagName.toLowerCase(),
            jmeno: (el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\\s+/g,' ').slice(0, 24) };
 })()`;
 

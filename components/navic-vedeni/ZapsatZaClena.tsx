@@ -120,14 +120,14 @@ export function ZapsatZaClena({ nabidka, clovek, onClose, onHotovo }: {
           </Field>
           <Field id="navic-body-za" label={t('Body')} hint={t('Nula = uznáno bez bodů.')}>
             <PoleCisla id="navic-body-za" min={0} max={MAX_BODU} step={1} value={body}
-              onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
+              onChange={e => setBody(e.target.value)} className="tabular-nums" />
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Field id="navic-premie-za" label={t('Prémie')}>
             <div className="relative">
               <PoleCisla id="navic-premie-za" min={0} max={MAX_PREMIE} step={1} value={premie}
-                onChange={e => setPremie(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-10" />
+                onChange={e => setPremie(e.target.value)} className="tabular-nums pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>

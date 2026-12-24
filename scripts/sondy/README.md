@@ -9,6 +9,12 @@ fixturami z `fixtury/` a tvrdí, co má být na obrazovce vidět.
     npm run sondy -- k64 k60   # jen vybrané
     npm run sondy -- --vse     # všechny, i rozpracované
 
+Na jiném portu: `NEXTAUTH_URL=http://localhost:3503 npx next start -p 3503` a
+`SONDY_ZAKLAD=http://localhost:3503 npm run sondy`. `NEXTAUTH_URL` serveru musí být jeho
+vlastní adresa — jinak odhlášení přesměruje na doménu z `.env` (nebo na `localhost:3000`)
+a sondy s odhlášením (`k77-obchody`) spadnou na nedostupné adrese. Spouštěč to ověří předem
+a řekne, jak server pustit.
+
 Server i sondy musí mít stejný `NEXTAUTH_SECRET`, protože sondy si podle
 něj razí session cookie (`cookie-role.mjs`). Chromium se bere
 ze `SONDY_CHROMIUM`, jinak z `/opt/pw-browsers`, jinak z instalace

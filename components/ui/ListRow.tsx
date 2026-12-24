@@ -15,7 +15,7 @@ import { Icon } from '../Icons';
 
 export function ListRow({
   lead, title, meta, detail, value, valueMeta, aside, actions, right,
-  onClick, href, chevron, className = '', as, akceVRadku = false, telefon,
+  onClick, href, chevron, className = '', as, akceVRadku = false, telefon, rozbaleno,
 }: {
   lead?: React.ReactNode;
   title: React.ReactNode;
@@ -44,6 +44,9 @@ export function ListRow({
   /** Druhý řádek jen na telefonu (do 640 px) na ose textu — když tam ovládání stojí jinak než na počítači
    *  (Sklad: − 14 ks + a stav vpravo). Číslo s třídou `list-cislo` tam nahradí `value`; na počítači totéž nesou `value`, `detail` a `actions`. */
   telefon?: React.ReactNode;
+  /** Řádek, který klepnutím rozbalí ovládání pod sebou (Sklad na telefonu, N68): šipka míří dolů / nahoru
+   *  místo doprava a tlačítko nese `aria-expanded`. Bez toho nic nenaznačovalo, že řádek jde otevřít. */
+  rozbaleno?: boolean;
 }) {
   const interactive = !!(onClick || href);
   const Tag = (as ?? 'li') as any;
@@ -104,7 +107,8 @@ export function ListRow({
           ale na telefonu ji globals.css posune `order` před ocas — sedí
           vedle názvu a ocas se odlomí až pod ni. */}
       {/* Box 20 končí na R, 8 od hodnoty (V4) — ve všech řádcích tentýž svislý sloupec. */}
-      {(chevron ?? interactive) && <span aria-hidden className="list-sipka"><Icon name="chevron" size={16} className="-rotate-90 text-black/30" /></span>}
+      {(chevron ?? interactive) && <span aria-hidden className="list-sipka"><Icon name="chevron" size={16}
+        className={rozbaleno === undefined ? '-rotate-90 text-black/30' : `transition-transform text-black/45 ${rozbaleno ? 'rotate-180' : ''}`} /></span>}
     </>
   );
   const cls = `list-row ${interactive ? 'list-row-tap' : ''} ${className}`;
@@ -112,7 +116,7 @@ export function ListRow({
   // Tlačítku dává odsazení, přesah podkladu a šířku globals.css
   // (`button:where(.list-row-tap)`) — preflight mu je jinak vynuluje.
   // `w-full` sem nepatří: přebil by šířku a řádek by ujel o přesah doleva.
-  if (onClick) return <Tag className="contents"><button type="button" onClick={onClick} className={`${cls} text-left`}>{inner}</button></Tag>;
+  if (onClick) return <Tag className="contents"><button type="button" onClick={onClick} aria-expanded={rozbaleno} className={`${cls} text-left`}>{inner}</button></Tag>;
   return <Tag className={cls}>{inner}</Tag>;
 }
 

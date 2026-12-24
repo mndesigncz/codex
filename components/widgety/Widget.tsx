@@ -475,7 +475,9 @@ export function Widget({ titulek, ikona, doplnek, odkaz, akce, otevrit, bezZkrac
         <div className="w-vyrizeno-radek relative">
           <span className="w-vyrizeno-fajfka" aria-hidden><Icon name="check" size={14} /></span>
           <h2 id={idTitulku} data-w-titulek="" tabIndex={-1} title={nazev} className={`stav-titul truncate ${FOKUS_TITULKU}`}>{nazev}</h2>
-          <p className="t-meta min-w-0 flex-1 truncate" title={k.mini}>{k.mini}</p>
+          {/* N71: souhrn je jediné, co řádek říká — neřeže se („Nikdo není napíchnutý déle, než…"), smí na dva řádky;
+              místo mu uvolní název (zkrátí se dřív, celý je v `title` a v popisku karty). */}
+          <p className="w-vyrizeno-souhrn t-meta min-w-0 line-clamp-2 text-pretty" title={k.mini}>{k.mini}</p>
           <Button variant="ghost" size="sm" iconOnly icon="chevron" aria-label={t('Ukázat celý widget {nazev}', { nazev })}
             className="relative tap-target w-ovladani" onClick={k.rozbal} />
         </div>

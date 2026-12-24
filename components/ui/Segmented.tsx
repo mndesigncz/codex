@@ -59,7 +59,11 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
   sirka?: 'plna' | 'obsah' | 'pruzna';
 }) {
   // Výška položky 28 / 36 v dráze s odsazením 4 → segment 36 / 44 (stupně S a M).
-  const pad = size === 'sm' ? 'h-7 px-3 text-xs' : 'h-9 px-4 text-sm';
+  // N25 (štafeta kolo 4): když se položky nevejdou jen o pár pixelů (česky „Čeká 1 · Uznané 2 · Odmítnuté ·
+  // Vše" na 390 px o 8 px), pás se posouval a vyblednutí zeslabilo první položku, ačkoli by se s o kus menším
+  // odsazením vešly všechny. `tesne` = vejdou se s užším odsazením → použít ho a neposouvat nic.
+  const [tesne, setTesne] = useState(false);
+  const pad = size === 'sm' ? `h-7 ${tesne ? 'px-2' : 'px-3'} text-xs` : `h-9 ${tesne ? 'px-2.5' : 'px-4'} text-sm`;
   // Segment, který stojí v ŘADĚ s dalším prvkem (flex řádek s viditelným sourozencem — MonthNav,
   // výběr, tlačítko), se nesmí roztáhnout přes celý řádek: vytlačil by souseda za R (finance-uzaverky
   // C7). Tam je to pružný/obsahový díl řady; L→R platí, když stojí na řádku sám.
@@ -117,6 +121,22 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
     if (novy !== presahRef.current) setPresah(novy);
   }, [plna]);
 
+  // Počítá se z šířky OBSAHU položek a z pevných odsazení (ne z toho, co je zrovna vykreslené),
+  // takže se rozhodnutí nehoupe mezi plným a těsným stavem.
+  const zmerTesne = useCallback(() => {
+    const obal = obalRef.current, list = listRef.current;
+    if (!obal || !list || !plna) { setTesne(false); return; }
+    const polozky = Array.from(list.querySelectorAll<HTMLElement>('[role=tab]'));
+    if (polozky.length < 2) { setTesne(false); return; }
+    const obsah = polozky.reduce((s, el) => s + ((el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0), 0);
+    const csL = getComputedStyle(list);
+    const pevne = (parseFloat(csL.columnGap) || 0) * (polozky.length - 1) + (parseFloat(csL.paddingLeft) || 0) * 2;
+    const misto = obal.getBoundingClientRect().width - presahRef.current;
+    const [plne, uzke] = size === 'sm' ? [24, 16] : [32, 20];
+    const novy = obsah + polozky.length * plne + pevne > misto + 0.5 && obsah + polozky.length * uzke + pevne <= misto + 0.5;
+    setTesne(t => (t === novy ? t : novy));
+  }, [plna, size]);
+
   const zmerOkraje = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
@@ -140,13 +160,14 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
       setPill({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
       zmerOkraje();
     };
+    zmerTesne();
     measure();
     zmerPresah();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { zmerPresah(); measure(); }) : null;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { zmerTesne(); zmerPresah(); measure(); }) : null;
     ro?.observe(list);
     if (obalRef.current?.parentElement) ro?.observe(obalRef.current.parentElement);
     return () => ro?.disconnect();
-  }, [value, options, size, zmerOkraje, zmerPresah]);
+  }, [value, options, size, tesne, zmerOkraje, zmerPresah, zmerTesne]);
 
   // Vybraná položka do záběru — jen vodorovně a jen v pásu. scrollIntoView
   // by posunul i celou stránku, když je přepínač zrovna mimo obrazovku.
@@ -160,7 +181,7 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
     if (zacatek < list.scrollLeft) list.scrollLeft = Math.max(0, zacatek);
     else if (konec > list.scrollLeft + list.clientWidth) list.scrollLeft = konec - list.clientWidth;
     zmerOkraje();
-  }, [value, zmerOkraje]);
+  }, [value, tesne, zmerOkraje]);
 
   const maska = okraje.vlevo || okraje.vpravo
     ? `linear-gradient(to right, ${okraje.vlevo ? 'transparent' : '#000'} 0, #000 ${okraje.vlevo ? FADE : 0}px, #000 calc(100% - ${okraje.vpravo ? FADE : 0}px), ${okraje.vpravo ? 'transparent' : '#000'} 100%)`
@@ -172,7 +193,7 @@ export function Segmented<T extends string>({ options, value, onChange, size = '
       // by na týž řádek vylezl soused. flex-shrink 0, ať ho řada nesmrskne zpátky.
       style={presah ? { width: `calc(100% + ${presah}px)`, maxWidth: 'none', flexShrink: 0 } : undefined}
       className={`${plna ? 'seg-plna flex' : 'inline-flex max-w-full'} ${sirka === 'pruzna' ? 'flex-1 !w-auto' : ''} min-w-0 seg-draha ${presah ? 'rounded-l-full' : 'rounded-full'} ${className}`}>
-      <div ref={listRef} role="tablist" aria-label={ariaLabel} onScroll={zmerOkraje}
+      <div ref={listRef} role="tablist" aria-label={ariaLabel} onScroll={zmerOkraje} data-tesne={tesne ? '' : undefined}
         style={{ ...(maska ? { WebkitMaskImage: maska, maskImage: maska } : {}), ...(presah ? { paddingRight: presah + 4 } : {}) }}
         // snap-x: po švihnutí prstem se pás zastaví na hraně položky, ne
         // uprostřed slova. overscroll-x-contain: dojetí na konec nepřepne

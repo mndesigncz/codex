@@ -433,9 +433,14 @@ export function navrhniRozvrh(vstup: VstupGeneratoru): VystupGeneratoru {
 
   // Měsíc, který už celý proběhl (nebo dnes končí): není co navrhovat.
   if (vstup.od && vstup.od > `${month}-31`) {
+    // N73: poslední den měsíce je `od` (zítřek) prvního dne dalšího měsíce — měsíc ještě běží, „už proběhl" by lhalo.
+    const [r, m] = month.split('-').map(Number);
+    const prvniDalsiho = `${m === 12 ? r + 1 : r}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`;
     return {
       proposed: [], gaps: [], understaffed: [], hodiny: { celkem: 0, usporaDoporucenim: 0 },
-      warnings: ['Tenhle měsíc už proběhl — generátor navrhuje směny až od zítřka a odpracované dny nemění.'],
+      warnings: [vstup.od === prvniDalsiho
+        ? 'Dnes je poslední den měsíce — generátor navrhuje směny až od zítřka, takže v tomhle měsíci už není co navrhnout.'
+        : 'Tenhle měsíc už proběhl — generátor navrhuje směny až od zítřka a odpracované dny nemění.'],
     };
   }
   const warnings: string[] = [];

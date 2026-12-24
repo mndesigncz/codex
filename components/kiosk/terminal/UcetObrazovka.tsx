@@ -13,7 +13,7 @@ import { useT, type PrekladFn } from '@/lib/i18n/client';
 import { useSmi } from '../../widgety/NavigaceKontext';
 import {
   aktivniPolozky, dlazdice, sekceKProdeji, nazevUctu, novyPrazdnyUcet, potrebujeVyber, stavyStolu, otevreneUcty, minutOd, chodyUctu, kOdeslani,
-  cenaDlazdice, polozkyPodleId, najdiPolozku, bezPolozky, chodyProOdeslani, VRATIT_ZPET_MS,
+  cenaDlazdice, polozkyPodleId, najdiPolozku, chodyProOdeslani, VRATIT_ZPET_MS,
   type TPolozkaMenu, type TPolozka, type TUcet,
 } from '@/lib/terminalKlient';
 import { radekCelkem } from '@/lib/terminalUcet';
@@ -49,25 +49,17 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
 
   const koncept = useMemo(() => novyPrazdnyUcet(uid, { tableId, tableName: snap.stav?.tables.find(s => s.id === tableId)?.name ?? null, name }), [uid, tableId, name, snap.stav]);
   const billZeStoru: TUcet = snap.ucty[uid] ?? koncept;
-  // N54: odebrání už odeslané položky jde pár vteřin vrátit. Obrazovka hned ukazuje účet bez ní, operace odejde
-  // až po uplynutí lhůty, nebo před další akcí s účtem a při odchodu z obrazovky. Vrácení tak nic neposílá.
+  // N54, kolo 4: odebrání už odeslané položky jde pár vteřin vrátit. Storno odchází na server HNED (dřív až po
+  // lhůtě — kdo během ní zavřel prohlížeč, tomu položka na účtu zůstala a bar ji dál dělal). „Vrátit zpět“ pošle
+  // opačnou operaci (`void: false`), kterou server u čerstvého odebrání přijme. Pruh po lhůtě jen zmizí.
   const [odebirano, setOdebirano] = useState<{ uid: string; popis: string } | null>(null);
-  const odebiranoRef = useRef<{ uid: string; popis: string } | null>(null);
-  const byRef = useRef(by); byRef.current = by;
-  const dokonciOdebrani = useCallback(() => {
-    const o = odebiranoRef.current;
-    if (!o) return;
-    odebiranoRef.current = null;
-    setOdebirano(null);
-    store.dispatch('item.update', { billUid: uid, itemUid: o.uid, void: true }, byRef.current);
-  }, [store, uid]);
+  const dokonciOdebrani = useCallback(() => setOdebirano(null), []);
   useEffect(() => {
     if (!odebirano) return;
     const c = setTimeout(dokonciOdebrani, VRATIT_ZPET_MS);
     return () => clearTimeout(c);
   }, [odebirano, dokonciOdebrani]);
-  useEffect(() => () => dokonciOdebrani(), [dokonciOdebrani]);
-  const bill: TUcet = useMemo(() => bezPolozky(billZeStoru, odebirano?.uid, snap.stav?.settings.vatPayer === true), [billZeStoru, odebirano, snap.stav?.settings.vatPayer]);
+  const bill: TUcet = billZeStoru;
   // Tisk bonu po odeslání (Nastavení › Pokladna): které řádky právě odešly, ať se dá bon vytisknout jedním klepnutím.
   const tisk = useTisk(snap, store);
   const [kTisku, setKTisku] = useState<{ uids: string[]; chod: string; v: string } | null>(null);
@@ -157,14 +149,14 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
     if (!can.sell) { store.hlaska(t('Na tomhle tabletu nemáš oprávnění prodávat.'), 'bad'); return; }
     dokonciOdebrani();
     // Odeslanou položku už dělá bar nebo kuchyň: žádné potvrzení navíc, ale pár vteřin na „Vrátit zpět“.
-    if (r.sentAt) {
-      const o = { uid: r.uid, popis: `${r.partCount ? `1/${r.partCount}` : `${Math.round(r.qty * 1000) / 1000}×`} ${r.name}` };
-      odebiranoRef.current = o; setOdebirano(o);
-      return;
-    }
     store.dispatch('item.update', { billUid: uid, itemUid: r.uid, void: true }, by);
+    if (r.sentAt) setOdebirano({ uid: r.uid, popis: `${r.partCount ? `1/${r.partCount}` : `${Math.round(r.qty * 1000) / 1000}×`} ${r.name}` });
   };
-  const vratOdebrani = () => { odebiranoRef.current = null; setOdebirano(null); };
+  const vratOdebrani = () => {
+    const o = odebirano;
+    setOdebirano(null);
+    if (o) store.dispatch('item.update', { billUid: uid, itemUid: o.uid, void: false }, by);
+  };
 
   const pouzijSlevu = (z: ZadaniSlevy) => {
     const cil = slevaCil;

@@ -96,7 +96,7 @@ export function OdmenaVKc({ open, onClose, predvybrani, nadOkny = false }: {
             <Field id="odmena-castka" label={ids.length > 1 ? (rozpocitat ? t('Celkem') : t('Každému')) : t('Částka')}>
               <div className="relative">
                 <PoleCisla id="odmena-castka" min={1} max={MAX_ODMENA} step={1} value={castka}
-                  onChange={e => { setCastka(e.target.value.replace(/\D/g, '')); setChyba(null); }} className="tabular-nums pr-12" />
+                  onChange={e => { setCastka(e.target.value); setChyba(null); }} className="tabular-nums pr-12" />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
               </div>
             </Field>

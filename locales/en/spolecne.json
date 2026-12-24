@@ -371,5 +371,7 @@
   "Nejméně {n}.": "At least {n}.",
   "Nejvýš {n}.": "At most {n}.",
   "Číslo po {n}.": "In steps of {n}.",
-  "Jen celé číslo.": "Whole numbers only."
+  "Jen celé číslo.": "Whole numbers only.",
+  "„{co}“ jde číst dvojím způsobem. Napiš číslo bez oddělovače tisíců, třeba 1250,5.": "“{co}” can be read two ways. Type the number without a thousands separator, e.g. 1250.5.",
+  "Záporné číslo sem nepatří.": "A negative number doesn't belong here."
 }

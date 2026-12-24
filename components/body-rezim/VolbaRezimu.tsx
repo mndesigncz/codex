@@ -5,13 +5,14 @@
 // vždy věta, co to znamená v bodech — ať nikdo nemusí zkoušet, co „Za celek“ udělá.
 
 import { useId } from 'react';
-import { Segmented, Input, SwitchRow, Field } from '../ui';
+import { Segmented, PoleCisla, SwitchRow, Field } from '../ui';
 import { useT } from '@/lib/i18n/client';
 import { ucinnePravidlo, type DruhBodu, type PravidloRezimu, type PrepisRezimu, type Rezim } from '@/lib/bodyRezim';
 import { nazevRezimu, vetaPravidla } from './veta';
 
 const REZIMY: Rezim[] = ['kombinace', 'kroky', 'celek'];
-const cele = (v: string, max = 100) => Math.max(0, Math.min(max, Number.parseInt(v.replace(/\D/g, ''), 10) || 0));
+// Pole je PoleCisla: hodnota přichází už jako celé číslo („12,5" = 13), nic se z ní nečistí (N61).
+const cele = (v: string, max = 100) => Math.max(0, Math.min(max, Math.round(Number(v)) || 0));
 
 /** Výchozí pravidlo jednoho druhu (Nastavení bodů). */
 export function VolbaRezimu({ druh, nazev, pravidlo, zaklad, onZmena }: {
@@ -33,7 +34,7 @@ export function VolbaRezimu({ druh, nazev, pravidlo, zaklad, onZmena }: {
         <Field id={`${uid}-pol`} label={pravidlo.rezim === 'kroky'
           ? (druh === 'ukoly' ? t('Body za splněnou položku checklistu') : t('Body za splněnou povinnou věc'))
           : (druh === 'ukoly' ? t('Srážka za nesplněnou položku checklistu') : t('Srážka za nesplněnou povinnou věc'))}>
-          <Input id={`${uid}-pol`} type="text" inputMode="numeric" className="tabular-nums"
+          <PoleCisla id={`${uid}-pol`} min={0} max={100} className="tabular-nums"
             value={String(pravidlo.rezim === 'kroky' ? pravidlo.zaPolozku : pravidlo.srazka)}
             onChange={e => onZmena(pravidlo.rezim === 'kroky' ? { ...pravidlo, zaPolozku: cele(e.target.value) } : { ...pravidlo, srazka: cele(e.target.value) })} />
         </Field>
@@ -72,7 +73,7 @@ export function VolbaRezimuPolozky({ druh, prepis, vychozi, onZmena, smiZaklad =
       )}
       {smiZaklad && (
         <Field id={`${uid}-z`} label={zakladPopis} hint={vychozi ? t('Prázdné = podle podniku ({z} b).', { z: vychozi.zaklad }) : undefined}>
-          <Input id={`${uid}-z`} type="text" inputMode="numeric" className="tabular-nums" placeholder={vychozi ? String(vychozi.zaklad) : ''}
+          <PoleCisla id={`${uid}-z`} min={0} max={500} className="tabular-nums" placeholder={vychozi ? String(vychozi.zaklad) : ''}
             value={prepis?.zaklad == null ? '' : String(prepis.zaklad)}
             onChange={e => nastav({ zaklad: e.target.value.trim() === '' ? null : cele(e.target.value, 500) })} />
         </Field>

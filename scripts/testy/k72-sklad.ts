@@ -30,7 +30,8 @@ export default function ({ eq, ok }: Testy) {
   eq('cena: prázdné pole není nula', cenaZFormulare('  '), { ok: true, hodnota: null });
   eq('cena: nevyplněno z těla požadavku', [cenaZFormulare(null), cenaZFormulare(undefined)], [{ ok: true, hodnota: null }, { ok: true, hodnota: null }]);
   eq('cena: nula je platná cena', cenaZFormulare('0'), { ok: true, hodnota: 0 });
-  eq('cena: víc než haléře se zaokrouhlí na haléře', cenaZFormulare('4,999'), { ok: true, hodnota: 5 });
+  // Kolo 4 (N62): „4,999" může být 4999 i 4,999 — odmítne se (viz s4-opravy); zaokrouhlení hlídá jednoznačný zápis.
+  eq('cena: víc než haléře se zaokrouhlí na haléře', [cenaZFormulare('4,9951'), cenaZFormulare('0,999'), cenaZFormulare(4.999)], [{ ok: true, hodnota: 5 }, { ok: true, hodnota: 1 }, { ok: true, hodnota: 5 }]);
   eq('cena: písmena, záporné a víc oddělovačů jsou chyba, ne nula',
     ['abc', '-3', '1,2,3', '4 €', '1e9'].map(t => cenaZFormulare(t).ok), [false, false, false, false, false]);
   eq('cena: číslo z JSONu', [cenaZFormulare(4.99), cenaZFormulare(-1), cenaZFormulare(NaN)], [{ ok: true, hodnota: 4.99 }, { ok: false }, { ok: false }]);

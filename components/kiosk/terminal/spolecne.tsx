@@ -97,12 +97,40 @@ export function KratkaNabidka({ icon, text, akce, akceIcon, onAkce, onZavrit, za
 
 /**
  * N53: okno se po potvrzení zavře hned a druhé klepnutí z dvojitého klepnutí by propadlo na tlačítko pod ním
- * (Předúčet, dlaždice stolu). Plocha Terminálu proto na okamžik klepnutí nebere. Okna (portály) tím dotčená nejsou.
+ * (Předúčet, dlaždice stolu, na telefonu Zaplatit).
+ *
+ * Kolo 4: dřív plocha Terminálu 450 ms nebrala ŽÁDNÉ klepnutí — rychlá obsluha tak ztrácela první klepnutí
+ * po zavření okna, i když mířila jinam. Teď se pohltí jen to jedno klepnutí, které k zavření patří: další
+ * klepnutí prstem do `ms` na stejné místo (do 48 px od tlačítka, které okno zavřelo). Klepnutí jinam, klávesnice
+ * a všechno po lhůtě projde. Okna (portály) dotčená nejsou.
  */
+let posledniDotyk: { x: number; y: number; t: number } | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerup', e => { posledniDotyk = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+}
+export const DOSAH_DVOJKLEPNUTI = 48;
+/** Patří klepnutí `k` k dvojitému klepnutí, které zavřelo okno v bodě `zdroj`? (čistá funkce pro testy) */
+export function jeDruheKlepnuti(zdroj: { x: number; y: number } | null, k: { x: number; y: number; detail: number }, uplynulo: number, ms = 450): boolean {
+  if (!zdroj || uplynulo > ms) return false;
+  // detail 0 = klávesnice nebo program, ne prst.
+  if (k.detail === 0) return false;
+  return Math.hypot(k.x - zdroj.x, k.y - zdroj.y) <= DOSAH_DVOJKLEPNUTI;
+}
 export function ztlumKlepnuti(ms = 450): void {
   if (typeof document === 'undefined') return;
-  const el = document.querySelector<HTMLElement>('[data-terminal]');
-  if (!el) return;
-  el.style.pointerEvents = 'none';
-  window.setTimeout(() => { el.style.pointerEvents = ''; }, ms);
+  const ted = performance.now();
+  // Okno zavřela klávesnice (žádný čerstvý dotyk): není co pohlcovat.
+  const zdroj = posledniDotyk && ted - posledniDotyk.t < 1000 ? posledniDotyk : null;
+  if (!zdroj) return;
+  let casovac = 0;
+  const pohlt = (e: MouseEvent) => {
+    document.removeEventListener('click', pohlt, true);
+    window.clearTimeout(casovac);
+    if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
+    if (!jeDruheKlepnuti(zdroj, { x: e.clientX, y: e.clientY, detail: e.detail }, performance.now() - ted, ms)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('click', pohlt, true);
+  casovac = window.setTimeout(() => document.removeEventListener('click', pohlt, true), ms);
 }

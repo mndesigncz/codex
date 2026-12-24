@@ -1021,7 +1021,7 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
         <Stat label={t('Mzdy · {obdobi}', { obdobi: nazevDni(t, dni) })} value={money(mzdy?.celkem ?? 0)} note={mzdy && mzdy.bezSazby > 0 ? poznamkaMezd : undefined} />
       ) : (
         <StatRow>
-          <Stat label={t('Mzdové náklady')} value={money(mzdy?.celkem ?? 0)} note={poznamkaMezd} />
+          <Stat label={t('Mzdové náklady')} value={money(mzdy?.celkem ?? 0)} noteCela note={poznamkaMezd} />
           {podil && (
             <Stat label={t('Podíl na tržbách')}
               value={pct != null ? pct.toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) : '—'} unit={pct != null ? '%' : undefined}
@@ -1193,7 +1193,7 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
               <Stat label={t('Odpracováno')} value={hodinyText(sumHodin)} note={t('{n, plural, one {# směna} few {# směny} other {# směn}}', { n: radky.reduce((a, x) => a + x.pocet, 0) })} />
               {vidiMzdy && (
                 <Stat label={t('Mzdy')} value={money(mzdyCelkem)}
-                  note={poznamkaKMzdam(t, money, mzdy) ?? t('hodiny × sazba')} />
+                  noteCela note={poznamkaKMzdam(t, money, mzdy) ?? t('hodiny × sazba')} />
               )}
               {dyska && !dyska.skryto && (
                 <Stat label={t('Spropitné')} value={money(dyska.celkem)}
@@ -1235,7 +1235,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
           const radek = {
             lead: <Avatar emoji={r.avatar} size="sm" />,
             title: r.jmeno,
-            meta,
+            // N70: jako `detail` se řádek láme; jako `meta` se na telefonu řezal na „7 směn · spropitné 924 Kč · pré…".
+            detail: meta,
             value: hodinyMinuty(r.ms),
             valueMeta: r.planMs > 0 || sMzdou ? (
               <>
@@ -1847,7 +1848,7 @@ function VyplatniListina({ nahled }: WidgetProps) {
           <StatRow podleKarty>
             <Stat label={t('Odpracováno')} value={hodinyText(soucet.ms)} note={t('{n, plural, one {# směna} few {# směny} other {# směn}}', { n: soucet.pocet })} />
             {vidiMzdy && (
-              <Stat label={t('Mzdy')} value={money(suma(x => x.hruba))}
+              <Stat label={t('Mzdy')} value={money(suma(x => x.hruba))} noteCela
                 note={[soucet.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: soucet.bezSazby }) : null, soucet.priplatky > 0 ? t('vč. příplatků {castka}', { castka: money(soucet.priplatky) }) : null, suma(upravyUcinne) !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(suma(upravyUcinne), money) }) : null].filter(Boolean).join(' · ') || t('hodiny × sazba')} />
             )}
             {sDyskem && <Stat label={t('Spropitné')} value={money(Math.round(soucet.spropitne))} note={t('z uzávěrek')} />}

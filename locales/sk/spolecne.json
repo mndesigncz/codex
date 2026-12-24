@@ -371,5 +371,7 @@
   "Nejméně {n}.": "Najmenej {n}.",
   "Nejvýš {n}.": "Najviac {n}.",
   "Číslo po {n}.": "Číslo po {n}.",
-  "Jen celé číslo.": "Len celé číslo."
+  "Jen celé číslo.": "Len celé číslo.",
+  "„{co}“ jde číst dvojím způsobem. Napiš číslo bez oddělovače tisíců, třeba 1250,5.": "„{co}“ sa dá čítať dvoma spôsobmi. Napíš číslo bez oddeľovača tisícov, napríklad 1250,5.",
+  "Záporné číslo sem nepatří.": "Záporné číslo sem nepatrí."
 }

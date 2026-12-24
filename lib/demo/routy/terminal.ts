@@ -850,6 +850,9 @@ export const terminal: Obsluha = (p, k) => {
         // Jako server: odebrání nezaplacené položky stačí prodávat, důvod je volitelný.
         const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || 'Odebráno obsluhou';
         it.status = 'void'; it.voidReason = reason;
+      } else if (metoda === 'PATCH' && p.telo?.void === false) {
+        // „Vrátit zpět“ po odebrání (jako server): položka je zase na účtu.
+        it.status = 'active'; it.voidReason = null;
       } else if (metoda === 'PATCH') {
         if (zadaSchvaleni(p.telo ?? {}, 'sleva', p.telo?.discountPct)) return schvaleniChyba('sleva');
         if (p.telo?.qty !== undefined) {

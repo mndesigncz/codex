@@ -32,7 +32,7 @@ function PoleCastky({ id, value, onChange, symbol, disabled, max, ariaLabel, pla
   return (
     <div className="relative min-w-0">
       <PoleCisla id={id} min={0} max={max} step={1} value={value} disabled={disabled} aria-label={ariaLabel} placeholder={placeholder}
-        onChange={e => onChange(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-12" />
+        onChange={e => onChange(e.target.value)} className="tabular-nums pr-12" />
       <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
     </div>
   );

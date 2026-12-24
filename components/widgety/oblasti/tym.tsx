@@ -25,7 +25,7 @@ import { fmtDatum } from '@/lib/i18n/format';
 import type { Jazyk } from '@/lib/i18n/config';
 import { apiMessage, okJson } from '@/lib/api';
 import { bezSazby, cekajiciPozvanky, hodinyMinuty, roleSPocty, type ClenTymu, type Pozvanka } from '@/lib/dochazkaPrehled';
-import { Avatar, Button, Chip, Field, Input, ListRow, Modal, Sloupec, Stat, StatRow, Well } from '../../ui';
+import { Avatar, Button, Chip, Field, Input, ListRow, Modal, PoleCisla, Sloupec, Stat, StatRow, Well } from '../../ui';
 import { useOpravneni } from '../../role/useOpravneni';
 import { nazevRoleVJazyce } from '@/lib/roleNazev';
 import { usePersonProfile } from '../../employer/ProfileLinkProvider';
@@ -332,7 +332,7 @@ function OknoSazby({ clen, onZavrit }: { clen: ClenTymu; onZavrit: () => void })
         <Button variant="primary" loading={pise} onClick={uloz}>{t('Uložit sazbu')}</Button>
       </>}>
       <Field id={idPole} label={t('Hodinová sazba ({symbol}/h)', { symbol })} hint={t('Použije se pro mzdy v Docházce, Financích i uzávěrkách.')} error={chyba}>
-        <Input id={idPole} inputMode="numeric" value={sazba} autoFocus onChange={e => setSazba(e.target.value.replace(/\D/g, ''))}
+        <PoleCisla id={idPole} min={0} value={sazba} autoFocus onChange={e => setSazba(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') void uloz(); }} />
       </Field>
     </Modal>,

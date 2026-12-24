@@ -243,10 +243,12 @@ for (const w of [1280, 390]) {
   const radek = await widgetLi(p, 'nastroj').locator('ul.list button.list-row').first().evaluate(b => {
     const posadka = [...b.querySelectorAll('span')].find(x => x.textContent?.startsWith('Směna:') && x.className.includes('line-clamp'));
     const cislo = b.querySelector('.list-value')?.getBoundingClientRect();
-    const chip = b.querySelector('.list-tail .chip')?.getBoundingClientRect();
+    // Kolo 4 (N67): rozdíl kasy je na telefonu malé barevné číslo pod tržbou (dřív chip v ocasu řádku) — tvrzení
+    // zůstává: je v řádku a stojí POD tržbou. Posádka dál celá, v prvku s „Směna:".
+    const chip = (b.querySelector('.list-tail .chip') ?? b.querySelector('.list-value [data-rozdil-kasy]'))?.getBoundingClientRect();
     const rr = b.getBoundingClientRect(), pr = parseFloat(getComputedStyle(b).paddingRight);
     return { posadka: !!posadka && posadka.scrollWidth <= posadka.clientWidth + 1 && posadka.scrollHeight <= posadka.clientHeight + 1,
-      cislo: !!cislo, vpravo: !!cislo && Math.abs(cislo.right - (rr.right - pr - 28)) <= 2, rozdilPod: !!cislo && !!chip && chip.top >= cislo.bottom - 1 };
+      cislo: !!cislo, vpravo: !!cislo && Math.abs(cislo.right - (rr.right - pr - 28)) <= 2, rozdilPod: !!cislo && !!chip && chip.top >= (b.querySelector('.list-value > span')?.getBoundingClientRect().bottom ?? cislo.bottom) - 1 && chip.right <= cislo.right + 1 };
   });
   tvrdi('T1 (V04): řádek uzávěrky — posádka celá, tržba jako číslo vpravo na R a rozdíl kasy pod ní', radek.posadka && radek.cislo && radek.vpravo && radek.rozdilPod, JSON.stringify(radek));
   await p.locator('[data-plocha]').getByRole('button', { name: 'Další akce' }).first().click();
