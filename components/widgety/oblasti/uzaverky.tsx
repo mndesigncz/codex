@@ -307,6 +307,8 @@ function Chybejici({ velikost, nastaveni, nahled }: WidgetProps<{ dnes?: boolean
   });
   const dnes = pragueToday();
   const { dny, dnes: dnesni } = useMemo(() => chybejiciDny(data.data ?? {}, dnes, nastaveni.dnes === true), [data.data, dnes, nastaveni.dnes]);
+  // Kolo 2 štafety: když nic nechybí, je to dobrá zpráva na jeden řádek — ne rozevřená karta nad seznamem.
+  useVyrizeno(ok && data.data != null && !data.error && dny.length === 0 && !dnesni, t('Za posledních 30 dní nic nechybí'));
 
   if (!ok && !ceka) return <Widget prazdno={null} />;
 

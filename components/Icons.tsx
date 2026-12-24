@@ -159,6 +159,8 @@ const paths: Record<string, React.ReactNode> = {
   chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronUp: <path d="m6 15 6-6 6 6" />,
   chevronLeft: <path d="m15 6-6 6 6 6" />,
+  // Mazání znaku na číselné klávesnici (⌫) — ne šipka zpět (N31).
+  backspace: (<><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z" /><path d="m12 9.5 5 5m0-5-5 5" /></>),
   // „Odkaz dál" a krok vpřed. Dřív se kreslil `chevron` otočený o −90°, jenže
   // otočení nese každé místo zvlášť a `iconAfter` u tlačítka otočit nejde —
   // proto zelené „Sklad →" s šipkou v textu.

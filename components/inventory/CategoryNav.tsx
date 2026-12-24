@@ -51,7 +51,7 @@ export default function CategoryNav<T extends CategoryNode>({
       // v4: všechny pilulky pásu 36 (filter-pill) — dřív „Vše" a cesta 28 vedle kategorií 36 (audit V19).
       // Posuvný pás: bez posuvníku, s vyblednutým pravým okrajem, dokud je co
       // posouvat (at-end ho vypne), a se zarážkou na hraně pilulky.
-      <div onScroll={e => { const el = e.currentTarget; el.classList.toggle('at-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); }}
+      <div data-posuvny-pas onScroll={e => { const el = e.currentTarget; el.classList.toggle('at-end', el.scrollLeft + el.clientWidth >= el.scrollWidth - 2); }}
         className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain snap-x snap-proximity scrollbar-none scroll-fade-x -mx-1 px-1 py-0.5">
         <button type="button" onClick={() => onNavigate(null)}
           className={`filter-pill tap-target-sm shrink-0 ${

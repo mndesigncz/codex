@@ -31,7 +31,7 @@ import { pozadujTarif } from '@/lib/tarifServer';
 import {
   otevriUcet, pridejPolozku, upravPolozku, upravUcet, presunNaUcet, rozdelPolozku, zaplatUcet, zapisPohyb, jeUuid, type Ref,
 } from '@/lib/terminalUctyDb';
-import { odesliUcet } from '@/lib/terminalBony';
+import { odesliUcet, odesliPredPlatbou } from '@/lib/terminalBony';
 import { smiUpravitMenu, teloJson, kdoJedna, terminalZapnuty } from '@/lib/terminalRoute';
 import { rozpocetDavky } from '@/lib/terminalPravidla';
 
@@ -125,6 +125,8 @@ export async function POST(req: Request) {
         }
         case 'bill.pay': {
           if (!ucet) { r = { ok: false, status: 404, error: 'Účet nenalezen.' }; break; }
+          // N18: i platba z fronty (offline) nejdřív pošle neodeslané položky na stanice.
+          await odesliPredPlatbou(c.teamId, user, ucet);
           r = await zaplatUcet(c.teamId, user, ucet, o);
           if (r.ok) { out.duplicate = r.alreadyPaid; out.billId = r.bill.id; out.number = r.bill.number; out.receiptUrl = r.receiptUrl; out.change = r.change; out.eet = r.eet; }
           break;

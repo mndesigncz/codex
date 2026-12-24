@@ -184,8 +184,8 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
             </div>
           </section>
 
-          <div role="radiogroup" aria-label={t('Způsob platby')} className="grid gap-2 grid-cols-[repeat(var(--sloupce),minmax(0,1fr))] max-sm:grid-cols-[repeat(var(--sloupce-tel),minmax(0,1fr))]"
-            style={{ '--sloupce': Math.max(2, metody.length), '--sloupce-tel': metody.length === 3 || metody.length > 4 ? 3 : 2 } as React.CSSProperties}>
+          <div role="radiogroup" aria-label={t('Způsob platby')} className={`grid gap-2 grid-cols-[repeat(var(--sloupce),minmax(0,1fr))] ${metody.length === 3 || metody.length > 4 ? 'max-sm:mrizka-tri' : 'max-sm:grid-cols-2'}`}
+            style={{ '--sloupce': Math.max(2, metody.length) } as React.CSSProperties}>
             {metody.map(m => (
               <button key={m.key} type="button" role="radio" aria-checked={metoda === m.key} onClick={() => zmenMetodu(m.key)}
                 className={`min-h-[88px] max-sm:min-h-[52px] rounded-[var(--r-md)] px-2 max-sm:px-1.5 py-3 max-sm:py-1.5 max-sm:text-[15px] max-[359px]:text-[14px] flex flex-col max-sm:flex-row items-center justify-center gap-1.5 font-semibold text-center transition active:scale-[0.97] ${metoda === m.key ? 'seg-on' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
@@ -198,7 +198,7 @@ export default function PlatbaObrazovka({ snap, by, store, uid, onZpet, onZaplac
           {metoda === 'cash' && (
             <section aria-label={t('Přijato od hosta')} className="space-y-2">
               <p className="t-label">{t('Přijato od hosta')}</p>
-              <div className="grid gap-2 grid-cols-3 min-[1000px]:grid-cols-6">
+              <div className="grid gap-2 max-[999px]:mrizka-tri min-[1000px]:grid-cols-6">
                 <BankovkaTlacitko vybrano={prijatoText == null && cil !== 'prijato'} onClick={() => { setPrijatoText(null); setCil('castka'); }}>{t('Přesně')}</BankovkaTlacitko>
                 {bankovky.map(b => (
                   <BankovkaTlacitko key={b} vybrano={prijato === b && cil !== 'prijato'} onClick={() => { setPrijatoText(String(b)); setCil('castka'); }}>{price(b)}</BankovkaTlacitko>
@@ -349,7 +349,7 @@ function Klavesy({ klavesy, onKlic, className = '', klavesa }: { klavesy: string
       {klavesy.map(k => (
         <button key={k} type="button" onClick={() => onKlic(k)} aria-label={k === '<' ? t('Smazat znak') : k === 'C' ? t('Vymazat') : k}
           className={`${klavesa} rounded-[var(--r-md)] text-2xl font-semibold tabular-nums transition active:scale-95 ${k === 'C' || k === '<' ? 'bg-black/[0.06] hover:bg-black/[0.09]' : 'bg-[var(--surface)] border border-[var(--surface-line)] hover:bg-black/[0.03]'}`}>
-          {k === '<' ? <Icon name="chevronLeft" size={22} className="mx-auto" /> : k}
+          {k === '<' ? <Icon name="backspace" size={24} className="mx-auto" /> : k}
         </button>
       ))}
     </div>

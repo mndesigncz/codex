@@ -72,9 +72,10 @@ const doporucene = (galerie) => galerie.evaluate(el => {
   // Na počítači leží nástroj pod widgety mimo obrazovku; dřív se lišta
   // sbalila hned bez posunu, protože „nevidím" se bralo jako „přilepeno".
   await p.waitForTimeout(600);
-  tvrdi('V1: bez posunu se kompaktní lišta neukáže a plná lišta má mřížku kategorií',
+  // Kolo 2 štafety: kategorie jsou i v plné liště pás pilulek (dřív mřížka dlaždic ve dvou řadách se zkrácenými názvy).
+  tvrdi('V1: bez posunu se kompaktní lišta neukáže a plná lišta má pás kategorií',
     await p.locator('[data-plocha] li[data-widget="nastroj"] .sticky > div').count() === 0
-    && await p.locator('[data-plocha] li[data-widget="nastroj"] .grid button').count() > 0);
+    && await p.locator('[data-plocha] li[data-widget="nastroj"] [data-posuvny-pas] button').count() > 0);
   const h = await h1(p);
   tvrdi('V1: právě jeden viditelný h1 a je první nadpis plochy', h.pocet === 1 && h.prvniJeH1, JSON.stringify(h));
   tvrdi('V1: h1 = „Sklad"', h.text === 'Sklad', h.text);

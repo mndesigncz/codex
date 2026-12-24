@@ -203,6 +203,11 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
     setZprava(t('Úkol je zadaný.'));
   };
 
+  // „Další volby“ formuláře: sbalené, dokud v nich není nic nastavené (úprava úkolu s opakováním je otevře sama).
+  const [dalsiVolby, setDalsiVolby] = useState(false);
+  const seznamBodu = useRef<HTMLDivElement>(null);
+  /** Kurzor do bodu kontrolního seznamu, až ho React vykreslí (N10: „Přidat bod“ dřív kurzor nepřesunul). */
+  const zamerBod = (i: number) => window.setTimeout(() => seznamBodu.current?.querySelector<HTMLInputElement>(`input[data-bod="${i}"]`)?.focus(), 30);
   const closeForm = () => { setShowForm(false); setEditingId(null); setEditingSeries(false); setForm(emptyForm()); setError(''); setCastecne(null); setBodyRezim(null); setPrepocitat(false); };
   // Výchozí body za úkol podniku — jen pro toho, kdo body u úkolu nastavuje (vedení).
   useEffect(() => {
@@ -216,6 +221,7 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
   const openNew = (dueDate = '') => {
     setEditingId(null); setEditingSeries(false);
     setForm({ ...emptyForm(), dueDate, assignedTo: zadava ? '' : String(ja ?? '') });
+    setDalsiVolby(false);
     setShowForm(true); setError(''); setCastecne(null);
   };
   /** Zakládá se úkol a smí se zadat komukoli → výběr víc lidí (pás pilulek nebo seznam se zaškrtáváním). */
@@ -250,6 +256,7 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
       requirePhoto: uk.requirePhoto === true,
     });
     setBodyRezim(uk.bodyRezim ?? null); setPrepocitat(false);
+    setDalsiVolby(!!(uk.description || uk.recurrence || uk.requireBeforeClosing || uk.requirePhoto || uk.bodyRezim || (uk.priority && uk.priority !== emptyForm().priority)));
     setShowForm(true); setError(''); setCastecne(null);
   };
 
@@ -457,12 +464,14 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
         <span className="shrink-0 pt-0.5">
           <Zaskrtnuti hotovo={done} nazev={uk.title} zamceno={!smiSplnit(uk)} ceka={false} onClick={() => completeTask(uk, !done)} />
         </span>
-        <div className={`min-w-0 flex-1 ${inactive ? 'opacity-60' : ''}`}>
+        {/* N23: budoucí úkol býval celý na 60 % (jméno a termín 2,5 : 1, vypadal vypnutě). Teď je plně čitelný
+            a „ještě neplatí“ říká jen lehčí řez názvu — skupinu „Tento týden“ pojmenuje nadpis sekce. */}
+        <div className="min-w-0 flex-1">
           <p className="flex items-start gap-1.5">
             <span className={`mt-[7px] w-2 h-2 rounded-full shrink-0 ${prioDot(uk.priority)}`} aria-hidden />
             <span className="sr-only">{t('Priorita {uroven}.', { uroven: prioritaText(t)[uk.priority] ?? t('střední') })}</span>
             <button type="button" onClick={() => setDetailId(uk.id)} aria-haspopup="dialog" title={t('Otevřít detail úkolu')}
-              className={`min-w-0 text-left font-medium text-[15px] leading-snug line-clamp-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8F542] rounded ${done ? 'text-black/45' : 'text-[#16181A]'}`}>{uk.title}</button>
+              className={`min-w-0 text-left font-medium text-[15px] leading-snug line-clamp-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8F542] rounded ${done ? 'text-black/45' : 'text-[#16181A]'} ${inactive ? '!font-normal' : ''}`}>{uk.title}</button>
           </p>
           {uk.description && <p className="text-[13px] text-black/55 mt-0.5 line-clamp-1 text-pretty">{uk.description}</p>}
           <div className="text-[13px] text-black/55 mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -518,6 +527,14 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
   const idForm = useId();
   const fid = (k: string) => `${idForm}-${k}`;
 
+  const souhrnVoleb = [
+    form.description.trim() ? t('popis') : null,
+    priority(t).find(x => x.id === form.priority)?.label ?? null,
+    form.recurrence ? moznostiOpakovani.find(o => o.value === form.recurrence)?.label ?? null : t('bez opakování'),
+    form.requireBeforeClosing ? t('před uzávěrkou') : null,
+    form.requirePhoto ? t('s fotkou') : null,
+  ].filter(Boolean).join(' · ');
+
   const nastroj = (
     <div className="space-y-6">
       {/* v3: rychlé přidání, hledání a „Filtry" v jedné řadě (dřív čtyři řady nad prvním úkolem:
@@ -539,25 +556,21 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
           vlevo={view === 'list' && !showForm ? <RychlePridani dnes={today} onPridat={rychle} kratce /> : undefined} />
       )}
 
-      {showForm && (
-        <Card as="form" pad="lg" onSubmit={save} className="space-y-4" aria-labelledby={fid('nadpis')}>
-          <h2 id={fid('nadpis')} className="t-section">{editingId ? t('Upravit úkol') : t('Nový úkol')}</h2>
+      {/* Kolo 2 štafety (vzhled 7): formulář úkolu je OKNO (na telefonu list zdola), ne karta uvnitř seznamu —
+          ta seznam natáhla na několik obrazovek a rozepsaná úprava mizela při přechodu jinam (N11: okno se
+          před zavřením zeptá). Nahoře to, co se vyplňuje vždy (název, kdo, termín, body seznamu), méně časté
+          volby jsou sbalené v „Další volby“ se souhrnem toho, co je nastavené. */}
+      <Modal open={showForm} onClose={closeForm} size="lg"
+        title={editingId ? t('Upravit úkol') : t('Nový úkol')}
+        footer={<>
+          <Button variant="secondary" onClick={closeForm}>{t('Zrušit')}</Button>
+          <Button type="submit" form={fid('form')} variant="primary" icon="check" loading={saving}>{editingId ? t('Uložit změny') : t('Vytvořit úkol')}</Button>
+        </>}>
+        <form id={fid('form')} onSubmit={save} className="space-y-4">
           <DraftNote koncept={koncept} co="rozepsaný úkol" />{/* i18n-ok: druh konceptu je identifikátor, větu překládá DraftNote */}
           <Field id={fid('nazev')} label={t('Název úkolu')}>
             <Input id={fid('nazev')} value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder={t('Např. Umýt okna')} autoFocus maxLength={200} />
           </Field>
-          <Field id={fid('popis')} label={t('Popis')} hint={t('Nepovinné.')}>
-            <Textarea id={fid('popis')} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} />
-          </Field>
-          {/* Kolo 11: úkol, který nikomu nezadáváš — kdo chce, vezme si ho a dostane body (okno úkolu za body s názvem). */}
-          {smiZaBody && !editingId && (
-            <ul className="list" data-volba-za-body>
-              <SwitchRow title={<span className="inline-flex items-center gap-1.5"><Icon name="tag" size={15} className="shrink-0 text-black/55" />{t('Volitelný — kdo chce, za body')}</span>}
-                hint={t('Nikomu se nezadá: lidé si ho vezmou sami („Beru si") a za splnění dostanou body. Opakování a kolik lidí nastavíš v dalším kroku.')}
-                checked={!!zaBodyOkno?.zFormulare}
-                onChange={v => setZaBodyOkno(v ? { nazev: form.title, popis: form.description, zFormulare: true } : null)} />
-            </ul>
-          )}
           {vyberVic ? (
             // Kolo 7: jeden úkol víc lidem. „Kdokoli" je výlučná; lidi se zapínají a vypínají.
             // Do deseti lidí pás pilulek (na telefonu jede do strany uvnitř sebe), nad deset
@@ -626,6 +639,39 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
               {sUzlem(t('Jde o opakovaný úkol. Název, popis a priorita se změní u všech výskytů. Změna termínu, opakování, přiřazení nebo kroků {tucne} — hotové a minulé zůstanou beze změny.', { tucne: VLOZ }), <strong>{t('přepíše všechny budoucí výskyty')}</strong>)}
             </p>
           )}
+          <fieldset className="min-w-0">
+            <legend className="field-label">{t('Kontrolní seznam')} <span className="text-black/45 font-normal">{t('— nepovinné')}</span></legend>
+            <div className="space-y-2" ref={seznamBodu}>
+              {form.checklist.map((it, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  {/* N10: Enter v bodu založí další bod (dřív odeslal a zavřel celý úkol); Backspace v prázdném bodu ho odebere. */}
+                  <Input value={it.text} onChange={e => setChecklistLine(i, e.target.value)} aria-label={t('Bod {n}', { n: i + 1 })} placeholder={t('Bod {n}', { n: i + 1 })} maxLength={300}
+                    enterKeyHint="next" data-bod={i}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (it.text.trim()) { insertChecklistLine(i); zamerBod(i + 1); } }
+                      else if (e.key === 'Backspace' && it.text === '' && form.checklist.length > 0) { e.preventDefault(); removeChecklistLine(i); zamerBod(Math.max(0, i - 1)); }
+                    }} />
+                  <Button variant="ghost" size="sm" iconOnly icon="plus" aria-label={t('Vložit bod za bod {n}', { n: i + 1 })} onClick={() => { insertChecklistLine(i); zamerBod(i + 1); }} />
+                  <Button variant="ghost" size="sm" iconOnly icon="minus" aria-label={t('Odebrat bod {n}', { n: i + 1 })} onClick={() => removeChecklistLine(i)} />
+                </div>
+              ))}
+              <Button variant="secondary" size="sm" icon="plus" onClick={() => { addChecklistLine(); zamerBod(form.checklist.length); }}>{t('Přidat bod')}</Button>
+            </div>
+          </fieldset>
+
+          <section className="space-y-4" aria-labelledby={fid('dalsi-l')}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button type="button" variant="ghost" size="sm" iconAfter="chevron" aria-expanded={dalsiVolby} aria-controls={fid('dalsi')}
+                className={`-ml-2 ${dalsiVolby ? '[&_svg]:rotate-180' : ''}`} onClick={() => setDalsiVolby(d => !d)}>
+                <span id={fid('dalsi-l')}>{t('Další volby')}</span>
+              </Button>
+              {!dalsiVolby && <p className="t-meta min-w-0 flex-1 truncate">{souhrnVoleb}</p>}
+            </div>
+            {dalsiVolby && (
+              <div id={fid('dalsi')} className="space-y-4">
+          <Field id={fid('popis')} label={t('Popis')} hint={t('Nepovinné.')}>
+            <Textarea id={fid('popis')} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} />
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="min-w-0">
               <p className="field-label" id={fid('prio')}>{t('Priorita')}</p>
@@ -650,6 +696,15 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
             </ul>
           )}
 
+          {/* Kolo 11: úkol, který nikomu nezadáváš — kdo chce, vezme si ho a dostane body (okno úkolu za body s názvem). */}
+          {smiZaBody && !editingId && (
+            <ul className="list" data-volba-za-body>
+              <SwitchRow title={<span className="inline-flex items-center gap-1.5"><Icon name="tag" size={15} className="shrink-0 text-black/55" />{t('Volitelný — kdo chce, za body')}</span>}
+                hint={t('Nikomu se nezadá: lidé si ho vezmou sami („Beru si") a za splnění dostanou body. Opakování a kolik lidí nastavíš v dalším kroku.')}
+                checked={!!zaBodyOkno?.zFormulare}
+                onChange={v => setZaBodyOkno(v ? { nazev: form.title, popis: form.description, zFormulare: true } : null)} />
+            </ul>
+          )}
           {/* Kolo 91: body za úkol — vlastní počet bodů, u checklistu i způsob počítání. */}
           {zadava && (
             <div data-body-ukolu>
@@ -662,28 +717,14 @@ export default function TaskManager({ user }: { user: { id?: string | number } }
             </div>
           )}
 
-          <fieldset className="min-w-0">
-            <legend className="field-label">{t('Kontrolní seznam')} <span className="text-black/45 font-normal">{t('— nepovinné')}</span></legend>
-            <div className="space-y-2">
-              {form.checklist.map((it, i) => (
-                <div key={i} className="flex items-center gap-1.5">
-                  <Input value={it.text} onChange={e => setChecklistLine(i, e.target.value)} aria-label={t('Bod {n}', { n: i + 1 })} placeholder={t('Bod {n}', { n: i + 1 })} maxLength={300} />
-                  <Button variant="ghost" size="sm" iconOnly icon="plus" aria-label={t('Vložit bod za bod {n}', { n: i + 1 })} onClick={() => insertChecklistLine(i)} />
-                  <Button variant="ghost" size="sm" iconOnly icon="minus" aria-label={t('Odebrat bod {n}', { n: i + 1 })} onClick={() => removeChecklistLine(i)} />
-                </div>
-              ))}
-              <Button variant="secondary" size="sm" icon="plus" onClick={addChecklistLine}>{t('Přidat bod')}</Button>
-            </div>
-          </fieldset>
+              </div>
+            )}
+          </section>
 
           {error && <p className="note note-danger text-sm" role="alert">{error}</p>}
           {castecne && <p className="note note-wait text-sm" role="alert">{castecne}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary" loading={saving}>{editingId ? t('Uložit změny') : t('Vytvořit úkol')}</Button>
-            <Button variant="secondary" onClick={closeForm}>{t('Zrušit')}</Button>
-          </div>
-        </Card>
-      )}
+        </form>
+      </Modal>
 
       <OknoNahledu open={nahledPrepoctu.open} nahled={nahledPrepoctu.data} chyba={nahledPrepoctu.chyba} ukladam={saving}
         onPotvrdit={() => void dokonciPrepocet()} onZrusit={() => setNahledPrepoctu({ open: false, data: null, chyba: null })} />

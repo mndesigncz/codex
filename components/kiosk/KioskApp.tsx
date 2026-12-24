@@ -266,7 +266,7 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
 
   return (
     <NavigaceKontext.Provider value={navigaceWidgetu}>
-    <div className={`kiosk-surface flex flex-col ${cela ? 'terminal-cela h-[calc(100dvh-var(--obal-top,0px))] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : mobile ? 'min-h-[calc(100dvh-var(--obal-top,0px))] px-4 pt-3 sm:p-8' : 'min-h-[100dvh] p-5 sm:p-8'}`}>
+    <div className={`kiosk-surface flex flex-col ${cela ? 'terminal-cela h-[calc(100dvh-var(--obal-top,0px))] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]' : mobile ? 'min-h-[calc(100dvh-var(--obal-top,0px))] px-4 pt-3 sm:p-8' : 'min-h-[100dvh] p-5 sm:p-8 md:pr-20'}`}>
       {/* Záložky bez plochy nemají viditelný nadpis — identitu nese jméno
           a hodiny v hlavičce tabletu. Pro odečítač obrazovky ale obrazovka
           jméno mít musí. Směna má vlastní h1 v hlavičce plochy, tam by
@@ -320,7 +320,11 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
           náznaku, že tam ještě něco je. U baru se nehledá posuvník. */}
       {/* Na telefonu (pod sm) jeden posuvný řádek: sedm šedých pilulek by se zalomilo do čtyř
           řad nad obsahem. Tablet zalamuje do mřížky dál. */}
-      {!mobile && !cela && <nav className="mt-5 flex gap-1.5 sm:flex-wrap overflow-x-auto sm:overflow-x-visible scrollbar-none -mx-1 px-1">
+      {/* Kolo 2 štafety (vzhled 5, N19): na tabletu na šířku (od 1024) je navigace JEDNA řada — osm pilulek se
+          zalamovalo na 7 + 1 a „Návody" natažené přes celou druhou řadu vypadaly jako chyba. Užší tablet (768)
+          má mřížku dvou stejných řad (4 + 4), ne zbytek na vlastním řádku. */}
+      {!mobile && !cela && <nav style={{ '--sl': viditelne.length > 5 ? Math.ceil(viditelne.length / 2) : Math.max(1, viditelne.length) } as React.CSSProperties}
+        className="mt-5 flex gap-1.5 lg:max-xl:gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 sm:grid sm:overflow-x-visible sm:grid-cols-[repeat(var(--sl),minmax(0,1fr))] lg:flex lg:flex-nowrap">
         {viditelne.map(t => (
           // aria-current: odečítač musí říct, na které obrazovce obsluha je —
           // třída seg-on je jen pro oko (v tmavém režimu ji odliší světlý okraj v globals.css).
@@ -328,11 +332,12 @@ function KioskShell({ user, mobile, smiProdavat }: { user: KioskUser; mobile?: b
             aria-current={tab === t.id ? 'page' : undefined}
             // v4 (P2, P11): na tabletu záložky rostou rovným dílem a vyplní řadu L→R — dřív se
             // poslední („Návody") zalomila sama na další řádek k levému okraji.
-            className={`inline-flex items-center justify-center gap-2 px-5 sm:px-3.5 sm:flex-1 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 min-h-[48px] transition active:scale-[0.97] ${
+            className={`inline-flex items-center justify-center gap-2 sm:gap-1.5 px-5 sm:px-2 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 sm:shrink sm:min-w-0 lg:flex-auto min-h-[48px] transition active:scale-[0.97] ${
+              viditelne.length > 5 && viditelne.length % 2 === 1 ? 'sm:max-lg:last:col-span-2' : ''} ${
               tab === t.id ? 'seg-on' : 'btn-secondary'
             }`}>
             <Icon key={tab === t.id ? 'on' : 'off'} name={t.icon} size={17}
-              className="i-lead" motion={tab === t.id ? 'pop' : undefined} /> {nazevZalozky(t.id)}
+              className="i-lead shrink-0" motion={tab === t.id ? 'pop' : undefined} /> <span className="min-w-0 truncate">{nazevZalozky(t.id)}</span>
             {/* Jeden odznak jako v doku a na zvonku (DP §3.20): inkoust
                 s limetkovým číslem, ne ručně limetková pilulka. Na vybrané
                 (inkoustové) záložce odliší odznak prstenec plochy. Úkoly a

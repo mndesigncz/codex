@@ -1,5 +1,5 @@
 // Kolo 82 — Sklad „na první dobrou": jednotky u každého čísla, formulář položky
-// (co to je → v čem to počítáš → kolik je teď → Další nastavení), inventura jako
+// (co to je → v čem to počítáš → kolik je teď → Další údaje; kolo 2 štafety: sekce „Co to je“ nemá nadpis, začíná polem Název), inventura jako
 // počítací list (velké pole s jednotkou, ±, „Sedí", filtr kategorií, souhrn v Kč
 // před zapsáním), zápis stavu zaměstnance s jednotkou v poli, záložky
 // Sklad › Položky / Receptury z kasy / Inventura oběma směry, proklik z receptury
@@ -79,6 +79,8 @@ const preteceni = (p) => p.evaluate(() => {
 const sufix = (loc) => loc.evaluate(el => el.parentElement?.querySelector('span[aria-hidden]')?.textContent?.trim() ?? '');
 const otevriMenuPolozky = async (p, nazev) => {
   const radek = widgetLi(p, 'nastroj').getByRole('button', { name: new RegExp(`Další akce: ${nazev}`) }).first();
+  // Kolo 2 štafety: na telefonu je položka jeden řádek a ovládání (±, Upravit, „···") se ukáže až po klepnutí na něj.
+  if (!(await radek.count())) await widgetLi(p, 'nastroj').locator('li[data-polozka]').filter({ hasText: nazev }).first().locator('.list-row, [role=button], button').first().click();
   await radek.scrollIntoViewIfNeeded();
   await radek.click();
   await p.getByRole('menuitem', { name: 'Upravit položku' }).click();
@@ -103,8 +105,8 @@ const otevriMenuPolozky = async (p, nazev) => {
   const okno = p.getByRole('dialog', { name: 'Upravit položku' });
   tvrdi('F1: okno Upravit položku', await dokud(() => okno.isVisible(), 3000));
   const text = await okno.innerText();
-  const poradi = ['Co to je', 'V čem to počítáš', 'Kolik je teď', 'Další nastavení'].map(s => text.toUpperCase().indexOf(s.toUpperCase()));
-  tvrdi('F1: pořadí sekcí — Co to je → V čem to počítáš → Kolik je teď → Další nastavení', poradi.every((x, i) => x >= 0 && (i === 0 || x > poradi[i - 1])), JSON.stringify(poradi));
+  const poradi = ['Název', 'V čem to počítáš', 'Kolik je teď', 'Další údaje'].map(s => text.toUpperCase().indexOf(s.toUpperCase()));
+  tvrdi('F1: pořadí sekcí — Název → V čem to počítáš → Kolik je teď → Další údaje', poradi.every((x, i) => x >= 0 && (i === 0 || x > poradi[i - 1])), JSON.stringify(poradi));
   tvrdi('F1: jednotka „lahev" je vlastní — pilulka Jiná… je zvolená a pole Vlastní jednotka ji nese',
     await okno.getByRole('button', { name: 'Jiná…' }).getAttribute('aria-pressed') === 'true' && await okno.getByLabel('Vlastní jednotka').inputValue() === 'lahev');
   tvrdi('F1: „1 lahev obsahuje" 0,7 l — velikost s českou čárkou a jednotka obsahu', await okno.getByLabel('1 lahev obsahuje').inputValue() === '0,7'
@@ -117,10 +119,10 @@ const otevriMenuPolozky = async (p, nazev) => {
   tvrdi('F1: přepočet 3 × 0,7 l + 0,35 l = 2,45 l celkem', text.includes('3 × 0,7 l + 0,35 l = 2,45 l celkem'));
   await okno.getByRole('button', { name: 'Přidat — Gin London Dry' }).click();
   tvrdi('F1: ± u množství: po + je 4 lahve a přepočet 3,15 l', await zavrene.inputValue() === '4' && (await okno.innerText()).includes('4 × 0,7 l + 0,35 l = 3,15 l celkem'));
-  const dalsi = okno.getByRole('button', { name: 'Další nastavení' });
-  tvrdi('F1: Další nastavení je sbalené se souhrnem (hlídání od 2 lahev · cena 420 Kč · Makro)', await dalsi.getAttribute('aria-expanded') === 'false'
+  const dalsi = okno.getByRole('button', { name: 'Další údaje' });
+  tvrdi('F1: Další údaje je sbalené se souhrnem (hlídání od 2 lahev · cena 420 Kč · Makro)', await dalsi.getAttribute('aria-expanded') === 'false'
     && text.includes('hlídání od 2 lahev') && text.includes('cena 420 Kč') && text.includes('Makro'));
-  tvrdi('F1: sbalené Další nastavení neukazuje prahy ani kasu', await okno.getByLabel('Upozornit při').count() === 0 && !text.includes('Používá se v kase'));
+  tvrdi('F1: sbalené Další údaje neukazuje prahy ani kasu', await okno.getByLabel('Upozornit při').count() === 0 && !text.includes('Používá se v kase'));
   await dalsi.click();
   await p.waitForTimeout(300);
   const min = okno.getByLabel('Upozornit při');
@@ -297,7 +299,7 @@ for (const w of [320, 390, 1280]) for (const jednotka of ['l', 'balení', 'přep
   await otevrit.click();
   tvrdi('R1: …otevře Sklad s úpravou té položky (Mléko plnotučné) a rozbaleným Dalším nastavením', await dokud(() => p.getByRole('dialog', { name: 'Upravit položku' }).isVisible(), 5000)
     && (await p.getByRole('dialog', { name: 'Upravit položku' }).innerText()).includes('Mléko plnotučné')
-    && await p.getByRole('dialog', { name: 'Upravit položku' }).getByRole('button', { name: 'Další nastavení' }).getAttribute('aria-expanded') === 'true');
+    && await p.getByRole('dialog', { name: 'Upravit položku' }).getByRole('button', { name: 'Další údaje' }).getAttribute('aria-expanded') === 'true');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(300);
   await p.locator('[data-sklad-zalozky]').first().getByRole('tab', { name: 'Receptury z kasy' }).click();
@@ -316,7 +318,7 @@ for (const w of [320, 390]) {
   tvrdi(`P${w}: Sklad bez přetečení`, (await preteceni(p)).length === 0, (await preteceni(p)).join(' | '));
   await otevriMenuPolozky(p, 'Gin');
   await dokud(() => p.getByRole('dialog', { name: 'Upravit položku' }).isVisible(), 3000);
-  await p.getByRole('dialog', { name: 'Upravit položku' }).getByRole('button', { name: 'Další nastavení' }).click();
+  await p.getByRole('dialog', { name: 'Upravit položku' }).getByRole('button', { name: 'Další údaje' }).click();
   await p.waitForTimeout(300);
   tvrdi(`P${w}: okno položky s rozbaleným Dalším nastavením bez přetečení`, (await preteceni(p)).length === 0, (await preteceni(p)).join(' | '));
   if (w === 320) await p.screenshot({ path: OUT + 'k82-polozka-320.png' });

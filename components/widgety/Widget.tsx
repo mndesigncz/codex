@@ -17,7 +17,6 @@
 import React, { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import { Button, Card, ErrorState, Menu, MenuPanel, Modal, Skeleton, type MenuItem } from '../ui';
-import { StavovaKarta } from '../ui/StavovaKarta';
 import { PrazdnoVlevo } from '../ui/EmptyState';
 import type { LoadState } from '../ui/useLoad';
 import type { DefiniceWidgetu, Kostra, PoleNastaveni, Rozhrani, Smi, Tarif, Velikost } from '@/lib/widgety/typy';
@@ -207,10 +206,18 @@ type PoleVyberu = Extract<PoleNastaveni, { typ: 'vyber' }>;
  */
 const VLASTNI_LISTA_L = new Set(['trzby.po_dnech', 'dochazka.souhrn_hodin', 'uzaverky.souhrn']);
 
+/**
+ * Kolo 2 (vzhled 10): malá dlaždice s jedním číslem, jejíž filtr se nemění ze dne na den („Čí úkoly").
+ * Výběr v patě dlaždici natáhl o 52 px a s ní celou řadu — tři sousední dlaždice pak nesly pod číslem
+ * prázdné místo. Volba zůstává v nastavení widgetu (Upravit) a ve střední a velké kartě.
+ */
+const BEZ_FILTRU_S = new Set(['ukoly.dnes']);
+
 /** Pole rychlého filtru: z `rychlyFiltr`, jinak první viditelné pole `vyber`; null = bez chipu. */
 export function poleRychlehoFiltru(def: DefiniceWidgetu | undefined, smi: Smi, tarif: Tarif, velikost: Velikost): PoleVyberu | null {
   if (!def || def.rychlyFiltr === false) return null;
   if (velikost === 'L' && VLASTNI_LISTA_L.has(def.id)) return null;
+  if (velikost === 'S' && BEZ_FILTRU_S.has(def.id)) return null;
   const pole = viditelnaPole(def, smi, tarif).filter((p): p is PoleVyberu => p.typ === 'vyber');
   const vybrane = def.rychlyFiltr ? pole.find(p => p.klic === def.rychlyFiltr) : pole[0];
   // Jedna volba není filtr.
@@ -453,7 +460,10 @@ export function Widget({ titulek, ikona, doplnek, odkaz, akce, otevrit, bezZkrac
       // v4: stavová karta podle vzoru V8 — kruh 40 začíná na L karty (stejně jako ikona hlavičky
       // widgetu pod ní, P5), titul 15/600 s meta, ∨ 36 končí na R (jako „^ Sbalit", P4). Dřív
       // fajfka 24 v kartě s jiným odsazením: na Uzávěrkách x 37 vs. 44,5 u karet pod ní.
-      <Card as="section" pad="md" aria-label={t('{nazev} — vyřízeno', { nazev })} className="relative min-w-0">
+      // Kolo 2 štafety: vyřízený widget je TENKÝ ŘÁDEK (karta 8 + 36 + 8 = 52), ne stavová karta 76 se dvěma
+      // řádky textu. „Není co dělat“ nesmí brát nejcennější místo nahoře stránky: fajfka 24 na L (osa ikony
+      // hlavičky widgetu pod ní), název 15/600 a souhrn tiše na témže řádku (zkrátí se souhrn, ne název).
+      <Card as="section" pad="none" aria-label={t('{nazev} — vyřízeno', { nazev })} className="w-vyrizeno relative min-w-0">
         {smiCil && (
           <button type="button" onClick={otevriCil} aria-label={t('Otevřít {nazev}', { nazev })}
             className="absolute inset-0 rounded-3xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8F542] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]" />
@@ -462,11 +472,13 @@ export function Widget({ titulek, ikona, doplnek, odkaz, akce, otevrit, bezZkrac
             tabIndex -1 + data-w-titulek: cíl fokusu po výměně karet (plocha sem vrátí fokus, když
             klávesnicí ovládané tlačítko, které ho neslo, zmizelo z DOM). Název na jeden řádek (celý
             v `title`), souhrn pod ním smí na dva. */}
-        <StavovaKarta ikona="check" ton="ok" titul={nazev} meta={<span title={k.mini}>{k.mini}</span>}
-          className="relative"
-          nadpis={<h2 id={idTitulku} data-w-titulek="" tabIndex={-1} title={nazev} className={`stav-titul truncate ${FOKUS_TITULKU}`}>{nazev}</h2>}
-          akce={<Button variant="ghost" size="sm" iconOnly icon="chevron" aria-label={t('Ukázat celý widget {nazev}', { nazev })}
-            className="relative tap-target w-ovladani" onClick={k.rozbal} />} />
+        <div className="w-vyrizeno-radek relative">
+          <span className="w-vyrizeno-fajfka" aria-hidden><Icon name="check" size={14} /></span>
+          <h2 id={idTitulku} data-w-titulek="" tabIndex={-1} title={nazev} className={`stav-titul truncate ${FOKUS_TITULKU}`}>{nazev}</h2>
+          <p className="t-meta min-w-0 flex-1 truncate" title={k.mini}>{k.mini}</p>
+          <Button variant="ghost" size="sm" iconOnly icon="chevron" aria-label={t('Ukázat celý widget {nazev}', { nazev })}
+            className="relative tap-target w-ovladani" onClick={k.rozbal} />
+        </div>
       </Card>
     );
   }
