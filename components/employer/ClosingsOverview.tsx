@@ -23,6 +23,7 @@
 // Uzávěrkám nepředává, proto z jiné stránky žádost počká v sessionStorage.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useJeTelefon } from '@/lib/useJeTelefon';
 import { Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, MonthNav, SearchField, Segmented, Select, Skeleton } from '../ui';
 import { usePlan, UpgradeModal } from '../Pro';
 import { ulozSoubor } from '@/lib/stahni';
@@ -79,6 +80,7 @@ function stahniCsv(radky: (string | number)[][], jmeno: string) {
 
 export default function ClosingsOverview() {
   const t = useT('sprava');
+  const telefon = useJeTelefon();
   const loc = useLocale();
   const money = useMoney();
   const smi = useSmi();
@@ -297,7 +299,8 @@ export default function ClosingsOverview() {
                 a zapnutý stav prozradí řádek „Zobrazeno N z M" se Zrušit filtry. */}
             <div className="flex gap-2 items-center">
               <SearchField className="flex-1 min-w-0" value={filtr.hledej} onChange={v => nastav({ hledej: v })}
-                placeholder={t('Hledat podle dne, směny, jména nebo poznámky…')} ariaLabel={t('Hledat v uzávěrkách')} storageKey="uzaverky"
+                // N22: na telefonu jen „Hledat…“ — dlouhá nápověda se v poli vedle filtru uřízla v půlce slova.
+                placeholder={telefon ? t('Hledat…') : t('Hledat podle dne, směny, jména nebo poznámky…')} ariaLabel={t('Hledat v uzávěrkách')} storageKey="uzaverky"
                 suggestions={[
                   ...jmena.map(j => ({ label: j, hint: t('na směně') })),
                   ...stitky.map(x => ({ label: x, hint: t('směna') })),
@@ -393,14 +396,37 @@ export default function ClosingsOverview() {
                 <li key={c.id}>
                   <ListRow as="div"
                     lead={<Avatar emoji={c.author_avatar} size="sm" />}
-                    title={<span className="cz-sentence">{denKratce(denUzaverky(c), loc)}{c.shift_label ? <> · <span className="whitespace-nowrap">{c.shift_label}</span></> : ''}</span>}
+                    // Telefon (kolo 2 štafety): hlavní je DEN a TRŽBA. Titul je jen den (dřív se s časem směny lámal
+                    // na dva řádky), čas a posádka jsou jeden tichý řádek pod ním, rozdíl kasy malé barevné číslo pod
+                    // tržbou — ne modrý štítek na vlastním řádku, který byl nejsilnější věcí seznamu.
+                    title={telefon
+                      ? <span className="cz-sentence">{denKratce(denUzaverky(c), loc)}</span>
+                      : <span className="cz-sentence">{denKratce(denUzaverky(c), loc)}{c.shift_label ? <> · <span className="whitespace-nowrap">{c.shift_label}</span></> : ''}</span>}
+                    // Kolo 4 (N67): čas, hosté a CELÁ posádka mají na telefonu vlastní řádek přes celou šířku pod
+                    // dnem a tržbou (slot `telefon`). Dřív stály v úzkém sloupci vedle tržby a řezaly se na
+                    // „07:30–20:00 · Jakub + P…"; počet hostů na telefonu nebyl vůbec.
+                    telefon={telefon ? (
+                      <>
+                        <span className="min-w-0 text-[13px] leading-snug text-black/55" data-uzaverka-radek2>
+                          {(c.shift_label || hosteUzaverky(c) != null) && (
+                            <span className="block">
+                              {c.shift_label && <span className="whitespace-nowrap tabular-nums">{c.shift_label}</span>}
+                              {c.shift_label && hosteUzaverky(c) != null && ' · '}
+                              {hosteUzaverky(c) != null && <span className="whitespace-nowrap">{t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: hosteUzaverky(c)! })}</span>}
+                            </span>
+                          )}
+                          {crew && <span className="line-clamp-2 break-words">{t('Směna: {crew}', { crew })}</span>}
+                        </span>
+                        {c.approved === false && <Chip tone="wait" size="sm" className="shrink-0">{t('Čeká na schválení')}</Chip>}
+                      </>
+                    ) : undefined}
                     // Posádka na vlastním řádku, nejvýš na dva (V04): v jednom řádku s tržbou se utínala
                     // na „Směna: Jakub Kolář + Petra Mar…". Tržba je číslo řádku — pevný sloupec
                     // s tabulkovými číslicemi na monitoru, na telefonu vlevo pod jménem a rozdíl kasy vedle ní.
-                    detail={<span className="line-clamp-2 break-words">{t('Směna: {crew}', { crew })}</span>}
+                    detail={telefon ? undefined : <span className="line-clamp-2 break-words">{t('Směna: {crew}', { crew })}</span>}
                     // v4: stavové chipy (rozdíl kasy, čeká na schválení, akce) jsou doplněk řádku — na telefonu druhý
                     // řádek na ose textu pod tržbou (ListRow „OSA TEXTU"), na monitoru sloupec před tržbou.
-                    right={(c.event_title || covered.length > 0 || c.approved === false || d != null) ? (
+                    right={telefon ? undefined : (c.event_title || covered.length > 0 || c.approved === false || d != null) ? (
                         <span className="flex flex-wrap items-center gap-1.5">
                           {c.event_title && <Chip tone="info" size="sm" icon="calendarCheck" className="hidden sm:inline-flex">{c.event_title}</Chip>}
                           {covered.length > 0 && <Chip tone="muted" size="sm" icon="users" className="hidden sm:inline-flex">+{covered.length}</Chip>}
@@ -416,7 +442,11 @@ export default function ClosingsOverview() {
                     value={trzba != null ? <><span className="sr-only">{t('tržba {castka}', { castka: money(trzba) })}</span><span aria-hidden>{money(trzba)}</span></> : undefined}
                     // Hosté, když je tým v uzávěrce vyplnil — pod tržbou ve stejném sloupci (číslo k číslu),
                     // ne za posádkou, kde by je dlouhá směna uřízla na druhém řádku.
-                    valueMeta={hosteUzaverky(c) != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: hosteUzaverky(c)! }) : undefined}
+                    valueMeta={telefon && d != null
+                      ? <span data-rozdil-kasy className={d === 0 ? '' : d > 0 ? 'font-medium text-info-ink' : 'font-semibold text-bad-ink'}>
+                          <span className="sr-only">{t('rozdíl kasy')} </span>{d === 0 ? t('Sedí') : `${d > 0 ? '+' : '−'}${money(Math.abs(d))}`}
+                        </span>
+                      : hosteUzaverky(c) != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: hosteUzaverky(c)! }) : undefined}
                     onClick={() => setDetailId(c.id)} />
                 </li>
               );

@@ -81,6 +81,8 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'order.receive': 'Přijata objednávka',
   'order.receive.partial': 'Přijata objednávka (částečně — něco nedorazilo nebo přišlo navíc)',
   'receipt.add': 'Přidána účtenka',
+  'receipt.update': 'Upravena účtenka',
+  'receipt.delete': 'Smazána účtenka',
   // uzávěrky
   'closing.delete': 'Smazána uzávěrka',
   // odměny
@@ -158,6 +160,7 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'pos.disconnect': 'Odpojena kasa',
   'pos.sync': 'Odepsány prodeje ze skladu',
   'terminal.storno': 'Storno položky v Terminálu',
+  'terminal.storno_zpet': 'Vrácené odebrání položky v Terminálu',
   'terminal.storno_uctu': 'Storno účtu v Terminálu',
   'terminal.vraceni': 'Vrácen zaplacený účet v Terminálu',
   'terminal.sleva': 'Sleva v Terminálu',
@@ -169,6 +172,8 @@ export const AUDIT_POPISKY: Record<string, string> = {
   'terminal.sloucen_ucet': 'Účty sloučeny v Terminálu',
   'terminal.z_report': 'Směna uzavřena (Z report) v Terminálu',
   'terminal.rozdeleni_polozky': 'Položka rozdělena na díly v Terminálu',
+  'terminal.uctenka_email': 'Účtenka z Terminálu poslána hostovi e-mailem',
+  'terminal.tisk_nastaveni': 'Nastavení tisku účtenek a bonů v Terminálu',
   'menu.polozka_pridana': 'Položka přidána do menu z Terminálu',
   'terminal.schvaleni': 'Schválení vedoucím v Terminálu',
   'terminal.schvaleni_vydano': 'Vedoucí schválil akci PINem v Terminálu',

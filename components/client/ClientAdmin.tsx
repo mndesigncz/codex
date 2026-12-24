@@ -29,8 +29,7 @@ import { useTheme } from '../ThemeProvider';
 import { Icon, LogoMark } from '../Icons';
 import {
   Badge, BarSpark, Button, Card, Chip, DraftNote, EmptyState, ErrorBoundary, ErrorState, Field, Input, ListRow, Menu, Modal, MonthNav, PageHeader,
-  ObdobiLista, PersonChip, SearchField, Segmented, Select, Skeleton, Stat, StatRow, SwitchRow, Textarea, Toast, useLoad, type MenuItem,
-} from '../ui';
+  ObdobiLista, PersonChip, SearchField, Segmented, Select, Skeleton, Stat, StatRow, SwitchRow, Textarea, Toast, useLoad, type MenuItem, PoleCisla } from '../ui';
 import { Dock } from '../ui/Dock';
 import StaffInbox, { ORDER_STATUS } from './StaffInbox';
 import MobileMoreSheet from '../MobileMoreSheet';
@@ -1118,7 +1117,7 @@ function NovaRezervaceOkno({ form, setForm, koncept, zapis, stoly, onZavrit, onZ
           </div>
           <div className="grid grid-cols-2 gap-3 items-start">
             <Field id="rez-osob" label={t('Osob')} error={chybaPole('party')}>
-              <Input id="rez-osob" type="number" inputMode="numeric" min={1} max={maxOsob} value={form.osob}
+              <PoleCisla id="rez-osob" min={1} max={maxOsob} value={form.osob}
                 onChange={e => zmen({ osob: e.target.value })} />
             </Field>
             <Field id="rez-stul" label={t('Stůl')} error={chybaPole('tableId')}>
@@ -1332,7 +1331,7 @@ function StolyStranka({ oznam }: { oznam: Hlaska }) {
               <Input id="t-name" autoFocus value={okno.name} maxLength={60} onChange={e => setOkno({ ...okno, name: e.target.value })} placeholder={t('U okna')} />
             </Field>
             <Field id="t-seats" label={t('Kolik míst')}>
-              <Input id="t-seats" type="number" min={1} max={40} value={okno.seats}
+              <PoleCisla id="t-seats" min={1} max={40} value={okno.seats}
                 onChange={e => setOkno({ ...okno, seats: Math.max(1, parseInt(e.target.value || '1', 10) || 1) })} />
             </Field>
           </form>
@@ -1628,7 +1627,7 @@ function SettingsTab({ oznam, onChange }: { oznam: Hlaska; onChange: () => void 
           {p.auto_confirm === true && (
             <li className="pb-3">
               <Field id="s-auto-max" label={t('Samy se potvrdí skupiny do (osob)')} hint={t('0 = všechny velikosti. Větší skupiny počkají, až je potvrdíš v Rezervacích.')}>
-                <Input id="s-auto-max" type="number" inputMode="numeric" min={0} max={40} value={p.auto_confirm_max_party ?? 0}
+                <PoleCisla id="s-auto-max" min={0} max={40} value={p.auto_confirm_max_party ?? 0}
                   onChange={e => setP({ ...p, auto_confirm_max_party: e.target.value })} />
               </Field>
             </li>
@@ -1638,9 +1637,9 @@ function SettingsTab({ oznam, onChange }: { oznam: Hlaska; onChange: () => void 
         </ul>
         {/* Tři krátká čísla jako 3 × ⅓ i na telefonu (P2). */}
         <div className="grid grid-cols-3 gap-3 sm:gap-4">
-          <Field id="s-party" label={t('Nejvíc osob')}><Input id="s-party" type="number" min={1} max={40} value={p.max_party} onChange={e => setP({ ...p, max_party: e.target.value })} /></Field>
-          <Field id="s-lead" label={t('Dní dopředu')}><Input id="s-lead" type="number" min={1} max={180} value={p.lead_days} onChange={e => setP({ ...p, lead_days: e.target.value })} /></Field>
-          <Field id="s-slot" label={t('Krok (min)')}><Input id="s-slot" type="number" min={15} max={120} step={15} value={p.slot_minutes} onChange={e => setP({ ...p, slot_minutes: e.target.value })} /></Field>
+          <Field id="s-party" label={t('Nejvíc osob')}><PoleCisla id="s-party" min={1} max={40} value={p.max_party} onChange={e => setP({ ...p, max_party: e.target.value })} /></Field>
+          <Field id="s-lead" label={t('Dní dopředu')}><PoleCisla id="s-lead" min={1} max={180} value={p.lead_days} onChange={e => setP({ ...p, lead_days: e.target.value })} /></Field>
+          <Field id="s-slot" label={t('Krok (min)')}><PoleCisla id="s-slot" min={15} max={120} step={15} value={p.slot_minutes} onChange={e => setP({ ...p, slot_minutes: e.target.value })} /></Field>
         </div>
       </Card>
       <Card className="sloupec sloupec-3">
@@ -1667,7 +1666,7 @@ function SettingsTab({ oznam, onChange }: { oznam: Hlaska; onChange: () => void 
           <Button type="button" variant="secondary" icon="location" className="col-span-2 sm:col-span-1" loading={locating} onClick={useMyPosition}>{t('Použít moji polohu')}</Button>
         </div>
         <Field id="s-radius" label={t('Poloměr (m)')} hint={t('K poloměru se přičítá přesnost telefonu (nejvýš 50 m). Sto metrů pokryje podnik i zahrádku.')}>
-          <Input id="s-radius" type="number" min={30} max={1000} step={10} value={p.geo_radius_m ?? 100} onChange={e => setP({ ...p, geo_radius_m: e.target.value })} />
+          <PoleCisla id="s-radius" min={30} max={1000} step={10} value={p.geo_radius_m ?? 100} onChange={e => setP({ ...p, geo_radius_m: e.target.value })} />
         </Field>
         <ul className="list">
           <SwitchRow title={t('Ověřené objednávky posílat rovnou do pokladny')}

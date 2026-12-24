@@ -21,6 +21,7 @@ function tvar(u: UkolDemo) {
     completedBy: u.completedBy, completedByName: splnil?.name ?? null, completedByAvatar: splnil?.avatar ?? null,
     completedAt: u.completedAt, source: u.source, sourceRef: null, sourceMeta: u.sourceMeta,
     requireBeforeClosing: u.requireBeforeClosing,
+    requirePhoto: u.requirePhoto === true, completionPhoto: u.completionPhoto ?? null,
   };
 }
 
@@ -48,7 +49,8 @@ export const ukoly: Obsluha = (p, k) => {
     if (!title) return chyba('Chybí název úkolu');
     const komu = b.assignedTo === null || b.assignedTo === undefined || b.assignedTo === '' || b.assignedTo === 0 ? null : Number(b.assignedTo);
     const dueDate = b.dueDate || null;
-    const povinny = b.requireBeforeClosing === true && (opr.has('ukoly.zadavat') || opr.has('ukoly.upravit'));
+    const smiNastavit = opr.has('ukoly.zadavat') || opr.has('ukoly.upravit');
+    const povinny = b.requireBeforeClosing === true && smiNastavit;
     if (povinny && !dueDate && !b.recurrence) return chyba('Povinný úkol před uzávěrkou potřebuje den nebo opakování.');
     const novy: UkolDemo = {
       id: ++s.dalsiId, title, description: b.description ?? null, assignedTo: komu, createdBy: meId,
@@ -56,6 +58,8 @@ export const ukoly: Obsluha = (p, k) => {
       recurrence: b.recurrence ?? null, seriesId: b.recurrence ? `s-${s.dalsiId}` : null,
       checklist: Array.isArray(b.checklist) ? b.checklist.map((i: any) => ({ text: String(i?.text ?? ''), done: false })).filter((i: any) => i.text) : [],
       completedBy: null, completedAt: null, source: null, sourceMeta: null, requireBeforeClosing: povinny,
+      // D4: „Vyžadovat fotku" se v ukázce zahazovalo, tok s fotkou nešel předvést.
+      requirePhoto: b.requirePhoto === true && smiNastavit, completionPhoto: null,
     };
     s.ukoly.push(novy);
     k.hlas('ukol-pridan', { id: novy.id });
@@ -82,6 +86,7 @@ export const ukoly: Obsluha = (p, k) => {
       if (b.recurrence !== undefined) u.recurrence = b.recurrence || null;
       if (Array.isArray(b.checklist)) u.checklist = b.checklist.map((i: any) => ({ text: String(i?.text ?? ''), done: !!i?.done })).filter((i: any) => i.text);
       if (b.requireBeforeClosing !== undefined && (opr.has('ukoly.zadavat') || opr.has('ukoly.upravit'))) u.requireBeforeClosing = b.requireBeforeClosing === true;
+      if (b.requirePhoto !== undefined && (opr.has('ukoly.zadavat') || opr.has('ukoly.upravit'))) u.requirePhoto = b.requirePhoto === true;
       return ok(tvar(u));
     }
     if (b.move && b.dueDate !== undefined) { u.dueDate = b.dueDate || null; return ok(tvar(u)); }
@@ -93,6 +98,11 @@ export const ukoly: Obsluha = (p, k) => {
 
     const hotovo = b.status === 'done';
     const bylo = u.status;
+    // Jako server: úkol, který chce fotku, bez ní odškrtnout nejde.
+    const foto = typeof b.completionPhotoUrl === 'string' && b.completionPhotoUrl ? b.completionPhotoUrl : null;
+    if (hotovo && u.requirePhoto && !foto && !u.completionPhoto) return chyba('U tohoto úkolu je potřeba fotka.', 400);
+    if (hotovo && foto) u.completionPhoto = foto;
+    if (!hotovo) u.completionPhoto = null;
     const zamekPred = jeZamceno(stavPovinnych(s));
     u.status = hotovo ? 'done' : 'pending';
     u.completedBy = hotovo ? (b.actingAs ? Number(b.actingAs) : meId) : null;

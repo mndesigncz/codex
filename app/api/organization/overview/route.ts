@@ -11,7 +11,7 @@ import { neon } from '@neondatabase/serverless';
 import { clenstviUzivatele, organizaceTymu, pocetClenu } from '@/lib/tenant';
 import { procNejde, souhrn, hraniceMesice, type RadekPodniku } from '@/lib/prehledOrganizace';
 import { pozaduj, jeOdpoved, roleClena } from '@/lib/opravneniDb';
-import { wagesTotal } from '@/lib/wages';
+import { mzdyPodnikuZaObdobi } from '@/lib/mzdyObdobiDb';
 import { teamStock } from '@/lib/production';
 import { chybejiciUzaverkyPodniku, poZaviraciDobe, zavreneDny, type DenSeSmenou } from '@/lib/uzaverkyOrganizace';
 import { pragueHM, pragueToday } from '@/lib/pragueTime';
@@ -95,22 +95,9 @@ export async function GET(req: NextRequest) {
     } catch { /* před migrací */ }
 
     if (mzdy) try {
-      // Sazba z členství v podniku ZÁZNAMU; bez členství ze zrcadla, ale jen
-      // když zrcadlo ukazuje na TENTO podnik — jinak by člověk odebraný z A
-      // a přepnutý do B dostal v A sazbu z B. Člen s členstvím bez sazby má 0.
-      // Stejný výraz jako Finance, ať dávají totéž číslo (kolo 62).
-      const entries = await sql`
-        SELECT te.clock_in, te.clock_out,
-               CASE WHEN m.user_id IS NOT NULL THEN COALESCE(m.hourly_rate, 0)
-                    WHEN us.team_id = te.team_id THEN COALESCE(us.hourly_rate, 0) ELSE 0 END AS rate
-        FROM time_entries te
-        JOIN users us ON us.id = te.employee_id
-        LEFT JOIN team_members m ON m.user_id = te.employee_id AND m.team_id = te.team_id
-        WHERE te.team_id = ${teamId} AND te.clock_out IS NOT NULL
-          AND to_char((te.clock_in AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague', 'YYYY-MM') = ${month}`;
-      radek.wages = wagesTotal((entries as any[]).map(e => ({
-        ms: new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime(), rate: Number(e.rate) || 0,
-      }))).total;
+      // Stejná funkce jako Finance a Docházka (mzda z hodin + příplatky + prémie a srážky),
+      // ať všechna tři místa dávají za měsíc totéž číslo.
+      radek.wages = (await mzdyPodnikuZaObdobi(teamId, od, do_)).celkem;
     } catch { /* před migrací */ }
 
     try {

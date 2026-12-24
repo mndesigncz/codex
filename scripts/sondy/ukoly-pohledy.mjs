@@ -83,6 +83,9 @@ for (const w of [1280, 390]) {
     }
   }
   await hledat.waitFor({ timeout: 10000 });
+  // Lupa dá fokus poli hledání — ne rychlému přidání, které je v řadě první (psalo se pak do něj).
+  if (w < 600) tvrdi(`${w}: po klepnutí na lupu je fokus v poli hledání`, await dokud(() => p.evaluate(() => document.activeElement?.getAttribute('role') === 'combobox' && document.activeElement?.getAttribute('aria-label') === 'Hledat v úkolech'), 2000),
+    await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
   await hledat.fill('mleko');
   tvrdi(`${w}: napsaný text v poli hledání zůstal`, await hledat.inputValue({ timeout: 3000 }).catch(() => 'pole není vidět') === 'mleko', await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
   tvrdi(`${w}: hledání bez diakritiky najde „Objednat mléko" (2 výskyty)`, await dokud(async () => (await nastroj.getByRole('button', { name: 'Objednat mléko', exact: true }).count()) === 2, 3000));

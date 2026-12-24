@@ -118,7 +118,8 @@ export default function ChatView({ user, openConversationId = null }: Props) {
             <SearchField
               value={q}
               onChange={setQ}
-              placeholder={t('Hledat v konverzacích…')}
+              // Krátká nápověda: vedle „Nepřečtené" zbylo na 390 px „Hledat v konverzacíc" (N22). Celé jméno pole nese ariaLabel.
+              placeholder={t('Hledat…')}
               ariaLabel={t('Hledat v konverzacích')}
               storageKey="chat"
             />
@@ -472,9 +473,7 @@ function Thread({
   return (
     <>
       <header className="px-4 py-3 border-b border-black/[0.06] flex items-center gap-3">
-        <Button variant="ghost" size="sm" iconOnly aria-label={t('Zpět')} onClick={onBack} className="md:hidden -ml-1">
-          <Icon name="chevronRight" size={18} className="rotate-180" />
-        </Button>
+        <Button variant="ghost" size="sm" iconOnly icon="chevronLeft" aria-label={t('Zpět')} onClick={onBack} className="md:hidden -ml-1 tap-target" data-chat-zpet />
         <Avatar conv={conv} size={38} />
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-[#16181A] truncate">{conv.name}</div>

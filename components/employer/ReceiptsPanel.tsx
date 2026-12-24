@@ -1,8 +1,8 @@
 'use client';
 
 // Účtenky z nákupů: nafotit papírovou účtenku, připsat obchod a částku, hotovo.
-// Když poznámka zmiňuje něco, co vedeme ve skladu, formulář nabídne rovnou
-// naskladnit — účtenka JE dodací list.
+// Kdo chce, opíše i položky (components/employer/uctenka): hlídá se u nich cena
+// a jdou rovnou naskladnit — účtenka JE dodací list.
 //
 // Kolo 69 (B5b): z panelu, který si TO GO a okno „Účtenky" v hlavičce kreslily
 // po svém (ručně psané tmavé „Uložit účtenku", titulek p.font-bold s limetkovou
@@ -12,7 +12,7 @@
 //  - NovaUctenka: formulář z components/ui (Field, Input, Button primary,
 //    chip-tlačítka naskladnění, hlášení přes .note);
 //  - SeznamUctenek: jedna `.list` se ListRow, částka přes useMoney, den přes
-//    lib/pragueTime, smazání v Modalu s popsaným tlačítkem;
+//    lib/pragueTime; řádek otevře detail s položkami, úpravou a smazáním;
 //  - ReceiptsPanel (výchozí export): obojí pod sebou pro okno „Účtenky"
 //    v hlavičce administrace. V TO GO a na Financích je z toho widget
 //    „Účtenky z nákupů" (components/widgety/oblasti/finance.tsx).
@@ -20,12 +20,17 @@
 // Seznam se čte přes useDataWidgetu — stejná URL jako ve widgetu, takže po
 // uložení obnoví jedno `obnovDataWidgetu` seznam všude, kde je vidět.
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import { apiMessage, okJson } from '@/lib/api';
 import { pragueDaySafe, pragueToday } from '@/lib/pragueTime';
 import { useMoney, useSymbol } from '../CurrencyProvider';
-import { Button, Field, Input, ListRow, Modal, Segmented, Skeleton, ErrorState } from '../ui';
+import { novyKlic } from '@/lib/idempotenceKlic';
+import { castkaZPolozek, hledejNavrhy, klicNazvu, vyberPolozky, type PolozkaUctenky } from '@/lib/uctenkyPolozky';
+import { Button, Field, Input, ListRow, Modal, Naseptavac, Segmented, Skeleton, ErrorState, PoleCisla } from '../ui';
+import { cenaRadku, chybaRadku, jePrazdny, novyRadek, radekZNavrhu, radkyDoApi, useNavrhy, URL_NAVRHU, type RadekFormulare } from './uctenka/navrhy';
+import { naPrvniChybu, PolozkyUctenky } from './uctenka/PolozkyUctenky';
+import { DetailUctenky } from './uctenka/DetailUctenky';
 import { useDataWidgetu, obnovDataWidgetu } from '../widgety/useDataWidgetu';
 import { useSmi } from '../widgety/NavigaceKontext';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
@@ -45,6 +50,9 @@ export interface Uctenka {
   /** Datum nákupu „RRRR-MM-DD" (kolo 81); null = starší účtenka, platí den nafocení. */
   purchaseDate: string | null;
   category: KategorieUctenky | null;
+  items: PolozkaUctenky[];
+  /** Účtenka naskladňuje své položky („Přidat do skladu"). */
+  toStock: boolean;
 }
 
 /** Popisky kategorií účtenek v jazyce uživatele (hodnoty do databáze jsou v KATEGORIE_UCTENEK). */
@@ -72,6 +80,7 @@ export function vyberUctenky(raw: any): Uctenka[] {
     authorName: typeof r.authorName === 'string' && r.authorName.trim() ? r.authorName.trim() : null,
     purchaseDate: typeof r.purchaseDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.purchaseDate) ? r.purchaseDate : null,
     category: jeKategorieUctenky(r.category) ? r.category : null,
+    items: vyberPolozky(r.items), toStock: r.toStock === true,
   }));
 }
 
@@ -85,36 +94,35 @@ export function denUctenky(kdy: string): string {
 /** Den účtenky pro seznam: datum nákupu, když ho má, jinak den nafocení. */
 export const denNakupu = (r: Pick<Uctenka, 'purchaseDate' | 'createdAt'>) => denUctenky(r.purchaseDate ?? r.createdAt);
 
-/** Hledání položek skladu ve volném textu bez ohledu na diakritiku. */
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-interface PolozkaSkladu { id: number; name: string; quantity: number; unit: string }
-
-function vyberSklad(raw: any): PolozkaSkladu[] {
-  // Endpoint vrací holé pole; dřív se četlo `d.items` a „Tohle vedeme ve skladu" se nikdy neukázalo.
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
-  return list
-    .filter((i: any) => i && i.archived !== true)
-    .map((i: any) => ({ id: Number(i.id), name: String(i.name ?? ''), quantity: Number(i.quantity) || 0, unit: String(i.unit ?? 'ks') }));
+/** Po změně účtenky se znovu načte všechno, co ji ukazuje: seznam, kniha měsíce, návrhy, zdražení a sklad. */
+export function obnovUctenky(...dny: string[]) {
+  obnovDataWidgetu(URL_UCTENEK);
+  obnovDataWidgetu(URL_NAVRHU);
+  for (const m of new Set(dny.filter(Boolean).map(d => d.slice(0, 7)))) obnovDataWidgetu(urlFinanci(m));
+  for (const dni of DNI_ZDRAZENI) obnovDataWidgetu(urlZdrazilo(dni));
+  obnovDataWidgetu('/api/inventory');
 }
+
+/** Přehled „Zdražilo": období, která jde vybrat, a jeho adresa. */
+export const DNI_ZDRAZENI = [30, 90] as const;
+export const urlZdrazilo = (dni: number) => `/api/receipts/zdrazilo?dni=${dni}`;
 
 /**
  * Formulář nové účtenky. `onUlozeno` dostane uloženou účtenku; seznam se
  * obnoví sám. Fotka se zmenší v prohlížeči a nahraje hned po výběru, aby
  * uložení nečekalo na síť dvakrát.
  */
-export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
-  const loc = useLocale();
+export function NovaUctenka({ onUlozeno }: { onUlozeno?: (hlaska: string) => void }) {
   const t = useT('sprava');
   const symbol = useSymbol();
-  const smi = useSmi();
-  // Naskladnění z účtenky jen s oprávněním skladu; bez něj se sklad ani nečte.
-  const smiNaskladnit = smi('sklad.zobrazit') && smi('sklad.zapsat_stav');
-  const sklad = useDataWidgetu(smiNaskladnit ? '/api/inventory' : null, vyberSklad);
+  const navrhy = useNavrhy();
+  const polozkySkladu = useMemo(() => (navrhy.data?.polozky ?? []).filter(n => n.itemId != null), [navrhy.data]);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [nahravam, setNahravam] = useState(false);
   const [obchod, setObchod] = useState('');
   const [castka, setCastka] = useState('');
+  // Dokud částku nikdo nenapsal, drží se součtu položek.
+  const [castkaRucne, setCastkaRucne] = useState(false);
   const [poznamka, setPoznamka] = useState('');
   // Datum nákupu a kategorie (kolo 81): výchozí dnešek (pražský) a suroviny — účtenka za
   // zářijový nákup nafocená v říjnu se bez data řadila do října.
@@ -124,7 +132,11 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
   const [ukladam, setUkladam] = useState(false);
   const [chyba, setChyba] = useState('');
   const [hotovo, setHotovo] = useState('');
-  const [naskladneno, setNaskladneno] = useState<Record<number, boolean>>({});
+  const [radky, setRadky] = useState<RadekFormulare[]>([]);
+  const [naSklad, setNaSklad] = useState(false);
+  const [ukazChyby, setUkazChyby] = useState(false);
+  // Klíč téhle účtenky: opakované odeslání (dvojklik, výpadek sítě) nezaloží druhou.
+  const [klic, setKlic] = useState(novyKlic);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const onFile = async (f: File | null) => {
@@ -141,50 +153,55 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
     setNahravam(false);
   };
 
-  // Položky skladu zmíněné v textu — „tohle vedeme".
+  const den = datum || dnes;
+  const vyplnene = radky.filter(r => !jePrazdny(r));
+  const zPolozek = castkaZPolozek(vyplnene.map(r => ({ price: cenaRadku(r) })));
+  useEffect(() => {
+    if (!castkaRucne) setCastka(zPolozek == null ? '' : String(zPolozek));
+  }, [zPolozek, castkaRucne]);
+
+  // Položky skladu zmíněné v textu („tohle vedeme"), které ještě nejsou v řádcích.
   const shody = useMemo(() => {
-    const hay = norm(`${obchod} ${poznamka}`);
-    if (hay.trim().length < 3) return [];
-    return (sklad.data ?? []).filter(i => { const n = norm(i.name); return n.length >= 3 && hay.includes(n); }).slice(0, 6);
-  }, [sklad.data, obchod, poznamka]);
+    const hay = klicNazvu(`${obchod} ${poznamka}`);
+    if (hay.length < 3) return [];
+    return polozkySkladu.filter(i => { const n = klicNazvu(i.name); return n.length >= 3 && hay.includes(n) && !radky.some(r => r.itemId === i.itemId); }).slice(0, 6);
+  }, [polozkySkladu, obchod, poznamka, radky]);
 
   const uloz = async () => {
-    setUkladam(true); setChyba(''); setHotovo('');
+    if (ukladam) return;
+    setHotovo('');
+    if (vyplnene.some(chybaRadku)) { setUkazChyby(true); setChyba(t('Zvýrazněným položkám chybí název, množství nebo mají nečitelnou cenu.')); naPrvniChybu(); return; }
+    setUkladam(true); setChyba('');
+    const doSkladu = naSklad && vyplnene.some(r => r.itemId != null);
     try {
-      await fetch(URL_UCTENEK, {
+      const d = await fetch(URL_UCTENEK, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          key: klic,
           photoUrl,
           supplier: obchod.trim() || null,
           amount: castka === '' ? null : Math.round(Number(castka)),
           note: poznamka.trim() || null,
-          purchaseDate: datum || dnes,
+          purchaseDate: den,
           category: kategorie,
+          items: radkyDoApi(vyplnene),
+          toStock: doSkladu,
         }),
       }).then(okJson);
-      setPhotoUrl(null); setObchod(''); setCastka(''); setPoznamka(''); setNaskladneno({}); setDatum(dnes); setKategorie(VYCHOZI_KATEGORIE_UCTENKY);
-      setHotovo(t('Účtenka uložena.'));
-      obnovDataWidgetu(URL_UCTENEK);
+      setPhotoUrl(null); setObchod(''); setCastka(''); setCastkaRucne(false); setPoznamka(''); setDatum(dnes); setKategorie(VYCHOZI_KATEGORIE_UCTENKY);
+      setRadky([]); setNaSklad(false); setUkazChyby(false); setKlic(novyKlic());
+      const nedoslo: string[] = Array.isArray(d?.stock?.neuplne) ? d.stock.neuplne : [];
+      const hlaska = nedoslo.length ? t('Účtenka uložena, ale do skladu se nepřičetlo: {polozky}.', { polozky: nedoslo.join(', ') })
+        : doSkladu ? t('Účtenka uložena a zboží je ve skladu.') : t('Účtenka uložena.');
+      setHotovo(hlaska);
       // Kniha výdajů a souhrn měsíce nákupu (podle data nákupu, ne nafocení) se načtou znovu.
-      obnovDataWidgetu(urlFinanci((datum || dnes).slice(0, 7)));
-      onUlozeno?.();
+      obnovUctenky(den);
+      if (!nedoslo.length) onUlozeno?.(hlaska);
     } catch (e) { setChyba(apiMessage(e, t('Uložení se nepodařilo.'))); }
     setUkladam(false);
   };
 
-  const naskladni = async (i: PolozkaSkladu) => {
-    setChyba('');
-    try {
-      await fetch(`/api/inventory/${i.id}`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quantity: i.quantity + 1, note: `Naskladněno z účtenky${obchod.trim() ? ` (${obchod.trim()})` : ''}` }), // i18n-ok (poznámka se ukládá do historie skladu)
-      }).then(okJson);
-      setNaskladneno(r => ({ ...r, [i.id]: true }));
-      sklad.set(list => (list ?? []).map(x => (x.id === i.id ? { ...x, quantity: x.quantity + 1 } : x)));
-    } catch (e) { setChyba(apiMessage(e, t('{nazev} se nepodařilo naskladnit.', { nazev: i.name }))); }
-  };
-
-  const prazdna = !photoUrl && !obchod.trim() && !castka && !poznamka.trim();
+  const prazdna = !photoUrl && !obchod.trim() && !castka && !poznamka.trim() && vyplnene.length === 0;
   return (
     <div className="space-y-3">
       <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" aria-hidden tabIndex={-1}
@@ -202,10 +219,14 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
         </button>
         <div className="min-w-0 flex-1 space-y-2">
           <Field id="uctenka-obchod" label={t('Kde nakoupeno')}>
-            <Input id="uctenka-obchod" value={obchod} onChange={e => setObchod(e.target.value)} placeholder={t('Makro, večerka…')} autoComplete="off" />
+            <Naseptavac id="uctenka-obchod" value={obchod} onChange={setObchod} placeholder={t('Makro, večerka…')} maxLength={160}
+              ariaNabidka={t('Kde se u vás nakupuje')} enterKeyHint="next"
+              navrhy={hledejNavrhy(navrhy.data?.dodavatele ?? [], obchod).filter(d => d.name !== obchod).map(d => ({ klic: d.name, nazev: d.name, hodnota: d }))}
+              onVyber={d => setObchod(d.nazev)} onEnter={() => document.getElementById('uctenka-castka')?.focus()} />
           </Field>
-          <Field id="uctenka-castka" label={t('Částka ({symbol})', { symbol })}>
-            <Input id="uctenka-castka" type="number" inputMode="numeric" min={0} value={castka} onChange={e => setCastka(e.target.value)} />
+          <Field id="uctenka-castka" label={t('Částka ({symbol})', { symbol })} hint={!castkaRucne && castka ? t('Doplněno z položek') : undefined}>
+            <PoleCisla id="uctenka-castka" min={0} value={castka}
+              onChange={e => { setCastka(e.target.value); setCastkaRucne(e.target.value !== ''); }} />
           </Field>
         </div>
       </div>
@@ -217,17 +238,33 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
       </Field>
       <div>
         <p id="uctenka-kategorie" className="t-label mb-1.5">{t('Kategorie')}</p>
-        <Segmented size="sm" ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
+        <Segmented ariaLabel={t('Kategorie účtenky')} value={kategorie} onChange={setKategorie} options={volbyKategorii(t)} />
       </div>
 
-      {smiNaskladnit && shody.length > 0 && (
+      <div>
+        <p className="t-label mb-1.5">{t('Položky')}</p>
+        {radky.length > 0 ? (
+          <PolozkyUctenky radky={radky} onZmena={setRadky} castka={castkaRucne && castka !== '' ? Math.round(Number(castka)) : null}
+            onPouzitSoucet={() => { setCastkaRucne(false); if (zPolozek == null) setCastka(String(Math.round(vyplnene.reduce((a, r) => a + (cenaRadku(r) ?? 0), 0)))); }}
+            den={den} navrhy={navrhy.data} naSklad={naSklad} onNaSklad={setNaSklad} ukazChyby={ukazChyby} autoFocus />
+        ) : (
+          <>
+            <p className="t-meta text-pretty mb-2">{t('Nepovinné. Uvidíš, co zdražilo, a zboží půjde rovnou do skladu.')}</p>
+            <Button type="button" variant="secondary" icon="plus" block onClick={() => setRadky([novyRadek()])}>{t('Přidat položky')}</Button>
+          </>
+        )}
+        {radky.length > 0 && navrhy.error && <p className="t-meta mt-2">{t('Návrhy se nenačetly, položky ale jdou napsat ručně.')}</p>}
+      </div>
+
+      {navrhy.data?.smiSklad && shody.length > 0 && (
         <div>
           <p className="t-label mb-1.5">{t('Tohle vedeme ve skladu')}</p>
           <div className="flex flex-wrap gap-2">
             {shody.map(i => (
-              <Button key={i.id} variant="secondary" size="sm" icon={naskladneno[i.id] ? 'check' : 'plus'}
-                disabled={naskladneno[i.id]} onClick={() => naskladni(i)}>
-                {naskladneno[i.id] ? t('{nazev} naskladněno', { nazev: i.name }) : t('1× {nazev} ({mnozstvi} {jednotka})', { nazev: i.name, mnozstvi: i.quantity.toLocaleString(loc), jednotka: i.unit })}
+              // Dřív tohle sklad rovnou navýšilo o jedničku; teď přidá řádek a naskladní se až s účtenkou, a to jednou.
+              <Button key={i.key} type="button" variant="secondary" size="sm" icon="plus"
+                onClick={() => { setRadky(rs => [...rs.filter(r => !jePrazdny(r)), radekZNavrhu(novyRadek(), i, den)]); setNaSklad(true); }}>
+                {i.name}
               </Button>
             ))}
           </div>
@@ -243,64 +280,48 @@ export function NovaUctenka({ onUlozeno }: { onUlozeno?: () => void }) {
 
 /**
  * Seznam účtenek v jedné `.list`. `sFotkou` = náhled fotky vlevo (velký
- * widget a okno), jinak ikona v jamce. Smazání jen s `smiMazat`, potvrzuje
- * se v okně (dřív `confirm()`, na telefonu systémový dialog bez kontextu).
+ * widget a okno), jinak ikona v jamce. Klepnutí otevře detail; upravovat a
+ * mazat v něm jde jen se `smiUpravit`.
  */
-export function SeznamUctenek({ uctenky, limit = Infinity, sFotkou = false, smiMazat = false }: {
-  uctenky: Uctenka[]; limit?: number; sFotkou?: boolean; smiMazat?: boolean;
+export function SeznamUctenek({ uctenky, limit = Infinity, sFotkou = false, smiUpravit = false }: {
+  uctenky: Uctenka[]; limit?: number; sFotkou?: boolean; smiUpravit?: boolean;
 }) {
   const loc = useLocale();
   const t = useT('sprava');
   const money = useMoney();
-  const [mazana, setMazana] = useState<Uctenka | null>(null);
-  const [mazu, setMazu] = useState(false);
-  const [chyba, setChyba] = useState('');
+  // Drží se id, ne kopie: po uložení ukáže detail to, co se načetlo znovu.
+  const [idDetailu, setIdDetailu] = useState<number | null>(null);
+  const detail = uctenky.find(r => r.id === idDetailu) ?? null;
   const vidim = uctenky.slice(0, limit);
-
-  const smaz = async () => {
-    if (!mazana) return;
-    setMazu(true); setChyba('');
-    try {
-      await fetch(`${URL_UCTENEK}?id=${mazana.id}`, { method: 'DELETE' }).then(okJson);
-      setMazana(null);
-      obnovDataWidgetu(URL_UCTENEK);
-    } catch (e) { setChyba(apiMessage(e, t('Účtenku se nepodařilo smazat.'))); }
-    setMazu(false);
-  };
 
   return (
     <>
       <ul className="list">
         {vidim.map(r => (
-          <ListRow key={r.id}
+          <li key={r.id}>
+          <ListRow as="div" onClick={() => setIdDetailu(r.id)}
             lead={sFotkou && r.photoUrl ? (
-              <a href={r.photoUrl} target="_blank" rel="noreferrer" aria-label={t('Fotka účtenky {dodavatel}', { dodavatel: r.supplier ?? '' }).trim()} className="shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={r.photoUrl} alt="" className="h-10 w-10 rounded-xl object-cover border border-[var(--surface-line)]" />
-              </a>
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={r.photoUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover border border-[var(--surface-line)]" />
             ) : (
               <span aria-hidden className="well grid h-10 w-10 shrink-0 place-items-center">
                 <Icon name={r.photoUrl ? 'camera' : 'receipt'} size={16} className="text-black/55" />
               </span>
             )}
             title={r.supplier ?? t('Účtenka')}
-            meta={[denNakupu(r), r.category ? popiskyKategorii(t)[r.category] : null, r.note, r.authorName].filter(Boolean).join(' · ')}
-            value={r.amount != null ? <span className="tabular-nums">{money(r.amount)}</span> : undefined}
-            actions={smiMazat ? (
-              <Button variant="ghost" size="sm" iconOnly icon="trash" aria-label={t('Smazat účtenku {dodavatel}', { dodavatel: r.supplier ?? '' }).trim()}
-                onClick={() => { setChyba(''); setMazana(r); }} />
-            ) : undefined} />
+            meta={[denNakupu(r), r.category ? popiskyKategorii(t)[r.category] : null,
+              r.items.length ? t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: r.items.length }) : null, r.note, r.authorName].filter(Boolean).join(' · ')}
+            value={r.amount != null ? <span className="tabular-nums">{money(r.amount)}</span> : undefined} />
+          </li>
         ))}
       </ul>
       {uctenky.length > vidim.length && <p className="t-meta mt-2">{t('…a dalších {n}', { n: (uctenky.length - vidim.length).toLocaleString(loc) })}</p>}
-      <Modal open={!!mazana} onClose={() => setMazana(null)} size="sm" title={t('Smazat účtenku?')}
-        subtitle={mazana ? [mazana.supplier ?? t('Účtenka'), mazana.amount != null ? money(mazana.amount) : null, denNakupu(mazana)].filter(Boolean).join(' · ') : undefined}
-        footer={<>
-          <Button variant="secondary" onClick={() => setMazana(null)}>{t('Zrušit')}</Button>
-          <Button variant="danger" icon="trash" loading={mazu} onClick={smaz}>{t('Smazat')}</Button>
-        </>}>
-        <p className="t-meta">{t('Účtenka zmizí z Financí i z knihy výdajů. Fotka se smaže s ní.')}</p>
-        {chyba && <p role="alert" className="note note-danger mt-3">{chyba}</p>}
+      <Modal open={!!detail} onClose={() => setIdDetailu(null)} size="md" title={detail?.supplier ?? t('Účtenka')}
+        subtitle={detail ? [denNakupu(detail), detail.amount != null ? money(detail.amount) : null, detail.authorName].filter(Boolean).join(' · ') : undefined}>
+        {detail && <DetailUctenky key={detail.id} smiUpravit={smiUpravit} onSmazano={() => setIdDetailu(null)} uctenka={{
+          id: detail.id, supplier: detail.supplier, amount: detail.amount, note: detail.note, photoUrl: detail.photoUrl,
+          date: detail.purchaseDate ?? pragueDaySafe(detail.createdAt), category: detail.category, items: detail.items, toStock: detail.toStock,
+        }} />}
       </Modal>
     </>
   );
@@ -322,7 +343,7 @@ export default function ReceiptsPanel() {
       ) : (data.data?.length ?? 0) > 0 && (
         <div>
           <p className="t-label mb-1">{t('Poslední účtenky')}</p>
-          <SeznamUctenek uctenky={data.data!} limit={30} sFotkou smiMazat={smi('finance.uctenky_upravit')} />
+          <SeznamUctenek uctenky={data.data!} limit={30} sFotkou smiUpravit={smi('finance.uctenky_upravit')} />
         </div>
       )}
     </div>

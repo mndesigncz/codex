@@ -47,20 +47,29 @@ export function normalizeCurrency(currency?: string | null): string {
   return bySymbol[raw] ?? raw.toUpperCase();
 }
 
+/**
+ * Záporná částka má všude stejné znaménko: typografické minus „−" (U+2212).
+ * `Intl` dává spojovník „-", ručně skládané řádky („−{money(x)}") minus —
+ * vedle sebe pak stálo „-3 183 Kč" a „−12 350 Kč" (nález N28).
+ */
+export function sMinusem(text: string): string {
+  return text.replace(/-(?=[^\d]*\d)/, '−');
+}
+
 export function formatMoney(n: number, currency = 'CZK', locale = 'cs-CZ', decimals = 0): string {
   const d = Math.max(0, Math.min(4, Math.trunc(decimals) || 0));
   const val = d > 0 ? (Number(n) || 0) : Math.round(Number(n) || 0);
   const code = normalizeCurrency(currency);
   try {
-    return new Intl.NumberFormat(locale, {
+    return sMinusem(new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: code,
       maximumFractionDigits: d,
       minimumFractionDigits: d,
-    }).format(val);
+    }).format(val));
   } catch {
     // Unknown currency/locale — fall back to a plain grouped number + code.
-    return `${val.toLocaleString(locale || 'cs-CZ', { maximumFractionDigits: d, minimumFractionDigits: d })} ${code}`;
+    return sMinusem(`${val.toLocaleString(locale || 'cs-CZ', { maximumFractionDigits: d, minimumFractionDigits: d })} ${code}`);
   }
 }
 

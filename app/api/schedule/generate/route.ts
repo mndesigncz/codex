@@ -4,7 +4,7 @@ import { tymyCiselniku, idClenu } from '@/lib/tenant';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { pragueToday } from '@/lib/pragueTime';
 import {
-  navrhniRozvrh, ocekavaneTrzby, vycistiNastaveniTrzeb, type ClovekGeneratoru, type TrzbyDnu, type TypSmeny, type VstupGeneratoru,
+  navrhniRozvrh, ocekavaneTrzby, prvniDenGenerovani, vycistiNastaveniTrzeb, type ClovekGeneratoru, type TrzbyDnu, type TypSmeny, type VstupGeneratoru,
 } from '@/lib/rozvrhGenerator';
 import { BEZ_LIMITU, vycistiLimity, type LimityRozvrhu } from '@/lib/rozvrhLimity';
 
@@ -95,9 +95,13 @@ export async function POST(req: Request) {
     // Členství jednou (kolo 62) — stejná množina lidí, ze které vzešel
     // náhled, jinak se směny člena přepnutého jinam tiše zahodí.
     const clenove = new Set(await idClenu(ctx.teamId));
+    // Generátor nikdy nesahá na dnešek a minulost (N1): mazat i vkládat jde
+    // jen od zítřka. Hlídá to server, ne jen okno — starší klient nebo ručně
+    // poslaný požadavek odpracované dny nepřepíše.
+    const od = prvniDenGenerovani(month, pragueToday());
     const platne = list
       .map(s => ({ employeeId: parseInt(s.employeeId), date: String(s.date ?? ''), startTime: String(s.startTime ?? ''), endTime: String(s.endTime ?? ''), type: String(s.type ?? 'flexible') }))
-      .filter(s => s.employeeId && s.date.startsWith(month + '-') && s.startTime && s.endTime && clenove.has(s.employeeId));
+      .filter(s => s.employeeId && s.date.startsWith(month + '-') && s.date >= od && s.startTime && s.endTime && clenove.has(s.employeeId));
     // Verze uloženého měsíce, ze které plánovač vycházel (GET /api/schedule).
     // Bez ní (starší klient) se souběh nehlídá.
     const verze: string | null = typeof body.verze === 'string' && body.verze ? body.verze : null;
@@ -119,7 +123,7 @@ export async function POST(req: Request) {
         smazane AS (
           DELETE FROM shifts
           WHERE ${nahradit}::boolean AND (SELECT ok FROM kontrola)
-            AND team_id = ${ctx.teamId} AND date >= ${month + '-01'} AND date <= ${month + '-31'}
+            AND team_id = ${ctx.teamId} AND date >= ${od} AND date <= ${month + '-31'}
           RETURNING id
         ),
         vlozene AS (
@@ -138,7 +142,7 @@ export async function POST(req: Request) {
         konflikt: true,
       }, { status: 409 });
     }
-    return NextResponse.json({ inserted: Number(r.vlozeno) || 0, ok: true });
+    return NextResponse.json({ inserted: Number(r.vlozeno) || 0, ok: true, od });
   }
 
   // ---- Preview path: run the algorithm ----
@@ -329,16 +333,18 @@ export async function POST(req: Request) {
   // (zapnuto, když to role smí).
   const smiMazat = ctx.role.opravneni.has('rozvrh.mazat_mesic');
   const nahradit = smiMazat && body.nahradit !== false;
-  let ulozene: VstupGeneratoru['ulozene'] = [];
-  if (!nahradit) {
-    const rows = await sql`
-      SELECT employee_id, date, start_time, end_time, type FROM shifts
-      WHERE team_id = ${ctx.teamId} AND date >= ${month + '-01'} AND date <= ${month + '-31'}`;
-    ulozene = (rows as any[]).map(r => ({
-      employeeId: Number(r.employee_id), date: String(r.date).slice(0, 10),
-      startTime: String(r.start_time).slice(0, 5), endTime: String(r.end_time).slice(0, 5), type: r.type ?? null,
-    }));
-  }
+  // Dnešek a minulost zůstávají VŽDY (N1): navrhuje se až od zítřka a směny
+  // před ním se generátoru předají jako uložené i při přepisu měsíce, ať se
+  // lidem počítají do směn, hodin a dnů v řadě.
+  const od = prvniDenGenerovani(month, pragueToday());
+  const ulozeneDo = nahradit ? od : `${month}-32`;
+  const rows = await sql`
+    SELECT employee_id, date, start_time, end_time, type FROM shifts
+    WHERE team_id = ${ctx.teamId} AND date >= ${month + '-01'} AND date <= ${month + '-31'} AND date < ${ulozeneDo}`;
+  const ulozene: VstupGeneratoru['ulozene'] = (rows as any[]).map(r => ({
+    employeeId: Number(r.employee_id), date: String(r.date).slice(0, 10),
+    startTime: String(r.start_time).slice(0, 5), endTime: String(r.end_time).slice(0, 5), type: r.type ?? null,
+  }));
 
   // Odpočinek mezi směnami, nejdelší směna a týdenní strop (kolo 8): generátor je dodrží.
   const { limity, zacatekTydne } = await limityPodniku(ctx.teamId);
@@ -352,6 +358,7 @@ export async function POST(req: Request) {
     pravidla: { balanceShifts, splitShifts },
     trzby,
     ulozene,
+    od,
     limity,
     zacatekTydne,
   });
@@ -363,6 +370,8 @@ export async function POST(req: Request) {
     ...vysledek,
     // Z čeho návrh vyšel: s přepsáním měsíce, nebo vedle uložených směn.
     nahradit,
+    // Od kterého dne návrh je a co nejdřív uložení nahradí (dřívější dny zůstávají).
+    od,
     ...(stavTrzeb ? { trzby: { stav: stavTrzeb, prah: stavTrzeb === 'ok' ? nastaveniTrzeb.prah : null } } : {}),
   });
 }

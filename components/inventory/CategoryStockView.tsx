@@ -51,7 +51,7 @@ function ItemControls({ item, onStep, onEditItem, onRemoveItem }: {
           <Button variant="secondary" size="sm" iconOnly icon="minus" aria-label={t('Ubrat zavřené balení — {nazev}', { nazev: item.name })}
             disabled={item.quantity <= 0} onClick={() => onStep(item, -1)} />
           <span className="text-[15px] font-semibold text-[#16181A] tabular-nums min-w-[3.5rem] text-center">
-            {item.quantity} <span className="text-xs font-medium text-black/55">{item.unit}</span>
+            {fmtAmount(Number(item.quantity) || 0)} <span className="text-xs font-medium text-black/55">{item.unit}</span>
           </span>
           <Button variant="secondary" size="sm" iconOnly icon="plus" aria-label={t('Přidat zavřené balení — {nazev}', { nazev: item.name })}
             onClick={() => onStep(item, 1)} />

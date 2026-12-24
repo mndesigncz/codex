@@ -109,7 +109,7 @@ export async function ulozRecepturu(teamId: number, meId: number, u: UlozeniRece
   return { predtim: p.predtim, ted: p.ted, rozdil };
 }
 
-/** Tělo požadavku → suroviny k uložení (nejvýš 12, kladné množství). */
+/** Tělo požadavku → suroviny k uložení (nejvýš 12, kladné množství). Tvar předem ověř přes `vadaSurovinZTela`. */
 export function surovinyZTela(raw: unknown): { itemId: number; amount: number }[] {
   const out: { itemId: number; amount: number }[] = [];
   for (const ing of (Array.isArray(raw) ? raw : []).slice(0, 12)) {

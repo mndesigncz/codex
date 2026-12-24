@@ -255,6 +255,8 @@ export default function EmployerLayout({ user }: Props) {
     if (view === 'tasks') predejUkolum(arg);
     setInventoryCat(view === 'inventory' ? arg : undefined);
     if (view === 'inventory') setInventoryN(n => n + 1);
+    // „Nová účtenka" z hledání (Ctrl K): okno Účtenky nad Financemi.
+    if (view === 'finance' && arg === 'uctenky' && ma(UCTENKY)) setReceiptsOpen(true);
     setRecipeProduct(view === 'recipes' ? arg : undefined);
     setChatConvId(view === 'chat' && arg ? Number(arg) : null);
     setGuideId(view === 'guides' && arg && /^\d+$/.test(arg) ? Number(arg) : null);
@@ -621,7 +623,9 @@ export default function EmployerLayout({ user }: Props) {
             // jen ukusovalo z plochy na zprávy: z 844px displeje zbývalo
             // na vlákno 467, a pod psacím polem bylo 80px prázdna.
             ? 'pb-[84px] md:pb-4 overflow-hidden flex flex-col mx-2 my-2 md:m-4'
-            : 'pb-36 md:pb-4 overflow-y-auto scrollbar-thin'}`}>
+            // N58: na počítači 96 px dole, ať jde poslední řádek stránky vysunout nad plovoucí chat
+            // (56 px v pravém dolním rohu) — s 16 px zůstala částka posledního řádku knihy pod ním.
+            : 'pb-36 md:pb-24 overflow-y-auto scrollbar-thin'}`}>
           {currentView === 'chat' ? (
             <ErrorBoundary resetKey={currentView} oblast={title}>{renderView()}</ErrorBoundary>
           ) : (

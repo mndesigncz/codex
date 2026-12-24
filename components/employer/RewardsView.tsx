@@ -28,8 +28,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from '../Icons';
 import {
-  Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, Textarea, Toast,
-} from '../ui';
+  Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Select, Skeleton, Switch, Textarea, Toast, PoleCisla } from '../ui';
 import { MAX_NAZEV_ODMENY, validujOdmenu, type ChybaOdmeny } from '@/lib/odmenyKatalog';
 import { DEFAULT_POINTS, normalizeLevels, normalizePoints, type RewardLevel, type PointsConfig } from '@/lib/rewardLevels';
 import { MAX_HODNOT, MAX_PRISPEVEK, VYCHOZI_HODNOTY, VYCHOZI_PRISPEVEK, nastaveniDiku, type NastaveniDiku } from '@/lib/podekovani';
@@ -220,21 +219,24 @@ function Zebricek({ smiHodnotit, smiProfil, vidiHodnoceni, onHodnotit, onPochval
       ) : (
         <ul className="list mt-1">
           {poradi.map((s, i) => {
-            const uroven = `${s.uroven}${s.dalsi ? ` · ${t('do {dalsi} zbývá {n}', { dalsi: s.dalsi, n: s.zbyva.toLocaleString(loc) })}` : ''}`;
+            // Telefon: kolik zbývá má vlastní řádek, s hodnocením stojí vedle „Ohodnotit“ (vedle bodů a „···“ by se zkrátilo).
+            const zbyva = s.dalsi ? t('do {dalsi} zbývá {n}', { dalsi: s.dalsi, n: s.zbyva.toLocaleString(loc) }) : null;
+            const uroven = <span className="block sm:truncate max-sm:whitespace-normal">{s.uroven}{zbyva && <><span className="max-sm:hidden"> · </span><span className={smiHodnotit ? 'max-sm:hidden' : 'max-sm:block'}>{zbyva}</span></>}</span>;
             // Stavové chipy jdou pod úroveň, ne do ocasu řádku: tam by stály před body a různě
             // široké („2 výtky" + „1 k hodnocení") by body každého člověka posunuly jinam —
             // čísla musí ležet v jednom sloupci (DP §0 tah 8, §3.6).
             const stav = vidiHodnoceni && (s.vytek > 0 || s.kHodnoceni > 0) ? (
-              <span className="mt-1.5 flex flex-wrap gap-1.5">
+              <>
                 {s.vytek > 0 && <Chip tone="bad" size="sm" icon="warning">{t('{n, plural, one {# výtka} few {# výtky} other {# výtek}}', { n: s.vytek })}</Chip>}
                 {s.kHodnoceni > 0 && <Chip tone="wait" size="sm">{t('{n} k hodnocení', { n: s.kHodnoceni.toLocaleString(loc) })}</Chip>}
-              </span>
+              </>
             ) : null;
-            const meta = stav ? <><span className="block truncate">{uroven}</span>{stav}</> : uroven;
+            // S hodnocením stojí stav na telefonu v druhém řádku vpravo vedle „Ohodnotit“ (`telefon`).
+            const meta = stav ? <>{uroven}<span className={`mt-1.5 flex flex-wrap gap-1.5 ${smiHodnotit ? 'max-sm:hidden' : ''}`}>{stav}</span></> : uroven;
             const lead = (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 max-sm:gap-1">
                 {/* Pořadí začíná na L karty (P5) — dřív zarovnané doprava v boxu 24, číslice o 13 px dovnitř. */}
-                <span className="t-label w-6 text-left tabular-nums">{i + 1}.</span>
+                <span className="t-label w-6 max-sm:w-5 text-left tabular-nums">{i + 1}.</span>
                 <Avatar emoji={s.avatar} size="sm" />
               </span>
             );
@@ -249,15 +251,31 @@ function Zebricek({ smiHodnotit, smiProfil, vidiHodnoceni, onHodnotit, onPochval
               );
             }
             return (
-              <ListRow key={s.id} lead={lead} title={s.jmeno} meta={meta} value={s.body.toLocaleString(loc)} valueMeta={t('{n, plural, one {bod} few {body} other {bodů}}', { n: s.body })}
+              // Telefon: body a „···“ u jména, pod nimi „Ohodnotit“ na ose textu a stav vpravo. Tři akce
+              // u pravé hrany nechávaly pod každým jménem prázdný pruh a stav plaval sám na řádku.
+              <ListRow key={s.id} akceVRadku
+                telefon={smiHodnotit ? <>
+                  <Button variant="secondary" size="sm" className="shrink-0" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
+                  {(zbyva || stav) && <span className="min-w-0 flex flex-col items-end gap-1 text-right">
+                    {zbyva && <span className="text-[13px] leading-snug text-black/55">{zbyva}</span>}
+                    {stav && <span className="flex flex-wrap justify-end gap-1">{stav}</span>}
+                  </span>}
+                </> : undefined}
+                lead={lead} title={s.jmeno} meta={meta} value={s.body.toLocaleString(loc)} valueMeta={t('{n, plural, one {bod} few {body} other {bodů}}', { n: s.body })}
                 actions={smiHodnotit ? (
                   <>
                     {/* Akce řádku není limetka ani inkoust: tři lidé = tři „hlavní" akce (DP §3.1). */}
-                    <Button variant="secondary" size="sm" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
-                    <Button variant="ghost" size="sm" iconOnly icon="award" aria-label={t('Pochválit: {jmeno}', { jmeno: s.jmeno })} title={t('Pochválit')} onClick={() => onPochvalit(s)} />
+                    <Button variant="secondary" size="sm" className="max-sm:hidden" onClick={() => onHodnotit(s)} aria-label={`Ohodnotit: ${s.jmeno}`}>{t('Ohodnotit')}</Button>
+                    <Button variant="ghost" size="sm" iconOnly icon="award" className="max-sm:hidden" aria-label={t('Pochválit: {jmeno}', { jmeno: s.jmeno })} title={t('Pochválit')} onClick={() => onPochvalit(s)} />
                     {smiProfil && (
-                      <Button variant="ghost" size="sm" iconOnly icon="user" aria-label={`Profil: ${s.jmeno}`} onClick={() => onProfil(s.id)} />
+                      <Button variant="ghost" size="sm" iconOnly icon="user" className="max-sm:hidden" aria-label={`Profil: ${s.jmeno}`} onClick={() => onProfil(s.id)} />
                     )}
+                    <span className="sm:hidden">
+                      <Menu size="sm" label={t('Další akce: {nazev}', { nazev: s.jmeno })} items={[
+                        { label: t('Pochválit'), icon: 'award', onClick: () => onPochvalit(s) },
+                        ...(smiProfil ? [{ label: t('Profil'), icon: 'user', onClick: () => onProfil(s.id) }] : []),
+                      ]} />
+                    </span>
                   </>
                 ) : undefined} />
             );
@@ -402,7 +420,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
           <BodyVstup id={id} value={body[klic]} min={zaporne ? -100 : 0} max={100}
             onChange={n => setBody(p => ({ ...p, [klic]: n }))} />
         ) : (
-          <Input id={id} type="number" inputMode="numeric" min={0} max={100} value={body[klic]}
+          <PoleCisla id={id} min={0} max={100} value={body[klic]}
             onChange={e => {
               const n = Number.parseInt(e.target.value, 10);
               setBody(p => ({ ...p, [klic]: Math.max(0, Math.min(100, Number.isFinite(n) ? n : 0)) }));
@@ -482,7 +500,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
                 </span>
                 <span className="flex items-center gap-3">
                   <span className="flex items-center gap-1.5">
-                    <Input id={`auto-${d}`} type="number" inputMode="numeric" min={0} max={MAX_BODU_AUTO} value={auto[d].body} aria-label={t('Body: {co}', { co: popis })} disabled={!auto[d].zap}
+                    <PoleCisla id={`auto-${d}`} min={0} max={MAX_BODU_AUTO} value={auto[d].body} aria-label={t('Body: {co}', { co: popis })} disabled={!auto[d].zap}
                       onChange={e => setAuto(a => ({ ...a, [d]: { ...a[d], body: Math.max(0, Math.min(MAX_BODU_AUTO, Number.parseInt(e.target.value, 10) || 0)) } }))} className="!w-20 tabular-nums" />
                     <span className="t-meta">b</span>
                   </span>
@@ -500,8 +518,8 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
         <p className="t-meta mt-1 text-pretty">{t('Každý může kolegovi poslat 5, 10 nebo 20 bodů z měsíčního příspěvku, s hodnotou podniku a větou. Nevyužité body 1. dne propadnou. Nula poděkování vypne.')}</p>
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="dik-prispevek" label={t('Měsíční příspěvek na poděkování (b)')} hint={t('Kolik bodů smí každý za měsíc rozdat kolegům.')}>
-            <Input id="dik-prispevek" type="number" inputMode="numeric" min={0} max={MAX_PRISPEVEK} value={prispevek}
-              onChange={e => setPrispevek(e.target.value.replace(/\D/g, ''))} className="tabular-nums" />
+            <PoleCisla id="dik-prispevek" min={0} max={MAX_PRISPEVEK} value={prispevek}
+              onChange={e => setPrispevek(e.target.value)} className="tabular-nums" />
           </Field>
           <Field id="dik-hodnoty" label={t('Hodnoty podniku')} hint={t('Oddělené čárkou, nejvýš {n}. V poděkování jako #ochota, #tým.', { n: MAX_HODNOT })}>
             <Input id="dik-hodnoty" value={hodnoty} onChange={e => setHodnoty(e.target.value)} placeholder={VYCHOZI_HODNOTY.join(', ')} />
@@ -528,7 +546,7 @@ function FormularBodu({ levels: vychoziUrovne, points: vychoziBody, dik: vychozi
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-[10rem_minmax(0,1fr)] gap-3">
                 <Field id={`uroven-${i}-od`} label={t('Od bodů')} hint={i === 0 ? t('Základní úroveň platí vždy od 0.') : undefined}>
-                  <Input id={`uroven-${i}-od`} type="number" inputMode="numeric" min={0} value={l.minPoints} disabled={i === 0}
+                  <PoleCisla id={`uroven-${i}-od`} min={0} value={l.minPoints} disabled={i === 0}
                     onChange={e => zmenUroven(i, { minPoints: Math.max(0, Number.parseInt(e.target.value, 10) || 0) })} className="tabular-nums" />
                 </Field>
                 <Field id={`uroven-${i}-vyhody`} label={t('Výhody')}>
@@ -665,7 +683,7 @@ function NovaVyzvaOkno({ onClose, onHotovo }: { onClose: () => void; onHotovo: (
           <Input id="vyzva-odmena" value={odmenaText} onChange={e => setOdmenaText(e.target.value)} maxLength={MAX_ODMENA_TEXT} placeholder={t('Pizza pro tým')} />
         </Field>
         <Field id="vyzva-body" label={t('Body každému (nepovinné)')} hint={t('Připíšou se všem lidem podniku po splnění.')}>
-          <Input id="vyzva-body" type="number" inputMode="numeric" min={0} max={MAX_ODMENA_BODY} value={odmenaBody} onChange={e => setOdmenaBody(e.target.value)} className="!w-full sm:!w-32 tabular-nums" />
+          <PoleCisla id="vyzva-body" min={0} max={MAX_ODMENA_BODY} value={odmenaBody} onChange={e => setOdmenaBody(e.target.value)} className="!w-full sm:!w-32 tabular-nums" />
         </Field>
         {chyba && <p className="note note-danger text-sm" role="alert">{chyba}</p>}
       </div>
@@ -766,11 +784,11 @@ function SpravaKatalogu() {
           <Input id="nova-odmena-nazev" value={nazev} onChange={e => setNazev(e.target.value)} maxLength={MAX_NAZEV_ODMENY} placeholder={t('Např. Směna končí o hodinu dřív')} />
         </Field>
         <Field id="nova-odmena-cena" label={t('Cena v bodech')} className="max-sm:order-3">
-          <Input id="nova-odmena-cena" type="number" inputMode="numeric" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
+          <PoleCisla id="nova-odmena-cena" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
         </Field>
         <Field id="nova-odmena-bonus" label={t('Bonus k výplatě')} hint={t('Volitelné; schválení ho zapíše jako prémii.')} className="col-span-2 sm:col-span-1 max-sm:order-4">
           <div className="relative">
-            <Input id="nova-odmena-bonus" type="number" inputMode="numeric" min={0} value={bonus} onChange={e => setBonus(e.target.value)} className="tabular-nums pr-9" />
+            <PoleCisla id="nova-odmena-bonus" min={0} value={bonus} onChange={e => setBonus(e.target.value)} className="tabular-nums pr-9" />
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
           </div>
         </Field>

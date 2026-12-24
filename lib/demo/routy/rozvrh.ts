@@ -10,7 +10,7 @@ import { LIDE, KDO_JSEM, clen } from '../data/lide';
 import { OTEVIRACI_DOBA, type DemoStav, type Smena } from '../stav';
 import { mojeRole } from './zaklad';
 import { coverageGaps, missingSlots } from '@/lib/coverage';
-import { navrhniRozvrh, type ClovekGeneratoru } from '@/lib/rozvrhGenerator';
+import { navrhniRozvrh, prvniDenGenerovani, type ClovekGeneratoru } from '@/lib/rozvrhGenerator';
 
 /** Otisk uložených směn měsíce (jako md5 na serveru: souběh se pozná změnou). */
 function verzeMesice(s: DemoStav, mesic: string): string {
@@ -62,7 +62,10 @@ export const rozvrh: Obsluha = (p, k) => {
       const dny = [...poDni.keys()].sort();
       const gaps = coverageGaps(OTEVIRACI_DOBA, poDni, dny);
       const understaffed = missingSlots(OTEVIRACI_DOBA, typyProGenerator(s) as any, poDni, dny);
-      return ok({ shifts: smeny.map(tvarSmeny), gaps, understaffed, demand: {}, verze: verzeMesice(s, mesic) });
+      // Stav publikování (D3): po „Uložit a publikovat" zůstávalo v ukázce „Nepublikováno".
+      const pub = s.publikaceRozvrhu?.[mesic];
+      const publication = pub ? { publishedAt: pub.publishedAt, zmeneno: pub.verze !== verzeMesice(s, mesic) } : null;
+      return ok({ shifts: smeny.map(tvarSmeny), gaps, understaffed, demand: {}, verze: verzeMesice(s, mesic), publication });
     }
     if (metoda === 'POST') {
       const list: any[] = Array.isArray(p.telo?.shifts) ? p.telo.shifts : [];
@@ -79,7 +82,13 @@ export const rozvrh: Obsluha = (p, k) => {
       const id = q.get('id');
       const mesic = q.get('month');
       if (id) { s.smeny = s.smeny.filter(x => x.id !== Number(id)); return ok(); }
-      if (mesic) { s.smeny = s.smeny.filter(x => !x.date.startsWith(mesic + '-')); return ok(); }
+      if (mesic) {
+        // Jako skutečná routa: dnešek a minulost zůstávají (podklad pro mzdy), maže se od zítřka.
+        const od = prvniDenGenerovani(mesic, s.dnes);
+        const pred = s.smeny.length;
+        s.smeny = s.smeny.filter(x => !(x.date.startsWith(mesic + '-') && x.date >= od));
+        return ok({ ok: true, deleted: pred - s.smeny.length, from: od });
+      }
       return chyba('Chybí id nebo měsíc');
     }
   }
@@ -101,16 +110,18 @@ export const rozvrh: Obsluha = (p, k) => {
       if (verze && verze !== verzeMesice(s, mesic)) {
         return chyba('Rozvrh tohoto měsíce mezitím někdo změnil. Nic se neuložilo, zkontroluj uložené směny a ulož znovu.', 409, { konflikt: true });
       }
-      if (b.replaceMonth === true) s.smeny = s.smeny.filter(x => !x.date.startsWith(mesic + '-'));
+      // Jako server (N1): mazat i vkládat jen od zítřka, dnešek a minulost zůstávají.
+      const od = prvniDenGenerovani(mesic, s.dnes);
+      if (b.replaceMonth === true) s.smeny = s.smeny.filter(x => !x.date.startsWith(mesic + '-') || x.date < od);
       let n = 0;
       for (const x of list) {
         const employeeId = Number(x.employeeId);
-        if (!employeeId || !String(x.date ?? '').startsWith(mesic + '-') || !x.startTime || !x.endTime) continue;
+        if (!employeeId || !String(x.date ?? '').startsWith(mesic + '-') || String(x.date) < od || !x.startTime || !x.endTime) continue;
         s.smeny.push({ id: ++s.dalsiId, employeeId, date: String(x.date), startTime: String(x.startTime), endTime: String(x.endTime), type: String(x.type ?? 'flexible') });
         n++;
       }
       k.hlas('rozvrh-ulozen', { mesic, pocet: n });
-      return { status: 200, telo: { inserted: n, ok: true }, zpozdeni: 260 };
+      return { status: 200, telo: { inserted: n, ok: true, od }, zpozdeni: 260 };
     }
 
     const nahradit = opr.has('rozvrh.mazat_mesic') && b.nahradit !== false;
@@ -127,16 +138,17 @@ export const rozvrh: Obsluha = (p, k) => {
         priorDates: [], splitOk: true,
       };
     });
-    const ulozene = nahradit ? [] : s.smeny.filter(x => x.date.startsWith(mesic + '-'))
+    const od = prvniDenGenerovani(mesic, s.dnes);
+    const ulozene = s.smeny.filter(x => x.date.startsWith(mesic + '-') && (!nahradit || x.date < od))
       .map(x => ({ employeeId: x.employeeId, date: x.date, startTime: x.startTime, endTime: x.endTime, type: x.type }));
     const vysledek = navrhniRozvrh({
       month: mesic, lide, typy: typyProGenerator(s), openingHours: OTEVIRACI_DOBA,
-      pevne: [], pravidla: { balanceShifts: true, splitShifts: false }, trzby: null, ulozene,
+      pevne: [], pravidla: { balanceShifts: true, splitShifts: false }, trzby: null, ulozene, od,
     });
     k.hlas('rozvrh-vygenerovan', { mesic, pocet: vysledek.proposed.length });
     // Generování chvilku trvá i na skutečném serveru; bez prodlevy by tlačítko
     // „Vygenerovat" neukázalo ani stav načítání.
-    return { status: 200, telo: { ...vysledek, nahradit }, zpozdeni: 700 };
+    return { status: 200, telo: { ...vysledek, nahradit, od }, zpozdeni: 700 };
   }
 
   // ---- Zveřejnění: rozešle upozornění lidem se směnou ----
@@ -144,7 +156,9 @@ export const rozvrh: Obsluha = (p, k) => {
     const mesic = String(p.telo?.month ?? '');
     const lidi = new Set(s.smeny.filter(x => x.date.startsWith(mesic + '-')).map(x => x.employeeId));
     k.hlas('rozvrh-publikovan', { mesic, lidi: lidi.size });
-    return { status: 200, telo: { ok: true, notified: lidi.size }, zpozdeni: 320 };
+    const publishedAt = new Date().toISOString();
+    (s.publikaceRozvrhu ??= {})[mesic] = { publishedAt, verze: verzeMesice(s, mesic) };
+    return { status: 200, telo: { ok: true, notified: lidi.size, publishedAt }, zpozdeni: 320 };
   }
   if (cesta === '/api/schedule/adjust' && metoda === 'POST') return ok({ changes: [], warnings: [] });
   if (cesta === '/api/schedule/rules') {
@@ -208,8 +222,8 @@ export const rozvrh: Obsluha = (p, k) => {
   if (cesta === '/api/shifts/offers') {
     if (metoda === 'GET') {
       return ok({
-        meId, isEmployer: opr.has('rozvrh.burza_schvalit') || s.role === 'vedeni',
-        offers: s.nabidky.map(n => {
+        meId, isEmployer: opr.has('rozvrh.vymeny_schvalovat') || s.role === 'vedeni',
+        offers: s.nabidky.filter(n => n.status === 'open' || n.status === 'claimed' || n.offeredBy === meId || n.claimedBy === meId).map(n => {
           const sm = s.smeny.find(x => x.id === n.shiftId);
           return {
             id: n.id, shiftId: n.shiftId, offeredBy: n.offeredBy, claimedBy: n.claimedBy, status: n.status, note: n.note,
@@ -219,6 +233,48 @@ export const rozvrh: Obsluha = (p, k) => {
           };
         }),
       });
+    }
+    // D11: burza v ukázce opravdu pracuje (dřív všechno kromě GET jen odpovědělo „ok“, takže
+    // nabídnutá směna v burze nebyla a šla nabídnout znovu). Pravidla jako app/api/shifts/offers.
+    const b = p.telo ?? {};
+    if (metoda === 'POST') {
+      const sm = s.smeny.find(x => x.id === Number(b.shiftId));
+      if (!sm) return chyba('Směna nenalezena.', 404);
+      if (sm.employeeId !== meId) return chyba('Můžeš nabídnout jen svou směnu.', 403);
+      if (sm.date < s.dnes) return chyba('Minulou směnu nabídnout nelze.');
+      if (s.nabidky.some(n => n.shiftId === sm.id && (n.status === 'open' || n.status === 'claimed'))) return chyba('Tato směna už je v burze.', 409);
+      const nova = { id: ++s.dalsiId, shiftId: sm.id, offeredBy: meId, claimedBy: null, status: 'open' as const, note: String(b.note ?? '').slice(0, 500) || null };
+      s.nabidky.push(nova);
+      k.hlas('smena-nabidnuta', { id: nova.id, shiftId: sm.id });
+      return ok({ ok: true, id: nova.id });
+    }
+    if (metoda === 'PATCH') {
+      const n = s.nabidky.find(x => x.id === Number(b.id));
+      if (!n) return chyba('Nabídka nenalezena.', 404);
+      if (b.action === 'claim') {
+        if (n.status !== 'open') return chyba('Tuto směnu už si někdo vzal.', 409);
+        if (n.offeredBy === meId) return chyba('Nemůžeš si vzít vlastní směnu.');
+        n.claimedBy = meId; n.status = 'claimed';
+        k.hlas('smena-prevzata', { id: n.id });
+        return ok({ ok: true });
+      }
+      if (b.action === 'cancel') {
+        if (n.offeredBy !== meId) return chyba('Můžeš zrušit jen vlastní nabídku.', 403);
+        if (n.status === 'approved') return chyba('Schválenou výměnu nelze zrušit.');
+        s.nabidky = s.nabidky.filter(x => x !== n);
+        return ok({ ok: true });
+      }
+      if (b.action === 'approve' || b.action === 'reject') {
+        if (!opr.has('rozvrh.vymeny_schvalovat')) return chyba('Na schvalování výměn nemáš oprávnění.', 403);
+        if (n.status !== 'claimed' || !n.claimedBy) return chyba('Není co schvalovat.');
+        if (b.action === 'reject') { n.status = 'open'; n.claimedBy = null; return ok({ ok: true }); }
+        const sm = s.smeny.find(x => x.id === n.shiftId);
+        if (sm) sm.employeeId = n.claimedBy;
+        n.status = 'approved';
+        k.hlas('vymena-schvalena', { id: n.id });
+        return ok({ ok: true });
+      }
+      return chyba('Neplatná akce.');
     }
     return ok({ ok: true });
   }

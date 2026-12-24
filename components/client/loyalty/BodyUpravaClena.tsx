@@ -7,7 +7,7 @@
 // jde do historie změn s důvodem.
 
 import { useState } from 'react';
-import { Button, Field, Input, Modal, Segmented, Textarea } from '../../ui';
+import { Button, Field, Input, Modal, Segmented, Textarea, PoleCisla } from '../../ui';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { apiMessage, okJson } from '@/lib/api';
 import { cisloCs } from '@/lib/bodyPravidla';
@@ -81,8 +81,13 @@ export function UpravaClenaOkno({ clen, smiBody, smiKredit, oznam, onHotovo, onZ
           hint={co === 'utrata' ? 'Útrata určuje úroveň, když podnik počítá úrovně podle útraty. Kladné číslo přičte, záporné odečte.'
             : co === 'kredit' ? 'Kredit jsou peníze hosta u podniku. Kladné číslo přičte, záporné odečte.'
             : 'Kladné číslo přičte, záporné odečte.'}>
-          <Input id="body-delta" type="number" inputMode="numeric" autoFocus min={-MAX} max={MAX} className="!w-36"
-            value={delta} onChange={e => setDelta(e.target.value)} />
+          {/* ± vedle pole: číselná klávesnice telefonu minus nemá (N69); pole samo má plnou klávesnici. */}
+          <div className="flex items-center gap-2">
+            <PoleCisla id="body-delta" autoFocus min={-MAX} max={MAX} className="!w-36"
+              value={delta} onChange={e => setDelta(e.target.value)} />
+            <Button variant="secondary" data-otocit-znamenko aria-label="Otočit znaménko" title="Otočit znaménko"
+              onClick={() => setDelta(d => (d.trim().startsWith('-') ? d.trim().slice(1) : `-${d.trim()}`))}>±</Button>
+          </div>
         </Field>
         {platne && <p role="status" aria-live="polite" className="text-sm text-black/65">Po úpravě: <b className="tabular-nums">{fmt(stav)} → {fmt(stav + cislo)}</b></p>}
         <Field id="body-proc" label="Proč" hint="Uvidíš to v deníku člena a v historii změn. Nepovinné.">

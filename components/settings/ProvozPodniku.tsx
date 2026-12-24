@@ -14,7 +14,7 @@
 // takže po uložení se překreslí všude. Texty zůstávají ve slovníku `tym`, odkud přišly.
 
 import { useState } from 'react';
-import { Button, Field, Input, Select, Skeleton, Toast } from '../ui';
+import { Button, Field, Input, Select, Skeleton, Toast, PoleCisla } from '../ui';
 import { ErrorState } from '../ui/ErrorState';
 import { useDataWidgetu, obnovDataWidgetu } from '../widgety/useDataWidgetu';
 import { useOpravneni } from '../role/useOpravneni';
@@ -156,7 +156,7 @@ export default function ProvozPodniku() {
             <Input id="tym-pasmo" readOnly value={t('Střední Evropa (Praha, Berlín, Varšava)')} />
           </Field>
           <Field id="tym-cil" label={t('Cíl mzdových nákladů (%)')} hint={t('Podíl mezd na tržbách — Mzdy za období ukážou, jestli jste v cíli.')}>
-            <Input id="tym-cil" type="number" inputMode="numeric" min={0} max={100} placeholder="30" disabled={ukladam || !smiCil}
+            <PoleCisla id="tym-cil" min={0} max={100} placeholder="30" disabled={ukladam || !smiCil}
               value={cilMezd ?? (team.labor_target_pct != null ? String(team.labor_target_pct) : '')}
               onChange={e => setCilMezd(e.target.value)}
               onBlur={() => {
@@ -168,7 +168,7 @@ export default function ProvozPodniku() {
           </Field>
           {/* Cílová marže (kolo 7): Receptury podle ní barví a řadí, rady o marži s ní počítají. Prázdné = výchozí 65 %. */}
           <Field id="tym-cil-marze" label={t('Cílová marže na položku (%)')} hint={t('Marže položky menu po surovinách — Receptury podle ní barví a filtrují „Pod cílem". Prázdné = 65 %.')}>
-            <Input id="tym-cil-marze" type="number" inputMode="numeric" min={1} max={95} placeholder="65" disabled={ukladam || !smiCil}
+            <PoleCisla id="tym-cil-marze" min={1} max={95} placeholder="65" disabled={ukladam || !smiCil}
               value={cilMarze ?? (team.margin_target_pct != null ? String(team.margin_target_pct) : '')}
               onChange={e => setCilMarze(e.target.value)}
               onBlur={() => {

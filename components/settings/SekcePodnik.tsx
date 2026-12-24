@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button, Field, Input, Select, Skeleton } from '../ui';
+import { Button, Field, Input, Select, Skeleton, PoleCisla } from '../ui';
 import { ErrorState } from '../ui/ErrorState';
 import { useLoad } from '../ui/useLoad';
 import { useOpravneni } from '../role/useOpravneni';
@@ -159,10 +159,10 @@ export default function SekcePodnik({ pravidelneNaklady }: {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field id="nast-p-nizky" label={t('Nízký stav')}>
-            <Input id="nast-p-nizky" type="number" inputMode="numeric" min={0} step={1} value={nizky} disabled={!smiPrahy} onChange={e => setNizky(e.target.value)} />
+            <PoleCisla id="nast-p-nizky" min={0} step={1} value={nizky} disabled={!smiPrahy} onChange={e => setNizky(e.target.value)} />
           </Field>
           <Field id="nast-p-kriticky" label={t('Kritický stav')}>
-            <Input id="nast-p-kriticky" type="number" inputMode="numeric" min={0} step={1} value={kriticky} disabled={!smiPrahy} onChange={e => setKriticky(e.target.value)} />
+            <PoleCisla id="nast-p-kriticky" min={0} step={1} value={kriticky} disabled={!smiPrahy} onChange={e => setKriticky(e.target.value)} />
           </Field>
         </div>
         {!smiPrahy && <p className="t-meta -mt-4">{t('Prahy skladu mění jen ten, kdo smí spravovat kategorie skladu.')}</p>}

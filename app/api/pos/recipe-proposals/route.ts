@@ -1,3 +1,4 @@
+import { vadaSurovinZTela } from '@/lib/recepturyVerze';
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { pozaduj, jeOdpoved, clenoveSOpravnenim } from '@/lib/opravneniDb';
@@ -85,6 +86,8 @@ export async function POST(req: NextRequest) {
   if (!reason) return chyba('Napiš, proč recepturu měníš — vedení to potřebuje k rozhodnutí.', 400);
   if (reason.length > MAX_DELKA_DUVODU) return chyba(`Důvod může mít nejvýš ${MAX_DELKA_DUVODU} znaků.`, 400);
   const jmeno = b?.productName ? String(b.productName).slice(0, 160) : null;
+  const vada = vadaSurovinZTela(b?.ingredients);
+  if (vada) return chyba(vada, 400);
   try {
     const nove = await doplnSuroviny(c.teamId, surovinyZTela(b?.ingredients));
     const puvodni = await snimekReceptury(c.teamId, productId);

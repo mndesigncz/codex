@@ -14,9 +14,12 @@ import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { neon } from '@neondatabase/serverless';
 import { cashDifference, normalizeMovements } from '@/lib/closing';
 import { pragueToday, pragueDaySafe } from '@/lib/pragueTime';
-import { countsTowardWages, wagesTotal } from '@/lib/wages';
+import { countsTowardWages } from '@/lib/wages';
+import { mzdyPodnikuZaObdobi } from '@/lib/mzdyObdobiDb';
 import { menaPodniku } from '@/lib/menaPodniku';
 import { hodnotaZasobTymu } from '@/lib/hodnotaZasobDb';
+import type { PolozkaUctenky } from '@/lib/uctenkyPolozky';
+import { polozkyUctenek } from '@/lib/uctenkyPolozkyDb';
 import { normName } from '@/lib/menuPos';
 import {
   cistyVysledek, jeKategorieUctenky, pevneNakladyZDb, soucetPevnychNakladu, type KategorieUctenky, type PolozkaObjednavky,
@@ -121,6 +124,7 @@ export async function GET(req: NextRequest) {
     category?: KategorieUctenky | null;
     orderId?: number; items?: PolozkaObjednavky[]; orderedBy?: string | null;
     supplier?: string | null;
+    receiptItems?: PolozkaUctenky[]; toStock?: boolean;
   };
   const ledger: Row[] = [];
   // Jméno dodavatele očištěné pro seskupení („MAKRO" = „Makro"); prázdné = bez dodavatele.
@@ -131,7 +135,8 @@ export async function GET(req: NextRequest) {
   let receiptRows: any[] = [];
   try {
     receiptRows = await sql`
-      SELECT id, photo_url, supplier, amount, note, created_at, purchase_date, category FROM receipts
+      SELECT id, photo_url, supplier, amount, note, created_at, purchase_date, category,
+             (to_jsonb(receipts)->>'to_stock')::boolean AS to_stock FROM receipts
       WHERE team_id = ${u.team_id}
         AND COALESCE(purchase_date, to_char((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague', 'YYYY-MM-DD')) >= ${month + '-01'}
         AND COALESCE(purchase_date, to_char((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague', 'YYYY-MM-DD')) < ${dalsiMesic}`;
@@ -145,13 +150,16 @@ export async function GET(req: NextRequest) {
           AND ((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague') < ${dalsiMesic}::timestamp`;
     } catch { /* not migrated */ }
   }
+  const polozkyUct = await polozkyUctenek(u.team_id, receiptRows.map(r => Number(r.id)));
   for (const r of receiptRows) {
     ledger.push({
       date: typeof r.purchase_date === 'string' && r.purchase_date ? r.purchase_date : pragueDaySafe(r.created_at), kind: 'receipt',
+      // Bez dodavatele je `supplier` null a rozhraní místo tohohle českého textu ukáže „Účtenka" ve svém jazyce (N47).
       label: r.supplier || 'Účtenka', amount: num(r.amount),
       receiptId: r.id, photoUrl: r.photo_url ?? null, note: r.note ?? null,
       category: jeKategorieUctenky(r.category) ? r.category : null,
       supplier: dodavatel(r.supplier),
+      receiptItems: polozkyUct.get(Number(r.id)) ?? [], toStock: r.to_stock === true,
     });
   }
 
@@ -281,8 +289,10 @@ export async function GET(req: NextRequest) {
       ms: new Date(e.clock_out).getTime() - new Date(e.clock_in).getTime(),
       rate: num(e.hourly_rate), den: String(e.den),
     }));
-    // Jedno pravidlo pro celou aplikaci — viz lib/wages.
-    wagesWorked = wagesTotal(radky).total;
+    // Jedno číslo pro celou aplikaci: stejná funkce jako Mzdy za období a Souhrn hodin v Docházce,
+    // tedy včetně příplatků (víkend, noc, svátek) a prémií a srážek. Dřív tu byly jen hodiny × sazba
+    // a Finance ukazovaly za stejný měsíc míň než Docházka.
+    wagesWorked = (await mzdyPodnikuZaObdobi(u.team_id, `${month}-01`, `${doM}-31`)).celkem;
     for (const r of radky) {
       if (!countsTowardWages(r.ms, r.rate)) continue;
       const h = r.ms / 3600000;

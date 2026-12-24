@@ -130,6 +130,8 @@ export interface TNastaveni {
   teamName: string; currency: string; vatPayer: boolean; cashRounding: string; qrReady: boolean; receiptFooter: string | null;
   /** Zapnuté způsoby platby (F7); hotově je vždy. */
   payMethods?: { key: string; label: string }[];
+  /** Tisk (kolo štafety 3): šířka papíru ('80' | '58' | 'a5' | 'a4'), nabídka tisku bonu po odeslání, časová zóna podniku. */
+  receiptWidth?: string; bonPrint?: boolean; timeZone?: string;
 }
 
 /** Fronta EET 2.0 ve stavu tabletu (`GET /state` → `eet`); `null` = EET vypnuté (docs/TERMINAL.md, API). */
@@ -210,6 +212,19 @@ export function kratkeUid(uid: string): string { return uid.replace(/-/g, '').sl
 // ---------------------------------------------------------------------------
 
 export function aktivniPolozky(b: Pick<TUcet, 'items'>): TPolozka[] { return b.items.filter(i => i.status === 'active'); }
+
+
+/**
+ * Účet bez jedné položky, jak bude vypadat po jejím odebrání (N54: odebrání odeslané položky má pár vteřin
+ * „Vrátit zpět“; obrazovka zatím ukazuje účet bez ní a operaci pošle až potom). Neznámé uid = účet beze změny.
+ */
+export function bezPolozky(b: TUcet, itemUid: string | null | undefined, platceDph = false): TUcet {
+  if (!itemUid || !b.items.some(i => i.uid === itemUid && i.status === 'active')) return b;
+  return prepocti({ ...b, items: b.items.map(i => (i.uid === itemUid ? { ...i, status: 'void' as const } : i)) }, platceDph);
+}
+
+/** Jak dlouho jde odebrání odeslané položky vrátit zpět (ms). */
+export const VRATIT_ZPET_MS = 6000;
 
 /** Přepočítá řádky a souhrn účtu (tak, jak je počítá server). */
 export function prepocti(b: TUcet, platceDph = false): TUcet {
@@ -542,6 +557,8 @@ export function aplikuj(ucty: UctyPodleUid, op: Op, k: KontextAplikace): UctyPod
       if (!i) return out;
       const upravena: TPolozka = { ...i };
       if (op.void === true) { upravena.status = 'void'; upravena.voidReason = String(op.reason ?? '') || null; }
+      // „Vrátit zpět“ po odebrání: položka je zase na účtu (server totéž, jen u čerstvého odebrání).
+      else if (op.void === false) { upravena.status = 'active'; upravena.voidReason = null; }
       else {
         if (op.qty !== undefined) upravena.qty = Math.max(0.001, Number(op.qty) || i.qty);
         if (op.note !== undefined) upravena.note = op.note ? String(op.note).trim().slice(0, 200) || null : null;

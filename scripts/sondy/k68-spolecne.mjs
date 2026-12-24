@@ -74,6 +74,14 @@ export async function konec() {
 // měsíce 12:00 v Praze (vždy v minulosti, ať ho server nepovažuje za budoucnost). kontext() ho pak
 // použije jako výchozí posunCasu.
 let posunVychozi = 0;
+/** Okamžik `hh:mm` pražského času dneška (letní i zimní čas) pro `ctx.clock.install({ time })`. */
+export function pragaCas(hm) {
+  const den = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date());
+  const poledne = new Date(`${den}T12:00:00Z`);
+  const posun = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Prague', hour: 'numeric', hourCycle: 'h23' }).format(poledne)) - 12;
+  const [h, m] = hm.split(':').map(Number);
+  return new Date(Date.UTC(Number(den.slice(0, 4)), Number(den.slice(5, 7)) - 1, Number(den.slice(8)), h - posun, m));
+}
 export function ukotviDen() {
   const dnes = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date());
   if (Number(dnes.slice(8)) >= 10) { posunVychozi = 0; return 0; }
@@ -174,6 +182,10 @@ export async function kontext({ viewport = { width: 1280, height: 950 }, role = 
     return json([]);
   });
   const p = await ctx.newPage();
+  // SONDY_CPU=4 zpomalí procesor stránky čtyřikrát (CDP): závody, které se na rychlém stroji
+  // ukážou jednou z deseti běhů (CI), jdou takhle vyvolat místně a opravu ověřit opakováním.
+  const cpu = Number(process.env.SONDY_CPU) || 0;
+  if (cpu > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const chyby = [];
   p.on('pageerror', e => chyby.push(String(e)));
   p.on('console', msg => { if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text())) chyby.push(msg.text()); });

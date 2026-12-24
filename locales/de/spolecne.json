@@ -366,5 +366,12 @@
   "Jednám jako podnikatel v rámci své podnikatelské činnosti, souhlasím s obchodními podmínkami, zpracovatelskou smlouvou a podmínkami užívání a beru na vědomí zásady ochrany osobních údajů.": "Ich handle als Unternehmer im Rahmen meiner gewerblichen Tätigkeit, stimme den Geschäftsbedingungen, dem Auftragsverarbeitungsvertrag und den Nutzungsbedingungen zu und nehme die Datenschutzerklärung zur Kenntnis.",
   "Obchodní podmínky": "Geschäftsbedingungen",
   "Zpracovatelská smlouva": "Auftragsverarbeitungsvertrag",
-  "Doplnili jsme obchodní podmínky pro podniky, zpracovatelskou smlouvu a seznam subzpracovatelů a zpřesnili podmínky užívání a zásady ochrany osobních údajů. Celé znění najdeš v odkazech níž.": "Wir haben Geschäftsbedingungen für Betriebe, einen Auftragsverarbeitungsvertrag und eine Liste der Unterauftragsverarbeiter ergänzt und die Nutzungsbedingungen und die Datenschutzerklärung präzisiert. Die vollständigen Texte findest du unten."
+  "Doplnili jsme obchodní podmínky pro podniky, zpracovatelskou smlouvu a seznam subzpracovatelů a zpřesnili podmínky užívání a zásady ochrany osobních údajů. Celé znění najdeš v odkazech níž.": "Wir haben Geschäftsbedingungen für Betriebe, einen Auftragsverarbeitungsvertrag und eine Liste der Unterauftragsverarbeiter ergänzt und die Nutzungsbedingungen und die Datenschutzerklärung präzisiert. Die vollständigen Texte findest du unten.",
+  "Vyplň číslo.": "Zahl eingeben.",
+  "Nejméně {n}.": "Mindestens {n}.",
+  "Nejvýš {n}.": "Höchstens {n}.",
+  "Číslo po {n}.": "In Schritten von {n}.",
+  "Jen celé číslo.": "Nur ganze Zahlen.",
+  "„{co}“ jde číst dvojím způsobem. Napiš číslo bez oddělovače tisíců, třeba 1250,5.": "„{co}“ lässt sich auf zwei Arten lesen. Gib die Zahl ohne Tausenderpunkt ein, z. B. 1250,5.",
+  "Záporné číslo sem nepatří.": "Eine negative Zahl gehört hier nicht hin."
 }

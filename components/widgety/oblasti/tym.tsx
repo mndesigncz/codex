@@ -25,8 +25,9 @@ import { fmtDatum } from '@/lib/i18n/format';
 import type { Jazyk } from '@/lib/i18n/config';
 import { apiMessage, okJson } from '@/lib/api';
 import { bezSazby, cekajiciPozvanky, hodinyMinuty, roleSPocty, type ClenTymu, type Pozvanka } from '@/lib/dochazkaPrehled';
-import { Avatar, Button, Chip, Field, Input, ListRow, Modal, Sloupec, Stat, StatRow, Well } from '../../ui';
+import { Avatar, Button, Chip, Field, Input, ListRow, Modal, PoleCisla, Sloupec, Stat, StatRow, Well } from '../../ui';
 import { useOpravneni } from '../../role/useOpravneni';
+import { nazevRoleVJazyce } from '@/lib/roleNazev';
 import { usePersonProfile } from '../../employer/ProfileLinkProvider';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { Widget, type StavNacteni, useVyrizeno } from '../Widget';
@@ -69,6 +70,8 @@ interface Clen {
   avatar: string | null;
   vedeni: boolean;
   role: string | null;
+  roleKlic: string | null;
+  roleId: number | null;
   pozice: string | null;
   telefon: string | null;
   jinde: boolean;
@@ -82,6 +85,8 @@ function vyberCleny(raw: any): Clen[] {
     vedeni: m.role === 'employer',
     // Chybějící název role se doplní až při vykreslení (překlad).
     role: m.role_nazev != null ? String(m.role_nazev) : null,
+    roleKlic: typeof m.role_klic === 'string' ? m.role_klic : null,
+    roleId: m.role_id != null ? Number(m.role_id) : null,
     pozice: typeof m.job_title === 'string' && m.job_title.trim() ? m.job_title.trim() : null,
     telefon: typeof m.phone === 'string' && m.phone.trim() ? m.phone.trim() : null,
     // Člen je právě přepnutý v jiném podniku organizace (kolo 62) — tady je dál členem.
@@ -117,7 +122,7 @@ function Tym({ velikost }: WidgetProps) {
       prazdno={clenove.length === 0 ? <p className="t-meta">{t('V týmu zatím nikdo není.')}</p> : undefined}>
       <ul className="list">
         {clenove.slice(0, 5).map(c => {
-          const role = c.role ?? (c.vedeni ? t('Vedení') : t('Zaměstnanec'));
+          const role = c.role != null ? nazevRoleVJazyce(t, c.role, { klic: c.roleKlic, id: c.roleId }) : (c.vedeni ? t('Vedení') : t('Zaměstnanec'));
           const meta = [role, c.pozice && c.pozice !== role ? c.pozice : null, kontakty ? c.telefon : null].filter(Boolean).join(' · ');
           const jinde = c.jinde ? <Chip tone="muted" size="sm">{t('V jiném podniku')}</Chip> : undefined;
           return profil && otevriProfil ? (
@@ -274,7 +279,7 @@ function Role(_: WidgetProps) {
       prazdno={radky.length === 0 ? <p className="t-meta">{t('Zatím nikdo nemá přidělenou roli.')}</p> : undefined}>
       <ul className="list">
         {radky.slice(0, 6).map(r => (
-          <ListRow key={r.klic} title={r.nazev} meta={r.vlastni ? t('vlastní role') : t('přednastavená')}
+          <ListRow key={r.klic} title={r.vlastni ? r.nazev : nazevRoleVJazyce(t, r.nazev, { klic: r.klic })} meta={r.vlastni ? t('vlastní role') : t('přednastavená')}
             value={t('{n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: r.pocet })} />
         ))}
       </ul>
@@ -327,7 +332,7 @@ function OknoSazby({ clen, onZavrit }: { clen: ClenTymu; onZavrit: () => void })
         <Button variant="primary" loading={pise} onClick={uloz}>{t('Uložit sazbu')}</Button>
       </>}>
       <Field id={idPole} label={t('Hodinová sazba ({symbol}/h)', { symbol })} hint={t('Použije se pro mzdy v Docházce, Financích i uzávěrkách.')} error={chyba}>
-        <Input id={idPole} inputMode="numeric" value={sazba} autoFocus onChange={e => setSazba(e.target.value.replace(/\D/g, ''))}
+        <PoleCisla id={idPole} min={0} value={sazba} autoFocus onChange={e => setSazba(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') void uloz(); }} />
       </Field>
     </Modal>,

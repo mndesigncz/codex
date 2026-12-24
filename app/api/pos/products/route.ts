@@ -6,6 +6,7 @@
 // takže GET pustí i toho, kdo menu upravuje — jen bez receptur a bez fronty
 // prodaných kusů, které patří k recepturám. Zápis receptury má svůj klíč.
 
+import { vadaSurovinZTela } from '@/lib/recepturyVerze';
 import { NextRequest, NextResponse } from 'next/server';
 import { neon } from '@neondatabase/serverless';
 import { getConnection, menuProducts } from '@/lib/storyous';
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest) {
   const productId = String(b.productId ?? '').trim();
   if (!productId) return NextResponse.json({ error: 'Chybí produkt' }, { status: 400 });
   if (productId.length > 120) return NextResponse.json({ error: 'Neplatný produkt' }, { status: 400 });
+  const vada = vadaSurovinZTela(b.ingredients);
+  if (vada) return NextResponse.json({ error: vada }, { status: 400 });
   const ingredients = surovinyZTela(b.ingredients);
   try {
     // Suroviny se ověří dřív a celá výměna receptury (smazání starých řádků + vložení

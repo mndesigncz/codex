@@ -154,8 +154,13 @@ const paths: Record<string, React.ReactNode> = {
   chevron: <path d="m6 9 6 6 6-6" />,
   // Nahoru (sbalit) a doleva (předchozí): vlastní tvary, ne otočený `chevron` — otočená ikona v tlačítku
   // nafoukne `scrollWidth` a sonda ořezaného textu pak hlásí přetečení 40 > 36.
+  // Dolů pod vlastním jménem: `chevron` je dolů už sám, ale kdo píše vedle `chevronUp`, sáhne po
+  // `chevronDown` — neexistující jméno se vykreslilo jako prázdné místo (N26, účet v Terminálu).
+  chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronUp: <path d="m6 15 6-6 6 6" />,
   chevronLeft: <path d="m15 6-6 6 6 6" />,
+  // Mazání znaku na číselné klávesnici (⌫) — ne šipka zpět (N31).
+  backspace: (<><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7 6-7Z" /><path d="m12 9.5 5 5m0-5-5 5" /></>),
   // „Odkaz dál" a krok vpřed. Dřív se kreslil `chevron` otočený o −90°, jenže
   // otočení nese každé místo zvlášť a `iconAfter` u tlačítka otočit nejde —
   // proto zelené „Sklad →" s šipkou v textu.
@@ -217,6 +222,14 @@ const paths: Record<string, React.ReactNode> = {
     <>
       <path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.3l1.4-2h6.6l1.4 2H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V8.5Z" />
       <circle cx="12" cy="13" r="3.4" />
+    </>
+  ),
+  // Razítko (věrnostní razítkové kampaně): hlavice, krk a podložka.
+  stamp: (
+    <>
+      <path d="M9.5 11.5V9a3.5 3.5 0 1 1 5 0v2.5" />
+      <path d="M6.5 16.5v-2.5a2.5 2.5 0 0 1 2.5-2.5h6a2.5 2.5 0 0 1 2.5 2.5v2.5z" />
+      <path d="M5 20h14" />
     </>
   ),
   award: (
@@ -396,6 +409,9 @@ export function Icon({ name, size = 22, strokeWidth = 1.7, className = '', motio
   motion?: IconMotion; title?: string;
 }) {
   const body = paths[name] ?? null;
+  // Neznámé jméno se dřív vykreslilo jako prázdné místo a nikdo si nevšiml (N26). Ve vývoji to
+  // řekne konzole; literály v kódu hlídá scripts/check-icons.mjs.
+  if (body === null && process.env.NODE_ENV !== 'production') console.warn(`[Icon] neznámá ikona „${name}“`);
   const motionCls = motion ? ` i-${motion}` : '';
   return (
     <svg

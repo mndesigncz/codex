@@ -21,11 +21,11 @@
 // v Nákupním seznamu otevře okno nákupu, řádek v Surovinách bez ceny
 // otevře úpravu položky. Z jiné stránky žádost počká v sessionStorage.
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
 import { Icon } from '../Icons';
 import {
   Button, Card, Chip, EmptyState, ErrorState, Field, ListRow, Menu, Modal, Rada, SearchField, Segmented, Skeleton, Toast,
-  BulkBar, SelectBox, Avatar, SwitchRow, type MenuItem,
+  BulkBar, SelectBox, Avatar, SwitchRow, PoleCisla, type MenuItem,
 } from '../ui';
 import CategoryStockView from '../inventory/CategoryStockView';
 import {
@@ -58,6 +58,7 @@ import { openPrint, esc } from '@/lib/printDoc';
 import { obsahujeNekde } from '@/lib/hledani';
 import { cenaDoPole, cenaZFormulare } from '@/lib/cena';
 import { pocetZPole } from '@/lib/inventura';
+import { kObjednani, objednanePolozky, type ObjednavkaNakupu } from '@/lib/nakupSeznam';
 import { PlochaWidgetu } from '../widgety/PlochaWidgetu';
 import { obnovDataWidgetu, useDataWidgetu } from '../widgety/useDataWidgetu';
 import { useSmi } from '../widgety/NavigaceKontext';
@@ -69,6 +70,7 @@ import { useT, type PrekladFn } from '@/lib/i18n/client';
 import { useLocale } from './jazyk';
 import { rozborSkladArg } from '@/lib/skladPredani';
 import { KLIC_HLASENI, UDALOST_HLASENI } from '../widgety/oblasti/sklad';
+import { useJeTelefon } from '@/lib/useJeTelefon';
 
 const URL_SKLAD = '/api/inventory';
 const URL_FORMAT = '/api/inventory/format';
@@ -138,7 +140,7 @@ const inputClass = 'field';
  *  se „0,7" zahodí na prázdno — a velikost balení pak tiše zmizí. */
 const dec = (v: string | number) => Number(String(v).replace(',', '.')) || 0;
 
-const emptyForm = { name: '', categoryId: null as number | null, quantity: '10', minQuantity: '5', criticalQuantity: '2', maxQuantity: '50', unit: 'ks', supplier: '', supplierUrl: '', unitCost: '', brand: '', description: '', packageSize: '', contentUnit: '', openAmount: '', portions: [] as { name: string; amount: string }[], archived: false, hideFromOverview: false, highlight: '' };
+const emptyForm = { name: '', categoryId: null as number | null, quantity: '0', minQuantity: '5', criticalQuantity: '2', maxQuantity: '50', unit: 'ks', supplier: '', supplierUrl: '', unitCost: '', brand: '', description: '', packageSize: '', contentUnit: '', openAmount: '', portions: [] as { name: string; amount: string }[], archived: false, hideFromOverview: false, highlight: '' };
 
 // Popisky řazení slovy — šipky ↑↓ a „A→Z" v textu nahrazovaly ikonu (DP §6.8).
 const razeni = (t: PrekladFn): { key: SortKey; label: string }[] => [
@@ -205,6 +207,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   const t = useT('sprava');
   const smi = useSmi();
   // Položky a kategorie přes sdílenou mezipaměť widgetů (viz hlavička souboru).
+  const objednavkyNakupu = useDataWidgetu<ObjednavkaNakupu[]>('/api/orders', raw => (Array.isArray(raw?.orders) ? raw.orders : []));
   const sklad = useDataWidgetu<Item[]>(URL_SKLAD, raw => (Array.isArray(raw) ? raw : []));
   const katData = useDataWidgetu<Category[]>(URL_KATEGORIE, raw => (Array.isArray(raw) ? raw : []));
   const [items, setItems] = useState<Item[]>([]);
@@ -246,12 +249,28 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   // nejdřív co to je a v čem se počítá (zadání kola 82). Rozbalí se samo, když sem
   // člověk přijde kvůli chybějící ceně nebo z receptury.
   const [dalsi, setDalsi] = useState(false);
+  // Formulář položky (kolo 2 štafety): výběr kategorie je sbalený do jednoho pole, obsah balení se nabízí
+  // jen tam, kde dává smysl, a chyby jsou česky u pole, kterého se týkají (N8, N9, N29).
+  const [katOtevrena, setKatOtevrena] = useState(false);
+  const [baleniOtevrene, setBaleniOtevrene] = useState(false);
+  const [chybaNazvu, setChybaNazvu] = useState('');
+  const chybaRef = useRef<HTMLParagraphElement | null>(null);
+  // Právě uložená položka se v seznamu krátce podbarví a seznam k ní dojede (N29: dřív skočil nahoru).
+  const [zvyraznena, setZvyraznena] = useState<number | null>(null);
   // Množství a prahy jsou v databázi INTEGER, dokud se sloupce nepřevedou na NUMERIC;
   // desetiny (2,5 kg) se nabídnou jen tam, kde je sloupec unese, a jen u kg / l
   // (g, ml a kusy zůstávají celé).
   const sloupce = useDataWidgetu<{ mnozstvi: boolean; prahy: boolean }>(URL_FORMAT, raw => ({ mnozstvi: raw?.mnozstvi === true, prahy: raw?.prahy === true }));
   const [saving, setSaving] = useState(false);
   const [formErr, setFormErr] = useState('');
+  /** Pole, kvůli kterému uložení neprošlo (N65): označí se, sbalená sekce se rozbalí a kurzor jde do něj. */
+  const [vadnePole, setVadnePole] = useState<string | null>(null);
+  const naVadnePole = (id: string, veSbalene: boolean) => {
+    setVadnePole(id);
+    if (veSbalene) setDalsi(true);
+    // Sbalená sekce se vykreslí až v dalším průchodu.
+    setTimeout(() => { const el = document.getElementById(id); el?.focus(); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+  };
   const money = useMoney();
   const symbol = useSymbol();
   const [newCatInline, setNewCatInline] = useState('');
@@ -295,6 +314,8 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   // Hlídač se zapíná, když plná lišta vznikne (callback ref) — na ploše
   // widgetů přijde nástroj až s rozložením (kolo 69). Kořen je posuvný
   // <main> layoutu, ne okno: jen tak jde poznat „odjela nahoru".
+  const telefon = useJeTelefon();
+  const seznamRef = useRef<HTMLDivElement | null>(null);
   const [plovouci, setPlovouci] = useState(false);
   const [plnaListaEl, setPlnaListaEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -524,6 +545,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
     setNewCatInline('');
     setItemLog([]); setLogOpen(false);
     setJinaJednotka(false); setDalsi(false);
+    setKatOtevrena(false); setBaleniOtevrene(false); setChybaNazvu('');
     setShowForm(true);
   };
   // Kde se položka používá v kase — čte jen tabulku párování, takže se to dá
@@ -542,6 +564,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
     setEditing(i);
     setJinaJednotka(!jeZNabidky(i.unit));
     setDalsi(volby?.dalsi === true);
+    setKatOtevrena(false); setBaleniOtevrene(false); setChybaNazvu('');
     setForm({ name: i.name, categoryId: i.categoryId ?? categories.find(c => c.name === i.category)?.id ?? null, quantity: pocetDoPole(i.quantity), minQuantity: pocetDoPole(i.minQuantity), criticalQuantity: pocetDoPole(i.criticalQuantity), maxQuantity: pocetDoPole(i.maxQuantity), unit: i.unit, supplier: i.supplier ?? '', supplierUrl: i.supplierUrl ?? '', unitCost: cenaDoPole(i.unitCost), brand: i.brand ?? '', description: i.description ?? '', packageSize: i.packageSize != null ? pocetDoPole(i.packageSize) : '', contentUnit: i.contentUnit ?? '', openAmount: i.openAmount != null ? pocetDoPole(i.openAmount) : '', portions: Array.isArray((i as any).portions) ? (i as any).portions.map((p: any) => ({ name: String(p.name ?? ''), amount: pocetDoPole(Number(p.amount)) })) : [], archived: i.archived === true, hideFromOverview: i.hideFromOverview === true, highlight: i.highlight ?? '' });
     setNewCatInline('');
     setItemLog([]); setLogOpen(false);
@@ -660,21 +683,39 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    // N9: prázdný název hlásila anglická bublina prohlížeče (`required`); teď česky u pole a s kurzorem v něm.
+    if (!form.name.trim()) {
+      setChybaNazvu(t('Napiš název položky.'));
+      document.getElementById('sklad-f-nazev')?.focus();
+      return;
+    }
     // Cena smí mít haléře (4,99 €); co cenou není, se nesmí tiše uložit jako
     // nula — dřív parseInt z „4,99" udělal 4 a z „abc" nulu.
     const cena = cenaZFormulare(form.unitCost);
-    if (!cena.ok) { setFormErr(t('Cena musí být číslo, třeba 4,99.')); setDalsi(true); return; }
+    if (!cena.ok) { setFormErr(t('Cena musí být číslo, třeba 4,99.')); naVadnePole('sklad-f-cena', true); return; }
     if (!form.unit.trim()) { setFormErr(t('Vyber, v čem položku počítáš (ks, balení, l…).')); return; }
     // Množství a prahy: české číslo s čárkou i tečkou; kde se počítá na celé, desetina je chyba, ne tiché zaokrouhlení.
     const cisla = { quantity: 0, minQuantity: 0, criticalQuantity: 0, maxQuantity: 0 };
-    for (const [klic, text, desetinne] of [
-      ['quantity', form.quantity, desMnozstvi], ['minQuantity', form.minQuantity, desPrahy],
-      ['criticalQuantity', form.criticalQuantity, desPrahy], ['maxQuantity', form.maxQuantity, desPrahy],
+    for (const [klic, text, desetinne, idPole, nazevPole] of [
+      ['quantity', form.quantity, desMnozstvi, 'sklad-f-q', vedeni.baleni ? t('Zavřených balení') : t('Aktuální množství')], ['minQuantity', form.minQuantity, desPrahy, 'sklad-f-min', t('Upozornit při')],
+      ['criticalQuantity', form.criticalQuantity, desPrahy, 'sklad-f-krit', t('Kriticky málo při')], ['maxQuantity', form.maxQuantity, desPrahy, 'sklad-f-max', t('Max. množství')],
     ] as const) {
       const p = pocetZPole(text, desetinne);
-      if (!p.ok) { setFormErr(p.duvod === 'cele' ? t('Tahle jednotka se eviduje v celých číslech — zapiš celé číslo.') : t('Množství a limity musí být čísla.')); return; }
+      // N75: smazané množství u existující položky se uložilo jako 0 bez hlášky.
+      if (p.ok && p.hodnota == null && klic === 'quantity' && editing) {
+        setFormErr(t('{pole}: tady má být číslo, třeba 2 nebo 0,5.', { pole: nazevPole }));
+        naVadnePole(idPole, false);
+        return;
+      }
+      if (!p.ok) {
+        // N65: chyba ve sbalených „Dalších údajích" sekci neotevřela a neřekla, které pole to je.
+        setFormErr(p.duvod === 'cele' ? t('{pole}: tahle jednotka se eviduje v celých číslech — zapiš celé číslo.', { pole: nazevPole }) : t('{pole}: tady má být číslo, třeba 2 nebo 0,5.', { pole: nazevPole }));
+        naVadnePole(idPole, klic !== 'quantity');
+        return;
+      }
       cisla[klic] = p.hodnota ?? 0;
     }
+    setVadnePole(null);
     setSaving(true);
     const payload = {
       name: form.name,
@@ -701,9 +742,12 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
         ? await fetch(`/api/inventory/${editing.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         : await fetch(URL_SKLAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       if (res.ok) {
+        const ulozena = await res.clone().json().catch(() => null);
+        const idUlozene = editing?.id ?? (Number.isFinite(Number(ulozena?.id)) ? Number(ulozena.id) : null);
         setShowForm(false);
         showNotice(editing ? t('Položka uložena.') : t('Položka přidána.'));
         await load();
+        if (idUlozene != null) setZvyraznena(idUlozene);
       } else {
         // Keep the form open with what was typed — closing it would look like
         // a successful save and quietly lose the work.
@@ -716,8 +760,8 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
     setSaving(false);
   };
 
-  const step = async (i: Item, delta: number) => {
-    const q = Math.max(0, i.quantity + delta);
+  // Množství na konkrétní číslo (pole v rozbaleném řádku na telefonu, N68) i o krok (− / +).
+  const nastavMnozstvi = async (i: Item, q: number) => {
     setItems(prev => prev.map(x => x.id === i.id ? { ...x, quantity: q } : x));
     try {
       const res = await fetch(`/api/inventory/${i.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: q }) });
@@ -728,6 +772,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
       showNotice(t('Množství se nepodařilo uložit.'), 'bad');
     }
   };
+  const step = (i: Item, delta: number) => nastavMnozstvi(i, Math.max(0, i.quantity + delta));
 
   // Parking and un-parking an item is one click — no dialog, no form.
   const setArchived = async (i: Item, archived: boolean) => {
@@ -833,12 +878,23 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   const otevriNakup = () => { setShoppingSupplier(null); setShowShopping(true); };
   // Hlášení od týmu: s novými nahoře v „···" (na telefonu je to jediná cesta vedle widgetu), jinak na konci.
   const polozkaHlaseni: MenuItem[] = smiHlaseni && reports.length > 0 ? [{
-    label: noveHlaseni > 0 ? t('Hlášení od týmu ({n} nových)', { n: noveHlaseni }) : t('Hlášení od týmu'),
+    label: noveHlaseni > 0 ? t('Hlášení od týmu ({n, plural, one {# nové} few {# nová} other {# nových}})', { n: noveHlaseni }) : t('Hlášení od týmu'),
     icon: 'inbox', onClick: () => setShowReports(true),
   }] : [];
+  // Zbytek z kola 2: počet na tlačítku nepočítá, co už je na otevřené objednávce. Dřív „Nakoupit (7)“
+  // svítilo dál, i když bylo všech sedm objednaných a čekalo se jen na dodání. Bez načtených objednávek
+  // (bez práva nakup.zobrazit, výpadek) se počítá jako dřív.
+  const zbyvaKoupit = kObjednani(toBuy, objednanePolozky(objednavkyNakupu.data)).length;
+  const nakupJeHlavni = zbyvaKoupit > 0;
+  const popisNakupu = zbyvaKoupit > 0 ? t('Nakoupit ({n})', { n: zbyvaKoupit }) : t('Nákupní seznam');
   // „Nakoupit (7)" v „···" není: na monitoru je vedlejší akcí vedle limetky, na telefonu limetkou (V05).
   const menu: MenuItem[] = [
+    // N29: na telefonu je limetkou Nakoupit a „Přidat položku“ bývala až sedmá v nabídce — patří nahoru.
+    // Před ní smí jen nová hlášení od týmu (V05: to, co čeká na vyřízení, je v „···“ první).
     ...(noveHlaseni > 0 ? polozkaHlaseni : []),
+    ...(telefon && zbyvaKoupit > 0 && smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: () => openNew() }] : []),
+    // Všechno pod limitem je objednané: na telefonu je limetkou zase Přidat položku a seznam je tady.
+    ...(telefon && toBuy.length > 0 && zbyvaKoupit === 0 ? [{ label: t('Nákupní seznam'), icon: 'cart', hint: t('Všechno pod limitem už je objednané.'), onClick: otevriNakup }] : []),
     ...(smiUpravit || smiMazat ? [{ label: t('Vybrat víc položek'), icon: 'check', onClick: () => setSelecting(true) }] : []),
     ...(smiKategorie ? [{ label: t('Kategorie a balení'), icon: 'settings', onClick: () => setShowCats(true) }] : []),
     ...(smiDodavatele ? [{ label: t('Dodavatelé'), icon: 'users', onClick: () => setShowSuppliers(true) }] : []),
@@ -856,7 +912,6 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   // Na telefonu majitel ze Skladu hlavně objednává, co dochází — zakládá položky u počítače.
   // S položkami pod limitem je proto limetkou „Nakoupit (7)" a „Přidat položku" jde do „···";
   // bez nich zůstává limetkou Přidat položku (V05, vzor Toast Now / MarketMan).
-  const nakupJeHlavni = toBuy.length > 0;
   const tlacitkoPridat = smiPridat ? <Button variant="accent" icon="plus" onClick={openNew}>{t('Přidat položku')}</Button> : undefined;
 
   const subtitle = <>
@@ -866,7 +921,10 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
 
   // Obsah lišty ve dvou podobách (viz hlídač výš). Hledání sdílí stav,
   // takže rozepsaný dotaz je v obou stejný.
-  const lista = (kompakt: boolean) => (
+  // Telefon (kolo 2 štafety): i v klidu jedna řada 44 (hledání + zobrazení + řazení) a kategorie jako
+  // posuvný pás 36 — dřív hledání, pod ním segment a šest dlaždic kategorií ve třech řadách (≈ 330 px),
+  // takže první položka začínala až na druhé obrazovce. `plove` = přilepená skleněná lišta (nižší pole).
+  const lista = (plove: boolean) => { const kompakt = plove || telefon; return (
     <>
         {/* V klidu: hledání přes celou šířku, pod ním Seznam/Karty a řazení.
             Přilepená: jeden řádek — hledání a vedle dvě ikonová tlačítka
@@ -884,15 +942,15 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
               ...categories.map(c => ({ label: c.name, hint: t('kategorie') })),
               ...Array.from(new Set(items.map(i => (i.supplier ?? '').trim()).filter(Boolean))).slice(0, 6).map(sp => ({ label: sp, hint: t('dodavatel') })),
             ]}
-            inputClassName={kompakt ? '!py-2' : ''}
+            inputClassName={plove ? '!py-2' : ''}
           />
           {kompakt ? (
             <div className="flex items-center gap-2 shrink-0 min-w-0">
-              {selecting && <Button variant="secondary" size="sm" onClick={exitSelection}>{t('Zrušit výběr')}</Button>}
+              {selecting && <Button variant="secondary" size={plove ? 'sm' : 'md'} onClick={exitSelection}>{t('Zrušit výběr')}</Button>}
               <Button variant="secondary" iconOnly icon={view === 'list' ? 'grid' : 'menu'}
                 aria-label={view === 'list' ? t('Zobrazit jako karty') : t('Zobrazit jako seznam')}
                 onClick={() => setView(view === 'list' ? 'grid' : 'list')} />
-              <Menu label={t('Řadit: {druh}', { druh: razeni(t).find(s => s.key === sort)?.label ?? '' })} icon="swap"
+              <Menu className="[&>button]:!w-11 [&>button]:!h-11" label={t('Řadit: {druh}', { druh: razeni(t).find(s => s.key === sort)?.label ?? '' })} icon="swap"
                 items={razeni(t).map(s => ({ label: s.label, icon: s.key === sort ? 'check' : undefined, onClick: () => setSort(s.key) }))} />
             </div>
           ) : (
@@ -906,18 +964,23 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
             </Rada>
           )}
         </div>
-        <CategoryNav
-          categories={categories}
-          current={catId}
-          onNavigate={id => { setCatId(id); setOrphanCat(null); }}
-          countOf={countIn}
-          alertOf={alertsIn}
-          extraRoots={orphanNames}
-          onNavigateOrphan={name => { setOrphanCat(name); setCatId(null); }}
-          condensed={kompakt}
-        />
+        {/* Pás bez přesahu −4 px do stran (jinak nástroj přeteče o 4 px); fokus pilulky se proto kreslí dovnitř. */}
+        <div className="min-w-0 [&>[data-posuvny-pas]]:mx-0 [&>[data-posuvny-pas]]:px-0 [&_button:focus-visible]:-outline-offset-2">
+          <CategoryNav
+            categories={categories}
+            current={catId}
+            onNavigate={id => { setCatId(id); setOrphanCat(null); }}
+            countOf={countIn}
+            alertOf={alertsIn}
+            extraRoots={orphanNames}
+            onNavigateOrphan={name => { setOrphanCat(name); setCatId(null); }}
+            // Kolo 2 štafety: kategorie jsou pás pilulek na všech šířkách — dlaždice na monitoru zkracovaly názvy
+            // („Mléčn…“, „Provo…“) a braly dvě řady nad seznamem.
+            condensed
+          />
+        </div>
     </>
-  );
+  ); };
 
   const nastroj = (
     <div className="space-y-4">
@@ -932,12 +995,13 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
           </div>
         )}
       </div>
-      <div ref={setPlnaListaEl} className="py-1 space-y-3">
+      {/* `!mt-0`: přilepený obal výšky 0 nad tím by jinak přidal mezeru skupiny (16) nad hledání. */}
+      <div ref={setPlnaListaEl} className="!mt-0 space-y-3">
         {lista(false)}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="t-meta">
+      <div ref={seznamRef} className="flex flex-wrap items-center justify-between gap-2">
+        <p className="t-meta" aria-live="polite">
           {t('{n, plural, one {# položka} few {# položky} other {# položek}}', { n: filtered.length })}
           {orphanCat ? ` v „${orphanCat}"` : catId != null ? ` v „${pathOfId(categories, catId)}"` : ''}
           {catId != null && subCats.length > 0 ? ` ${t('včetně podkategorií')}` : ''}
@@ -984,9 +1048,9 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
           onStep={smiStav ? ((i, d) => step(items.find(x => x.id === i.id) ?? (i as any), d)) : undefined}
         />
       ) : view === 'list' ? (
-        <ListView items={filtered} step={smiStav ? step : undefined} openEdit={smiUpravit ? openEdit : undefined} remove={smiMazat ? remove : undefined} pk={pk}
+        <ListView items={filtered} step={smiStav ? step : undefined} nastavMnozstvi={smiStav ? nastavMnozstvi : undefined} desetinnaMnozstvi={sloupce.data?.mnozstvi === true} openEdit={smiUpravit ? openEdit : undefined} remove={smiMazat ? remove : undefined} pk={pk}
           setArchived={smiUpravit || smiStav ? setArchived : undefined} selecting={selecting} selected={selected} onToggle={toggleSelected}
-          onConsumed={onConsumed} onConsumeFail={onConsumeFail} />
+          onConsumed={onConsumed} onConsumeFail={onConsumeFail} zvyraznena={zvyraznena} />
       ) : (
         <GridView items={filtered} step={smiStav ? step : undefined} openEdit={smiUpravit ? openEdit : undefined} remove={smiMazat ? remove : undefined} money={money} pk={pk}
           setArchived={smiUpravit || smiStav ? setArchived : undefined} selecting={selecting} selected={selected} onToggle={toggleSelected}
@@ -994,6 +1058,30 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
       )}
     </div>
   );
+
+  // N8: chyba při ukládání byla na konci dlouhého formuláře mimo obraz (y ≈ 1800 při výšce 844) a tlačítko
+  // vypadalo mrtvě — okno k ní teď dojede.
+  useEffect(() => {
+    if (formErr) chybaRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [formErr]);
+  useEffect(() => {
+    if (zvyraznena == null) return;
+    const najdi = window.setTimeout(() => {
+      document.querySelector(`[data-polozka="${zvyraznena}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 120);
+    const zhasni = window.setTimeout(() => setZvyraznena(null), 2400);
+    return () => { window.clearTimeout(najdi); window.clearTimeout(zhasni); };
+  }, [zvyraznena]);
+  // N12: hledání z přilepené lišty — stránka zůstala odrolovaná jinde a místo výsledků byl vidět widget pod
+  // seznamem. Po napsání dojede začátek seznamu pod lištu.
+  useEffect(() => {
+    if (!plovouci) return;
+    const el = seznamRef.current; const hl = el?.closest('main');
+    if (!el || !hl) return;
+    const r = el.getBoundingClientRect(); const h = hl.getBoundingClientRect();
+    hl.scrollTo({ top: hl.scrollTop + r.top - h.top - 132, behavior: 'smooth' });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const idFormulare = 'sklad-polozka-formular';
   const balKat = pk(form);
@@ -1007,6 +1095,9 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
   // Prahy se počítají v jednotce položky, nebo obsahu (gramy jsou celé) — to říká `jednotkaPrahu`.
   const desPrahy = sloupce.data?.prahy === true && jednotkaSnesDesetiny(jednotkaPrahu);
   const vlastniJednotka = jinaJednotka || !jeZNabidky(form.unit);
+  // Obsah balení: kg a litry ho nemají (jsou samy obsahem), kusy až na vyžádání; vyplněný je vidět vždy.
+  const jdeBaleni = vedeni.druh !== 'objem' && vedeni.druh !== 'hmotnost';
+  const ukazBaleni = form.packageSize !== '' || (jdeBaleni && (baleniOtevrene || vedeni.druh !== 'kusy' || !!balKat?.defaultPackageSize));
   const obsahJ = vedeni.baleni?.jednotka ?? (form.contentUnit || balKat?.contentUnit || '');
   const celkem = vedeni.baleni ? celkemObsahu(form.quantity, vedeni.baleni.velikost, form.openAmount) : null;
   // Jedna věta „jak se to počítá" pod výběrem jednotky — nahrazuje čtyři vysvětlivky rozházené po formuláři.
@@ -1037,14 +1128,14 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
           title: t('Sklad'),
           subtitle,
           hintId: 'inventory',
-          secondary: nakupJeHlavni
-            ? <Button variant="secondary" icon="cart" title={t('Nákupní seznam z položek pod limitem.')} onClick={otevriNakup}>{t('Nakoupit ({n})', { n: toBuy.length })}</Button>
+          secondary: toBuy.length > 0
+            ? <Button variant="secondary" icon="cart" title={zbyvaKoupit > 0 ? t('Nákupní seznam z položek pod limitem.') : t('Všechno pod limitem už je objednané.')} onClick={otevriNakup}>{popisNakupu}</Button>
             : undefined,
           menu,
           primary: tlacitkoPridat,
           ...(nakupJeHlavni ? {
-            primaryTelefon: <Button variant="accent" icon="cart" onClick={otevriNakup}>{t('Nakoupit ({n})', { n: toBuy.length })}</Button>,
-            menuTelefon: smiPridat ? [{ label: t('Přidat položku'), icon: 'plus', onClick: openNew }] : [],
+            primaryTelefon: <Button variant="accent" icon="cart" onClick={otevriNakup}>{popisNakupu}</Button>,
+            menuTelefon: [],
           } : {}),
           // Sklad › Položky / Receptury z kasy / Inventura — totéž je na stránce Receptury,
           // takže se mezi nimi chodí jedním klepnutím oběma směry (kolo 82).
@@ -1066,56 +1157,66 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
           <Button variant="secondary" onClick={() => setShowForm(false)}>{t('Zrušit')}</Button>
           <Button type="submit" form={idFormulare} variant="primary" icon="check" loading={saving}>{t('Uložit položku')}</Button>
         </>}>
-        <form id={idFormulare} onSubmit={save} className="space-y-6">
-          {/* 1. Co to je */}
-          <section className="space-y-3" aria-labelledby="sklad-f-zaklad">
-            <p id="sklad-f-zaklad" className="t-label">{t('Co to je')}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-3">
-              <Field id="sklad-f-nazev" label={t('Název')}>
-                <input id="sklad-f-nazev" required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('Např. Mléko plnotučné')} className={inputClass} />
-              </Field>
-              <Field id="sklad-f-znacka" label={t('Značka')}>
-                <input id="sklad-f-znacka" value={form.brand} onChange={e => setForm(f => ({ ...f, brand: e.target.value }))} placeholder={t('Např. Stanislaw')} className={inputClass} />
-              </Field>
-            </div>
+        <form id={idFormulare} onSubmit={save} noValidate className="space-y-6">
+          {/* Základ (kolo 2 štafety): čtyři věci, bez kterých položka nevznikne — název, kategorie, jednotka,
+              kolik je teď. Značka, hlídání, cena a ostatní jsou v „Dalších údajích“. */}
+          <section className="space-y-4" aria-label={t('Základní údaje')}>
+            <Field id="sklad-f-nazev" label={t('Název')} error={chybaNazvu || undefined}>
+              <input id="sklad-f-nazev" value={form.name} aria-invalid={chybaNazvu ? true : undefined}
+                onChange={e => { setForm(f => ({ ...f, name: e.target.value })); if (chybaNazvu) setChybaNazvu(''); }}
+                // N72: nová položka začíná psaním názvu — kurzor rovnou v poli (dřív na křížku okna). Úprava ne: tam se čte.
+                autoFocus={!editing}
+                placeholder={t('Např. Mléko plnotučné')} className={inputClass} />
+            </Field>
             <div>
               <p className="field-label" id="sklad-f-kat">{t('Kategorie')}</p>
-              {(flatCats.length > 0 || orphanNames.length > 0) && (
-                // Kategorie jako řádky L→R (strom odsazením zleva, pravá hrana všech na R) — dřív pilulky
-                // každá jiné šířky pod sebou (audit V03).
-                <div role="group" aria-labelledby="sklad-f-kat" className="sloupec sloupec-2 mb-3 max-h-64 overflow-y-auto scrollbar-thin">
-                  {flatCats.map(({ cat: c, depth }) => (
-                    <div key={c.id} style={depth ? { paddingLeft: depth * 16 } : undefined} className="min-w-0">
-                      <VolbaRadek vybrano={form.categoryId === c.id} onClick={() => pickCategory(c.id)} ikona={form.categoryId === c.id ? 'check' : undefined}
-                        titul={c.zOrganizace ? `${c.name} · ${t('z organizace')}` : c.name} />
+              {/* Vybraná kategorie jako jedno pole; seznam se rozbalí až na klepnutí (dřív 4–6 řádků 52 vždy). */}
+              <button type="button" aria-expanded={katOtevrena} aria-controls="sklad-f-kat-seznam" aria-labelledby="sklad-f-kat sklad-f-kat-hodnota"
+                onClick={() => setKatOtevrena(o => !o)}
+                className={`${inputClass} flex items-center justify-between gap-3 text-left`}>
+                <span id="sklad-f-kat-hodnota" className={`min-w-0 truncate ${form.categoryId == null ? 'text-black/55' : 'font-medium text-[#16181A]'}`}>
+                  {form.categoryId != null ? (pathOfId(categories, form.categoryId) || findById(categories, form.categoryId)?.name) : t('Bez kategorie')}
+                </span>
+                <Icon name="chevron" size={16} className={`shrink-0 text-black/55 transition-transform ${katOtevrena ? 'rotate-180' : ''}`} />
+              </button>
+              {katOtevrena && (
+                <div id="sklad-f-kat-seznam" className="sloupec sloupec-2 mt-2 pop-in">
+                  {(flatCats.length > 0 || orphanNames.length > 0) && (
+                    <div role="group" aria-labelledby="sklad-f-kat" className="sloupec sloupec-2 max-h-64 overflow-y-auto scrollbar-thin">
+                      {flatCats.map(({ cat: c, depth }) => (
+                        <div key={c.id} style={depth ? { paddingLeft: depth * 16 } : undefined} className="min-w-0">
+                          <VolbaRadek vybrano={form.categoryId === c.id} onClick={() => { pickCategory(c.id); setKatOtevrena(false); }} ikona={form.categoryId === c.id ? 'check' : undefined}
+                            titul={c.zOrganizace ? `${c.name} · ${t('z organizace')}` : c.name} />
+                        </div>
+                      ))}
+                      {orphanNames.map(c => (
+                        <VolbaRadek key={c} vybrano={false} titul={c} ikona="plus" onClick={async () => {
+                          if (await createCategory(c)) {
+                            const created = lastCats.current.find((x: any) => x.name === c);
+                            if (created) { pickCategory(created.id); setKatOtevrena(false); }
+                          }
+                        }} />
+                      ))}
                     </div>
-                  ))}
-                  {orphanNames.map(c => (
-                    <VolbaRadek key={c} vybrano={false} titul={c} ikona="plus" onClick={async () => {
-                      if (await createCategory(c)) {
-                        const created = lastCats.current.find((x: any) => x.name === c);
-                        if (created) pickCategory(created.id);
-                      }
-                    }} />
-                  ))}
-                </div>
-              )}
-              {smiKategorie && (
-                // Nová kategorie: na telefonu pole L→R a pod ním výběr + Přidat ½ + ½; od sm jedna řada 52.
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
-                  <input value={newCatInline} onChange={e => setNewCatInline(e.target.value)} placeholder={t('Nová kategorie')}
-                    aria-label={t('Nová kategorie')}
-                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addInlineCategory(); } }}
-                    className={`${inputClass} col-span-2 sm:col-span-1 min-w-0`} />
-                  <select value={inlineParent} onChange={e => setInlineParent(e.target.value)}
-                    aria-label={t('Kam novou kategorii zařadit')}
-                    className={`${inputClass} min-w-0`}>
-                    <option value="">{t('Hlavní')}</option>
-                    {flatOwnCats.map(({ cat: c, depth }) => (
-                      <option key={c.id} value={String(c.id)}>{' '.repeat(depth * 2)}{t('pod {nazev}', { nazev: c.name })}</option>
-                    ))}
-                  </select>
-                  <Button type="button" variant="secondary" size="lg" icon="plus" onClick={addInlineCategory} loading={addingCat} disabled={!newCatInline.trim()} className="!px-5">{t('Přidat')}</Button>
+                  )}
+                  {smiKategorie && (
+                    // Nová kategorie: pole L→R a pod ním výběr + Přidat ½ + ½; od sm jedna řada 52.
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">
+                      <input value={newCatInline} onChange={e => setNewCatInline(e.target.value)} placeholder={t('Nová kategorie')}
+                        aria-label={t('Nová kategorie')}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addInlineCategory(); } }}
+                        className={`${inputClass} col-span-2 sm:col-span-1 min-w-0`} />
+                      <select value={inlineParent} onChange={e => setInlineParent(e.target.value)}
+                        aria-label={t('Kam novou kategorii zařadit')}
+                        className={`${inputClass} min-w-0`}>
+                        <option value="">{t('Hlavní')}</option>
+                        {flatOwnCats.map(({ cat: c, depth }) => (
+                          <option key={c.id} value={String(c.id)}>{' '.repeat(depth * 2)}{t('pod {nazev}', { nazev: c.name })}</option>
+                        ))}
+                      </select>
+                      <Button type="button" variant="secondary" size="lg" icon="plus" onClick={async () => { await addInlineCategory(); setKatOtevrena(false); }} loading={addingCat} disabled={!newCatInline.trim()} className="!px-5">{t('Přidat')}</Button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1123,7 +1224,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
 
           {/* 2. V čem to počítáš — jednotka stavu, a když se bere po částech, co jedno balení obsahuje. */}
           <section className="space-y-3" aria-labelledby="sklad-f-jednotka-l">
-            <p id="sklad-f-jednotka-l" className="t-label">{t('V čem to počítáš')}</p>
+            <p id="sklad-f-jednotka-l" className="field-label !mb-0">{t('V čem to počítáš')}</p>
             {/* Jednotky mřížkou stejných dílů (4 + „Jiná…" přes dva na telefonu, 7 v řadě od sm). */}
             <div role="group" aria-labelledby="sklad-f-jednotka-l" className="grid grid-cols-4 gap-2 sm:grid-cols-7">
               {NABIDKA_JEDNOTEK.map(u => (
@@ -1140,33 +1241,41 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
                   placeholder={t('lahev')} maxLength={20} className={`${inputClass} sm:!w-60`} />
               </Field>
             )}
-            <div className="well p-4 space-y-2">
-              <label htmlFor="sklad-f-baleni" className="field-label !text-[#16181A]">{t('1 {j} obsahuje', { j: jednotka })}</label>
-              <div className="grid grid-cols-2 gap-2">
-                <PoleMnozstvi id="sklad-f-baleni" value={form.packageSize} onChange={v => setForm(f => ({ ...f, packageSize: v }))} desetinne
-                  placeholder={balKat?.defaultPackageSize ? pocetDoPole(balKat.defaultPackageSize) : '0,7'} />
-                <select aria-label={t('Jednotka obsahu')} value={form.contentUnit} onChange={e => setForm(f => ({ ...f, contentUnit: e.target.value }))}
-                  className={`${inputClass} min-w-0`}>
-                  <option value="">{balKat?.contentUnit ?? '—'}</option>
-                  {CONTENT_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
-                </select>
+            {/* Obsah balení (N29): u kg a litrů se nenabízí vůbec („1 kg obsahuje 0,7 —“ nedávalo smysl),
+                u kusů až na vyžádání, u balení a vlastní jednotky rovnou. Vyplněná hodnota je vidět vždy. */}
+            {ukazBaleni ? (
+              <div className="well p-4 space-y-2">
+                <label htmlFor="sklad-f-baleni" className="field-label !text-[#16181A]">{t('1 {j} obsahuje', { j: jednotka })}</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <PoleMnozstvi id="sklad-f-baleni" value={form.packageSize} onChange={v => setForm(f => ({ ...f, packageSize: v }))} desetinne
+                    placeholder={balKat?.defaultPackageSize ? pocetDoPole(balKat.defaultPackageSize) : '0,7'} />
+                  <select aria-label={t('Jednotka obsahu')} value={form.contentUnit} onChange={e => setForm(f => ({ ...f, contentUnit: e.target.value }))}
+                    className={`${inputClass} min-w-0`}>
+                    {balKat?.contentUnit ? <option value="">{balKat.contentUnit}</option> : <option value="" disabled>{t('jednotka')}</option>}
+                    {CONTENT_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
+                  </select>
+                </div>
+                <p className="t-meta text-pretty">
+                  {vedeni.baleni?.zKategorie
+                    ? t('Z kategorie „{k}“: {v} {o}. Vlastní hodnota ji přebije.', { k: findById(categories, form.categoryId)?.name ?? '', v: fmtAmount(vedeni.baleni.velikost), o: vedeni.baleni.jednotka })
+                    : t('Vyplň u věcí, ze kterých se bere po částech (láhev 0,7 l, pytel kávy 1 kg). U kusového zboží nech prázdné.')}
+                </p>
               </div>
-              <p className="t-meta text-pretty">
-                {vedeni.baleni?.zKategorie
-                  ? t('Z kategorie „{k}“: {v} {o}. Vlastní hodnota ji přebije.', { k: findById(categories, form.categoryId)?.name ?? '', v: fmtAmount(vedeni.baleni.velikost), o: vedeni.baleni.jednotka })
-                  : t('Vyplň u věcí, ze kterých se bere po částech (láhev 0,7 l, pytel kávy 1 kg). U kusového zboží nech prázdné.')}
-              </p>
-            </div>
+            ) : jdeBaleni ? (
+              <Button type="button" variant="ghost" size="sm" icon="plus" className="-ml-2" onClick={() => setBaleniOtevrene(true)}>
+                {t('Bere se po částech? Doplnit obsah')}
+              </Button>
+            ) : null}
             <p className="t-meta text-pretty" aria-live="polite">{vetaVedeni}</p>
           </section>
 
           {/* 3. Kolik je teď */}
           <section className="space-y-3" aria-labelledby="sklad-f-stav">
-            <p id="sklad-f-stav" className="t-label">{t('Kolik je teď')}</p>
+            <p id="sklad-f-stav" className="sr-only">{t('Kolik je teď')}</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="sklad-f-q" className="field-label">{vedeni.baleni ? t('Zavřených balení') : t('Aktuální množství')}</label>
-                <PoleMnozstvi id="sklad-f-q" value={form.quantity} onChange={v => setForm(f => ({ ...f, quantity: v }))}
+                <PoleMnozstvi id="sklad-f-q" invalid={vadnePole === 'sklad-f-q'} value={form.quantity} onChange={v => setForm(f => ({ ...f, quantity: v }))}
                   jednotka={jednotka} krok={1} desetinne={desMnozstvi} velikost="lg" nazev={form.name.trim() || undefined} />
               </div>
               {vedeni.baleni && (
@@ -1192,32 +1301,35 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button type="button" variant="ghost" size="sm" iconAfter="chevron" aria-expanded={dalsi} aria-controls="sklad-f-dalsi"
                 className={`-ml-2 ${dalsi ? '[&_svg]:rotate-180' : ''}`} onClick={() => setDalsi(d => !d)}>
-                <span id="sklad-f-dalsi-l">{t('Další nastavení')}</span>
+                <span id="sklad-f-dalsi-l">{t('Další údaje')}</span>
               </Button>
               {!dalsi && <p className="t-meta min-w-0 flex-1 truncate">{souhrnDalsich}</p>}
             </div>
             {!dalsi && (
               <p className="t-meta -mt-2 text-pretty">
-                {editing ? t('Hlídání zásob, cena a dodavatel, dílčí díly, zobrazení, výroba a použití v kase.') : t('Hlídání zásob, cena a dodavatel, dílčí díly, zobrazení.')}
+                {editing ? t('Značka, hlídání zásob, cena a dodavatel, dílčí díly, zobrazení, výroba a použití v kase.') : t('Značka, hlídání zásob, cena a dodavatel, dílčí díly, zobrazení.')}
               </p>
             )}
             {dalsi && (
               <div id="sklad-f-dalsi" className="space-y-6">
+                <Field id="sklad-f-znacka" label={t('Značka')}>
+                  <input id="sklad-f-znacka" value={form.brand} onChange={e => setForm(f => ({ ...f, brand: e.target.value }))} placeholder={t('Např. Stanislaw')} className={inputClass} />
+                </Field>
                 <section className="space-y-3" aria-labelledby="sklad-f-hlidani">
                   <p id="sklad-f-hlidani" className="t-label">{t('Hlídání zásob · v {jednotka}', { jednotka: jednotkaPrahu })}</p>
                   <p className="t-meta -mt-1 text-pretty">{t('Pod „Upozornit při“ se položka objeví v Dochází a v nákupním seznamu, pod „Kriticky“ jde nahoru. Maximum je cíl, na který nákup doplňuje.')}</p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div>
                       <label htmlFor="sklad-f-min" className="field-label flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-wait" aria-hidden /> {t('Upozornit při')}</label>
-                      <PoleMnozstvi id="sklad-f-min" value={form.minQuantity} onChange={v => setForm(f => ({ ...f, minQuantity: v }))} jednotka={jednotkaPrahu} desetinne={desPrahy} />
+                      <PoleMnozstvi id="sklad-f-min" invalid={vadnePole === 'sklad-f-min'} value={form.minQuantity} onChange={v => { setForm(f => ({ ...f, minQuantity: v })); if (vadnePole === 'sklad-f-min') setVadnePole(null); }} jednotka={jednotkaPrahu} desetinne={desPrahy} />
                     </div>
                     <div>
                       <label htmlFor="sklad-f-krit" className="field-label flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-bad" aria-hidden /> {t('Kriticky málo při')}</label>
-                      <PoleMnozstvi id="sklad-f-krit" value={form.criticalQuantity} onChange={v => setForm(f => ({ ...f, criticalQuantity: v }))} jednotka={jednotkaPrahu} desetinne={desPrahy} />
+                      <PoleMnozstvi id="sklad-f-krit" invalid={vadnePole === 'sklad-f-krit'} value={form.criticalQuantity} onChange={v => { setForm(f => ({ ...f, criticalQuantity: v })); if (vadnePole === 'sklad-f-krit') setVadnePole(null); }} jednotka={jednotkaPrahu} desetinne={desPrahy} />
                     </div>
                     <div className="col-span-2 sm:col-span-1">
                       <label htmlFor="sklad-f-max" className="field-label">{t('Max. množství')}</label>
-                      <PoleMnozstvi id="sklad-f-max" value={form.maxQuantity} onChange={v => setForm(f => ({ ...f, maxQuantity: v }))} jednotka={jednotkaPrahu} desetinne={desPrahy} />
+                      <PoleMnozstvi id="sklad-f-max" invalid={vadnePole === 'sklad-f-max'} value={form.maxQuantity} onChange={v => { setForm(f => ({ ...f, maxQuantity: v })); if (vadnePole === 'sklad-f-max') setVadnePole(null); }} jednotka={jednotkaPrahu} desetinne={desPrahy} />
                     </div>
                   </div>
                   {balKat?.thresholdUnit === 'content' && (
@@ -1257,7 +1369,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
                   {ma('sklad.ceny_upravit') && (
                     <Field id="sklad-f-cena" label={cenaZaBaleni ? t('Cena za balení') : t('Cena za jednotku')}
                       hint={cenaZaBaleni ? t('Co stojí jedno balení ({v} {o}). Z toho se počítá hodnota zásob a marže.', { v: fmtAmount(vedeni.baleni?.velikost ?? dec(form.packageSize)), o: obsahJ || jednotka }) : t('Co stojí 1 {j}. Z toho se počítá hodnota zásob a marže.', { j: jednotka })}>
-                      <PoleMnozstvi id="sklad-f-cena" value={form.unitCost} onChange={v => setForm(f => ({ ...f, unitCost: v }))} desetinne placeholder="0"
+                      <PoleMnozstvi id="sklad-f-cena" invalid={vadnePole === 'sklad-f-cena'} value={form.unitCost} onChange={v => { setForm(f => ({ ...f, unitCost: v })); if (vadnePole === 'sklad-f-cena') setVadnePole(null); }} desetinne placeholder="0"
                         jednotka={cenaZaBaleni ? symbol : `${symbol}/${jednotka}`} className="sm:!w-60" />
                     </Field>
                   )}
@@ -1349,7 +1461,7 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
               </div>
             )}
           </section>
-          {formErr && <p className="note note-danger" role="alert">{formErr}</p>}
+          {formErr && <p ref={chybaRef} className="note note-danger" role="alert">{formErr}</p>}
         </form>
         {/* Poznámky k položce mimo formulář (vlastní pole, vlastní tlačítko) — jen u existující položky. */}
         {editing && <Poznamky typ="inventory_item" id={editing.id} className="mt-6" />}
@@ -1375,6 +1487,8 @@ export default function Inventory({ initialCategory, predaniN = 0, onNavigate }:
       {showBulk && (
         <BulkEditModal
           count={selected.size}
+          vybrane={items.filter(i => selected.has(i.id))}
+          pk={pk}
           categories={categories}
           symbol={symbol}
           smiCenu={ma('sklad.ceny_upravit')}
@@ -1514,8 +1628,11 @@ const bulkFields = (t: PrekladFn): { key: string; label: string; kind: 'text' | 
   { key: 'supplierUrl', label: t('Odkaz na objednání'), kind: 'url' },
 ];
 
-function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }: {
+function BulkEditModal({ count, vybrane, pk, categories, symbol, smiCenu, onClose, onApply }: {
   count: number;
+  /** Vybrané položky a balení jejich kategorií — podle nich se u čísel ukáže jednotka. */
+  vybrane: Item[];
+  pk: PackagingLookup;
   categories: Category[];
   symbol: string;
   smiCenu: boolean;
@@ -1531,6 +1648,19 @@ function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }:
   const chosen = pole.filter(f => on[f.key]);
 
   const [chyba, setChyba] = useState<string | null>(null);
+
+  // Jednotky, ve kterých se číslo zapíše (stejné pravidlo jako formulář položky); nová jednotka
+  // a kategorie z tohohle okna platí hned. Jedna společná stojí v poli, různé vypíše věta pod ním.
+  const jednotkyPole = (klic: string): string[] => {
+    if (klic === 'unitCost') return [symbol];
+    const novaKat = on.categoryId && values.categoryId ? Number(values.categoryId) : null;
+    const j = vybrane.map(i => {
+      const baleni = pk(novaKat ? { categoryId: novaKat } : i);
+      const v = vedeniPolozky({ ...i, unit: on.unit ? values.unit : i.unit }, baleni);
+      return klic === 'packageSize' ? (v.baleni?.jednotka ?? String(i.contentUnit || baleni?.contentUnit || '').trim()) : v.prahyV;
+    });
+    return [...new Set(j.filter(Boolean))];
+  };
 
   const apply = async () => {
     const patch: Record<string, any> = {};
@@ -1576,15 +1706,15 @@ function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }:
         {pole.map(f => {
           const id = `sklad-hromadne-${f.key}`;
           return (
-            <li key={f.key} className="py-3">
-              <label className="flex items-center gap-2.5 cursor-pointer">
+            <li key={f.key} className="py-1">
+              <label className="flex items-center gap-3 cursor-pointer min-h-11">
                 <input type="checkbox" checked={!!on[f.key]}
                   onChange={e => setOn(v => ({ ...v, [f.key]: e.target.checked }))}
-                  className="h-4 w-4 accent-[#16181A]" />
+                  className="h-5 w-5 shrink-0 accent-[#16181A]" />
                 <span className="text-sm font-medium text-[#16181A]">{f.label}</span>
               </label>
               {on[f.key] && (
-                <div className="mt-2.5">
+                <div className="mt-1 mb-2.5">
                   {f.kind === 'category' ? (
                     <select id={id} aria-label={f.label} value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                       className={inputClass}>
@@ -1593,21 +1723,23 @@ function BulkEditModal({ count, categories, symbol, smiCenu, onClose, onApply }:
                         <option key={c.id} value={String(c.id)}>{' '.repeat(depth * 2)}{c.name}{c.zOrganizace ? ` · ${t('z organizace')}` : ''}</option>
                       ))}
                     </select>
-                  ) : f.kind === 'multiline' ? (
+                  ) : f.kind === 'number' ? (() => {
+                    const j = jednotkyPole(f.key);
+                    return <>
+                      <PoleMnozstvi id={id} ariaLabel={j.length === 1 ? `${f.label} (${j[0]})` : f.label} desetinne zarovnat="left"
+                        value={values[f.key] ?? ''} onChange={x => setValues(v => ({ ...v, [f.key]: x }))}
+                        jednotka={j.length === 1 ? j[0] : undefined} />
+                      {j.length > 1 && <p className="t-meta mt-1.5 text-pretty">{t('Každá položka ve své jednotce: {jednotky}.', { jednotky: j.join(', ') })}</p>}
+                    </>;
+                  })() : f.kind === 'multiline' ? (
                     <textarea id={id} aria-label={f.label} rows={2} value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                       placeholder={t('Prázdné pole popis smaže')}
                       className={`${inputClass} resize-none`} />
                   ) : (
-                    <div className="relative">
-                      <input id={id} aria-label={f.label} type={f.kind === 'url' ? 'url' : 'text'}
-                        inputMode={f.kind === 'number' ? 'decimal' : undefined}
-                        value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
-                        placeholder={f.kind === 'text' || f.kind === 'url' ? t('Prázdné pole hodnotu smaže') : ''}
-                        className={`${inputClass} ${f.key === 'unitCost' ? 'pr-12' : ''}`} />
-                      {f.key === 'unitCost' && (
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-black/55">{symbol}</span>
-                      )}
-                    </div>
+                    <input id={id} aria-label={f.label} type={f.kind === 'url' ? 'url' : 'text'}
+                      value={values[f.key] ?? ''} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
+                      placeholder={t('Prázdné pole hodnotu smaže')}
+                      className={inputClass} />
                   )}
                 </div>
               )}
@@ -1635,12 +1767,42 @@ function akcePolozky(t: PrekladFn, i: Item, h: { openEdit?: (i: Item) => void; r
 }
 
 /** Krokovač ± (ikonová tlačítka s popiskem — dřív holé znaky − a + bez aria-label). */
-function Krokovac({ i, step }: { i: Item; step: (i: Item, d: number) => void }) {
+function Krokovac({ i, step, children, velke }: { i: Item; step: (i: Item, d: number) => void; children?: ReactNode; velke?: boolean }) {
   const t = useT('sprava');
+  const size = velke ? 'md' : 'sm';
   return (
     <span className="flex items-center gap-1">
-      <Button variant="secondary" size="sm" iconOnly icon="minus" aria-label={t('Ubrat — {nazev}', { nazev: i.name })} onClick={() => step(i, -1)} />
-      <Button variant="secondary" size="sm" iconOnly icon="plus" aria-label={t('Přidat — {nazev}', { nazev: i.name })} onClick={() => step(i, 1)} />
+      <Button variant="secondary" size={size} iconOnly icon="minus" aria-label={t('Ubrat — {nazev}', { nazev: i.name })} onClick={() => step(i, -1)} />
+      {children}
+      <Button variant="secondary" size={size} iconOnly icon="plus" aria-label={t('Přidat — {nazev}', { nazev: i.name })} onClick={() => step(i, 1)} />
+    </span>
+  );
+}
+
+/**
+ * Množství v rozbaleném řádku Skladu na telefonu jako pole (N68). Uloží se při opuštění pole nebo Enterem;
+ * co číslem není, zůstane v poli označené a nic se neodešle. Prázdné pole se vrátí na uložený stav.
+ */
+function MnozstviRadku({ i, desetinne, uloz }: { i: Item; desetinne: boolean; uloz: (i: Item, q: number) => void }) {
+  const t = useT('sprava');
+  const [text, setText] = useState<string | null>(null);
+  const [vada, setVada] = useState(false);
+  const potvrd = () => {
+    if (text == null) return;
+    const p = pocetZPole(text, desetinne);
+    if (p.ok && p.hodnota == null) { setText(null); setVada(false); return; }
+    if (!p.ok) { setVada(true); return; }
+    setVada(false); setText(null);
+    if (p.hodnota !== i.quantity) uloz(i, p.hodnota!);
+  };
+  return (
+    <span className="relative">
+      <PoleMnozstvi id={`sklad-radek-q-${i.id}`} value={text ?? pocetDoPole(i.quantity)} jednotka={i.unit} desetinne={desetinne} invalid={vada} zarovnat="center"
+        ariaLabel={i.unit ? t('Množství — {nazev} ({jednotka})', { nazev: i.name, jednotka: i.unit }) : t('Množství — {nazev}', { nazev: i.name })}
+        onChange={v => { setText(v); setVada(false); }} onBlur={potvrd}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); potvrd(); } else if (e.key === 'Escape' && text != null) { e.stopPropagation(); setText(null); setVada(false); } }}
+        className="!w-[6.5rem]" />
+      {vada && <span role="alert" className="absolute left-0 top-full mt-1 whitespace-nowrap text-xs text-[var(--bad-ink)]">{desetinne ? t('Napiš číslo, třeba 2 nebo 0,5.') : t('Napiš celé číslo.')}</span>}
     </span>
   );
 }
@@ -1649,42 +1811,96 @@ const stavPopisek = (t: PrekladFn, st: 'ok' | 'low' | 'critical', vyroba?: boole
   st === 'critical' ? (vyroba ? t('Vyrobit') : t('Kriticky')) : st === 'low' ? (vyroba ? t('Vyrobit') : t('Dochází')) : t('OK');
 
 /* ---------- List view: jedna karta s linkami (DP §3.6) ---------- */
-function ListView({ items, step, openEdit, remove, pk, setArchived, selecting, selected, onToggle, onConsumed, onConsumeFail }: {
-  items: Item[]; step?: (i: Item, d: number) => void; openEdit?: (i: Item) => void; remove?: (i: Item) => void;
+function ListView({ items, step, nastavMnozstvi, desetinnaMnozstvi, openEdit, remove, pk, setArchived, selecting, selected, onToggle, onConsumed, onConsumeFail, zvyraznena }: {
+  items: Item[]; step?: (i: Item, d: number) => void;
+  /** Uloží napsané množství (telefon: pole mezi − a +). */
+  nastavMnozstvi?: (i: Item, q: number) => void;
+  /** Sloupec množství už unese desetiny (migrace proběhla). */
+  desetinnaMnozstvi?: boolean;
+  openEdit?: (i: Item) => void; remove?: (i: Item) => void;
   pk: PackagingLookup; setArchived?: (i: Item, archived: boolean) => void;
   selecting: boolean; selected: Set<number>; onToggle: (id: number) => void;
   onConsumed: (updated: any) => void; onConsumeFail: () => void;
+  /** Právě uložená položka: krátce se podbarví, ať je po zavření okna vidět, kde v seznamu je. */
+  zvyraznena?: number | null;
 }) {
   const t = useT('sprava');
   const loc = useLocale();
+  // Telefon (kolo 2 štafety): položka je JEDEN řádek — název a pod ním kategorie, množství vpravo na R
+  // a pod ním stav slovem. Krokovač a „···" na vlastním řádku dělaly z 16 položek čtyři obrazovky (78 px
+  // na položku); teď se ovládání rozbalí klepnutím jen u položky, se kterou člověk pracuje (56–64 px).
+  const telefon = useJeTelefon();
+  const [otevrena, setOtevrena] = useState<number | null>(null);
   return (
     <Card pad="none" className="px-5">
       <ul className="list">
         {items.map(i => {
           const st = statusOf(i, pk);
           const cu = itemContentUnit(i, pk(i));
-          const mnozstvi = Number(i.packageSize) > 0 ? formatStock(i, cu, i.unit) : `${i.quantity} ${i.unit}`;
+          const mnozstvi = Number(i.packageSize) > 0 ? formatStock(i, cu, i.unit) : `${fmtAmount(Number(i.quantity) || 0)} ${i.unit}`; // N82: „12,5 ks", ne „12.5 ks"
           // Popis (jak se položka používá, co s ní) patří do meta jako na
           // Skladu zaměstnance — seznam je výchozí pohled, karty ho mají zvlášť.
           const meta = [i.brand, i.description || null, i.category || null, i.supplier || null, i.updatedAt ? `${relTime(i.updatedAt, t, loc)}${i.updatedByName ? ` · ${i.updatedByName}` : ''}` : null]
             .filter(Boolean).join(' · ');
           const menu = akcePolozky(t, i, { openEdit, remove, setArchived, objednat: true });
+          const tecka = <span className={`w-2 h-2 rounded-full shrink-0 ${st === 'critical' ? 'bg-bad' : st === 'low' ? 'bg-wait' : 'bg-ok'}`} aria-hidden />;
+          const cls = zvyraznena === i.id ? 'sklad-nova' : undefined;
+          if (telefon && !selecting) {
+            const jeOtevrena = otevrena === i.id;
+            const maOvladani = !!(step || (i.archived && setArchived) || menu.length > 0);
+            // Na telefonu stačí v meta to, podle čeho se položka pozná; kdo a kdy ji upravil, je v rozbalení.
+            const metaTel = [i.brand, i.category || null, i.supplier || null].filter(Boolean).join(' · ');
+            return (
+              <li key={i.id} data-polozka={i.id} className={cls}>
+                <ListRow as="div"
+                  lead={tecka}
+                  title={i.name}
+                  meta={metaTel || undefined}
+                  value={<span className="tabular-nums">{mnozstvi}</span>}
+                  valueMeta={st !== 'ok' ? <span className={st === 'critical' ? 'font-semibold text-bad-ink' : 'font-semibold text-wait-ink'}>{stavPopisek(t, st, i.madeInHouse)}</span> : undefined}
+                  // N68: šipka dolů a aria-expanded říkají, že řádek jde rozbalit (dřív bez jakéhokoli znaku).
+                  rozbaleno={maOvladani ? jeOtevrena : undefined}
+                  onClick={maOvladani ? () => setOtevrena(jeOtevrena ? null : i.id) : undefined}
+                />
+                {jeOtevrena && (
+                  <div className="sklad-rozbal" ref={el => { el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }} role="group" aria-label={t('Ovládání: {nazev}', { nazev: i.name })}>
+                    {i.updatedAt && <p className="t-meta truncate">{t('Upraveno {kdy}', { kdy: relTime(i.updatedAt, t, loc) })}{i.updatedByName ? ` · ${i.updatedByName}` : ''}</p>}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {i.archived && setArchived
+                        ? <Button variant="secondary" onClick={() => setArchived(i, false)}>{t('Naskladnit')}</Button>
+                        : step ? (
+                          <Krokovac i={i} step={step} velke>
+                            {/* N68: číslo mezi − a + je skutečné pole — 6 → 14 je jedno napsání, ne osm klepnutí a osm požadavků. */}
+                            {nastavMnozstvi
+                              ? <MnozstviRadku i={i} desetinne={!!desetinnaMnozstvi && jednotkaSnesDesetiny(i.unit)} uloz={nastavMnozstvi} />
+                              : <span className="min-w-[3.5rem] px-1 text-center text-base font-bold tabular-nums text-[#16181A]">{mnozstvi}</span>}
+                          </Krokovac>
+                        ) : <span />}
+                      <span className="flex items-center gap-2">
+                        {openEdit && <Button variant="secondary" icon="pencil" onClick={() => openEdit(i)}>{t('Upravit')}</Button>}
+                        {menu.length > 0 && <Menu size="lg" label={t('Další akce: {nazev}', { nazev: i.name })} items={menu} />}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          }
           return (
-            <li key={i.id}>
+            <li key={i.id} data-polozka={i.id} className={cls}>
               <ListRow as="div"
                 lead={selecting
                   ? <SelectBox checked={selected.has(i.id)} onChange={() => onToggle(i.id)} label={t('Vybrat {nazev}', { nazev: i.name })} />
-                  : <span className={`w-2 h-2 rounded-full shrink-0 ${st === 'critical' ? 'bg-bad' : st === 'low' ? 'bg-wait' : 'bg-ok'}`} aria-hidden />}
+                  : tecka}
                 title={i.name}
                 meta={meta || undefined}
                 // v4 (P15): stav pod meta na ose textu — v ocasu posouval množství o šířku chipu
-                // (sloupec čísel na 1030 / 1103 px) a na telefonu stál pod tečkou na L.
+                // (sloupec čísel na 1030 / 1103 px).
+                akceVRadku
                 detail={st !== 'ok' ? <span className="mt-1 flex"><Chip tone={STAV_CHIP[st]} size="sm">{stavPopisek(t, st, i.madeInHouse)}</Chip></span> : undefined}
                 value={<span className="tabular-nums">{mnozstvi}</span>}
                 onClick={selecting ? () => onToggle(i.id) : undefined}
                 actions={selecting ? undefined : <>
-                  {/* Na telefonu se ocas „Odpis · − + · ···" (209 px) do řádku na 320 px nevešel a widget
-                      přetékal; odpis části je tam v Zápisu zbytků kategorie, na kartách a v položce. */}
                   {Number(i.packageSize) > 0 && step && (
                     <span className="hidden sm:block"><ConsumeControl itemId={i.id} unit={cu} onDone={onConsumed} onFail={onConsumeFail} /></span>
                   )}
@@ -1755,7 +1971,7 @@ function GridView({ items, step, openEdit, remove, money, pk, setArchived, selec
             <div className={`mt-auto pt-3 flex items-center justify-between gap-2 ${selecting ? 'hidden' : ''}`}>
               <div className="flex items-center gap-2">
                 {step && <Button variant="secondary" size="sm" iconOnly icon="minus" aria-label={t('Ubrat — {nazev}', { nazev: i.name })} onClick={() => step(i, -1)} />}
-                <span className="text-[18px] font-semibold text-[#16181A] min-w-[4rem] text-center tabular-nums">{i.quantity} <span className="text-xs font-normal text-black/55">{i.unit}</span></span>
+                <span className="text-[18px] font-semibold text-[#16181A] min-w-[4rem] text-center tabular-nums">{fmtAmount(Number(i.quantity) || 0)} <span className="text-xs font-normal text-black/55">{i.unit}</span></span>
                 {step && <Button variant="secondary" size="sm" iconOnly icon="plus" aria-label={t('Přidat — {nazev}', { nazev: i.name })} onClick={() => step(i, 1)} />}
               </div>
               <div className="flex items-center gap-1">
@@ -2279,7 +2495,7 @@ function PackagingEditor({ category, onSaved }: {
                   <input value={s.label} onChange={e => setStep(i, { label: e.target.value })} aria-label={t('Název stupně {n}', { n: i + 1 })}
                     className={`${inputClass} flex-1 min-w-0`} />
                   <div className="flex items-center gap-1 shrink-0">
-                    <input type="number" inputMode="numeric" min={0} max={100} value={s.pct ?? 0} aria-label={t('Procenta stupně {nazev}', { nazev: s.label || i + 1 })}
+                    <PoleCisla bezTridy min={0} max={100} step={1} value={String(s.pct ?? 0)} aria-label={t('Procenta stupně {nazev}', { nazev: s.label || i + 1 })}
                       onChange={e => setStep(i, { pct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })}
                       className={`${inputClass} !w-20 tabular-nums`} />
                     <span className="text-xs text-black/55">%</span>

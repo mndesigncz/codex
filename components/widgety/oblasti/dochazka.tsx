@@ -58,7 +58,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from 'next-auth/react';
-import { Avatar, BulkBar, Button, CasovyGraf, Chip, Field, Input, ListRow, Menu, Modal, ObdobiLista, PersonChip, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, SwitchRow, Textarea, Well, runBulk, useSelection, type MenuItem } from '../../ui';
+import { Avatar, BulkBar, Button, CasovyGraf, Chip, Field, Input, ListRow, Menu, Modal, ObdobiLista, PersonChip, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, SwitchRow, Textarea, Well, runBulk, useSelection, type MenuItem, PoleCisla } from '../../ui';
 import { usePlan, UpgradeModal } from '../../Pro';
 import { Icon } from '../../Icons';
 import { ulozSoubor } from '@/lib/stahni';
@@ -89,7 +89,7 @@ import { useObdobi } from '@/lib/useObdobi';
 import { useUlozeno } from '@/lib/useUlozeno';
 import { TlacitkoHodnotitSmenu, useSmiHodnotitSmenu } from '../../hodnoceni-smeny/TlacitkoHodnotitSmenu';
 import {
-  ZAPOMENUTY_MS, dnesVPodniku, konecSmeny, navrhOdchodu as navrhOdchoduPlan, hodinyMinuty, mujMesic, mzdyZaObdobi, obdobiDni, obdobiMesice, mojeUpravyMesice, otevrenePrichody, podilMezd,
+  ZAPOMENUTY_MS, dnesVPodniku, konecSmeny, navrhOdchodu as navrhOdchoduPlan, hodinyMinuty, mujMesic, mzdyZaObdobi, mzdyZRadku, type MzdyObdobi, obdobiDni, obdobiMesice, mojeUpravyMesice, otevrenePrichody, podilMezd,
   sazbyZRosteru, seradSouhrn, souhrnHodin, spropitneZaObdobi, trzbyZaObdobi, hodinyPoDnech, zaznamyVRozmezi, upravyVRozmezi, upravyPoLidech, zpozdeniPichacek,
   radkyMojeDochazky, orizniSeznam, odchylkyZaznamu, odpracovanoVeSmene,
   vyplatniListina, seradListinu, soucetListiny, csvVyplatniListiny, csvText, hMM, obdobiZamceno, mesiceVyplat, stavPauzy, priplatkyZaznamu, priplatkyVypnute,
@@ -573,22 +573,34 @@ function PraveNaSmene({ velikost, nahled }: WidgetProps) {
     telo = (
       <ul className="list">
         {lide.map(({ r, od }) => {
+          const prichodText = (x: typeof r, sm: string) => t('příchod {cas} · {smena}', { cas: odKdy(x.shiftSince ?? x.openSince), smena: sm });
+          const ukoncitTlacitko = (x: typeof r) => (smiUkoncit && x.openEntryId ? (
+            <Button variant="secondary" size="sm" onClick={() => setUkoncit(x)}
+              aria-label={t('Ukončit směnu: {jmeno}', { jmeno: x.name ?? t('bez jména') })}>
+              {t('Ukončit')}
+            </Button>
+          ) : null);
           const zapomenuty = ted - od.getTime() > ZAPOMENUTY_MS;
           const smena = r.shiftStart ? t('směna {cas}', { cas: `${fmtHM(r.shiftStart)}–${fmtHM(r.shiftEnd)}` }) : t('bez plánované směny');
           return (
             <ListRow key={r.id}
               lead={<Avatar emoji={r.avatar} size="sm" />}
               title={r.name ?? t('Bez jména')}
+              // N22: na telefonu stály v prvním řádku jméno, příchod, délka i „Ukončit" — na jméno
+              // zbylo 64 px (na 320 px 31) a z příchodu „příchod 07:32…". Telefon má proto druhý řádek
+              // na ose textu: příchod a směna vlevo (zalomí se), „Ukončit" vpravo. Počítač beze změny.
+              // Se „Zapomenutý odchod?" má řádek druhý řádek už z ocasu (chip + Ukončit) — tam se příchod zalomí pod jménem.
+              className={!zapomenuty && ukoncitTlacitko(r) ? 'max-sm:[&>.list-tail-akce]:!hidden' : ''}
               // Po pauze příchod směny (první), ne konec pauzy; délka je odpracovaná bez pauz.
-              meta={t('příchod {cas} · {smena}', { cas: odKdy(r.shiftSince ?? r.openSince), smena })}
+              meta={zapomenuty ? undefined : <span className="max-sm:hidden">{prichodText(r, smena)}</span>}
+              detail={zapomenuty ? prichodText(r, smena) : undefined}
               value={zapomenuty ? undefined : delkaSlovy(t, odpracovanoVeSmene(r, ted))}
               right={zapomenuty ? <Chip tone="wait" size="sm">{t('Zapomenutý odchod?')}</Chip> : undefined}
-              actions={smiUkoncit && r.openEntryId ? (
-                <Button variant="secondary" size="sm" onClick={() => setUkoncit(r)}
-                  aria-label={t('Ukončit směnu: {jmeno}', { jmeno: r.name ?? t('bez jména') })}>
-                  {t('Ukončit')}
-                </Button>
-              ) : undefined}
+              actions={ukoncitTlacitko(r) ?? undefined}
+              telefon={zapomenuty ? undefined : <>
+                <span className="min-w-0 flex-1 text-[13px] leading-snug text-black/55 text-pretty" data-prichod-telefon>{prichodText(r, smena)}</span>
+                {ukoncitTlacitko(r)}
+              </>}
             />
           );
         })}
@@ -980,7 +992,18 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
   const data = useDataWidgetu<Dochazka>(brana ? urlDni(dni) : null, raw => vyberDochazku(raw, t));
   const trzbyData = useDataWidgetu<UzaverkaTrzby[]>(brana && podil ? '/api/closings' : null, raw => vyberUzaverky(raw, t));
   const ted = useTed(!!data.data?.entries.some(e => !e.clockOut), 60_000);
-  const mzdy = useMemo(() => data.data ? mzdyZaObdobi(data.data.entries, ted, sazbyZRosteru(data.data.roster as ClenRosteruB2[]), data.data.adjustments) : null, [data.data, ted]);
+  // Pravidla příplatků z /api/payroll (stejná adresa jako Souhrn hodin a Výplatní listina = jeden dotaz za plochu).
+  // Bez nich by součet vyšel bez příplatků a lišil se od Souhrnu hodin (N3). Chyba toho dotazu mzdy neshodí.
+  const oMezd = obdobiDni(dni, pragueToday());
+  const urlP = urlPayroll(oMezd.od, oMezd.do);
+  if (brana) POUZITE_PAYROLL.add(urlP);
+  const payroll = useDataWidgetu<Payroll>(brana ? urlP : null, raw => vyberPayroll(raw, t));
+  const priplatky = payroll.data && !priplatkyVypnute(payroll.data.pravidla.priplatky) ? payroll.data.pravidla.priplatky : null;
+  const mzdy = useMemo(() => data.data && (payroll.data || payroll.error) ? mzdyZaObdobi(
+    // Stejný výřez dnů jako Souhrn hodin (den příchodu v <od, do>), ne „posledních N × 24 h" ze serveru.
+    zaznamyVRozmezi(data.data.entries, oMezd.od, oMezd.do), ted, sazbyZRosteru(data.data.roster as ClenRosteruB2[]), upravyVRozmezi(data.data.adjustments, oMezd.od, oMezd.do), {
+    priplatky, lide: new Map(data.data.roster.map(m => [String(m.id), { jmeno: m.name ?? '', avatar: m.avatar ?? null }])),
+  }) : null, [data.data, ted, priplatky, payroll.data, payroll.error, oMezd.od, oMezd.do]);
   const trzby = useMemo(() => {
     if (!trzbyData.data) return null;
     const o = obdobiDni(dni, pragueToday());
@@ -990,10 +1013,7 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
 
   const pct = mzdy && trzby && !trzby.skryto ? podilMezd(mzdy.celkem, trzby.trzby) : null;
   const nad = pct != null && laborTargetPct != null && pct > laborTargetPct;
-  const poznamkaMezd = [
-    mzdy && mzdy.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: mzdy.bezSazby }) : null,
-    mzdy && mzdy.upravy !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(mzdy.upravy, money) }) : null,
-  ].filter(Boolean).join(' · ') || t('za {n, plural, one {# den} few {# dny} other {# dní}}', { n: dni });
+  const poznamkaMezd = (mzdy ? poznamkaKMzdam(t, money, mzdy) : null) ?? t('za {n, plural, one {# den} few {# dny} other {# dní}}', { n: dni });
   return (
     <Widget nacteni={[data, trzbyData]}
       odkaz={naStrance ? undefined : { popisek: t('Docházka'), pohled: 'attendance' }}>
@@ -1001,7 +1021,7 @@ function MzdyZaObdobi({ velikost, nastaveni }: WidgetProps<{ obdobi?: string }>)
         <Stat label={t('Mzdy · {obdobi}', { obdobi: nazevDni(t, dni) })} value={money(mzdy?.celkem ?? 0)} note={mzdy && mzdy.bezSazby > 0 ? poznamkaMezd : undefined} />
       ) : (
         <StatRow>
-          <Stat label={t('Mzdové náklady')} value={money(mzdy?.celkem ?? 0)} note={poznamkaMezd} />
+          <Stat label={t('Mzdové náklady')} value={money(mzdy?.celkem ?? 0)} noteCela note={poznamkaMezd} />
           {podil && (
             <Stat label={t('Podíl na tržbách')}
               value={pct != null ? pct.toLocaleString('cs-CZ', { maximumFractionDigits: 1 }) : '—'} unit={pct != null ? '%' : undefined}
@@ -1055,7 +1075,9 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const dniNacist = L ? pocetDni(chcePorovnani ? pred.od : r.od, dnes) : dni;
   const data = useDataWidgetu<Dochazka>(brana ? urlDni(dniNacist) : null, raw => vyberDochazku(raw, t));
   const ted = useTed(!!data.data?.entries.some(e => !e.clockOut), 60_000);
-  const entriesObdobi = useMemo(() => (data.data ? (L ? zaznamyVRozmezi(data.data.entries, r.od, r.do, obdobi.dnyTydne) : data.data.entries) : []), [data.data, L, r.od, r.do, obdobi.dnyTydne]);
+  // Malá podoba: posledních `dni` dní po dnech příchodu — stejný výřez jako widget Mzdy za období (N3).
+  const oMale = obdobiDni(dni, dnes);
+  const entriesObdobi = useMemo(() => (data.data ? (L ? zaznamyVRozmezi(data.data.entries, r.od, r.do, obdobi.dnyTydne) : zaznamyVRozmezi(data.data.entries, oMale.od, oMale.do)) : []), [data.data, L, r.od, r.do, obdobi.dnyTydne, oMale.od, oMale.do]);
   // Spropitné z uzávěrek rozpočítané podle hodin na směně (jako tip pool v 7shifts / Toast) — velká podoba a jen s celými
   // tržbami (bez uzaverky.zobrazit_vse přijdou jen vlastní uzávěrky a podíl by lhal). Chyba uzávěrek widget neshodí: dýška
   // jsou doplněk k hodinám.
@@ -1063,7 +1085,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const uzaverky = useDataWidgetu<UzaverkaSpropitne[]>(brana && vidiDyska ? '/api/closings' : null, raw => vyberUzaverky(raw, t) as UzaverkaSpropitne[]);
   // Kolo 8: z kasy, vyplaceno a pravidla (dýško, příplatky) z /api/payroll — ve velké podobě s finance.mzdy; stejná adresa
   // jako Výplatní listina, takže jeden dotaz za plochu. Chyba tohohle dotazu hodiny neshodí.
-  const urlP = L && vidiMzdy ? urlPayroll(r.od, r.do) : null;
+  // I v malé podobě (N3): bez pravidel příplatků by řádky lidí vyšly níž než součet ve widgetu Mzdy za období.
+  const urlP = vidiMzdy ? (L ? urlPayroll(r.od, r.do) : urlPayroll(oMale.od, oMale.do)) : null;
   if (urlP && brana) POUZITE_PAYROLL.add(urlP);
   const payroll = useDataWidgetu<Payroll>(brana && urlP ? urlP : null, raw => vyberPayroll(raw, t));
   const pravidla = payroll.data?.pravidla ?? null;
@@ -1071,8 +1094,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
   const dyska = useMemo(() => (vidiDyska && uzaverky.data ? spropitneZaObdobi(uzaverky.data, entriesObdobi, ted, r.od, r.do, obdobi.dnyTydne, pravidla ? { pravidla: pravidla.dysko, pozice } : null) : null),
     [vidiDyska, uzaverky.data, entriesObdobi, ted, r.od, r.do, obdobi.dnyTydne, pravidla, pozice]);
   // Prémie a srážky období (API je posílá jen s finance.mzdy) — do řádků, do součtu a do okna „Prémie a srážky".
-  const upravyObdobi = useMemo(() => (data.data && vidiMzdy ? (L ? upravyVRozmezi(data.data.adjustments, r.od, r.do, obdobi.dnyTydne) : data.data.adjustments) : []),
-    [data.data, vidiMzdy, L, r.od, r.do, obdobi.dnyTydne]);
+  const upravyObdobi = useMemo(() => (data.data && vidiMzdy ? (L ? upravyVRozmezi(data.data.adjustments, r.od, r.do, obdobi.dnyTydne) : upravyVRozmezi(data.data.adjustments, oMale.od, oMale.do)) : []),
+    [data.data, vidiMzdy, L, r.od, r.do, obdobi.dnyTydne, oMale.od, oMale.do]);
   const radky = useMemo(() => {
     if (!data.data) return [];
     // Sazby jen s finance.mzdy — server je bez něj posílá jako null, ale
@@ -1082,15 +1105,15 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
     // Kolo 7: i plán (součet délek plánovaných směn) a pozdní příchody — API je posílá u záznamů (planStart/planEnd).
     return seradSouhrn(souhrnHodin(entriesObdobi, ted, sazby, { spropitne: dyska && !dyska.skryto ? dyska.poLidech : null, upravy: upravyPoLidech(upravyObdobi), lide, plan: true, priplatky: pravidla && !priplatkyVypnute(pravidla.priplatky) ? pravidla.priplatky : null }), razeni);
   }, [data.data, entriesObdobi, ted, razeni, vidiMzdy, dyska, upravyObdobi, pravidla]);
-  const mzdyCelkem = useMemo(() => radky.reduce((a, x) => a + (x.vyplata ?? 0), 0), [radky]);
+  // Stejný součet jako widget Mzdy za období (lib mzdyZRadku) — jedno číslo za stejné období (N3).
+  const mzdy = useMemo(() => mzdyZRadku(radky), [radky]);
+  const mzdyCelkem = mzdy.celkem;
   // Už vyplaceno z kasy a označené výplaty po lidech (kolo 8) — „Doplatit" místo toho, aby se vyplácelo dvakrát.
   const zKasyPodle = useMemo(() => new Map((payroll.data?.lide ?? []).map(l => [String(l.id), { zKasy: Number(l.zKasy) || 0, pocet: Number(l.zKasyPocet) || 0, vyplaceno: Number(l.vyplaceno) || 0 }])), [payroll.data]);
   const zKasyCelkem = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.zKasy, 0), [zKasyPodle]);
   const zKasyPocet = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.pocet, 0), [zKasyPodle]);
   const vyplacenoCelkem = useMemo(() => [...zKasyPodle.values()].reduce((a, x) => a + x.vyplaceno, 0), [zKasyPodle]);
   const doplatitCelkem = Math.round(mzdyCelkem + (dyska && !dyska.skryto ? dyska.celkem - dyska.nerozdeleno : 0) - zKasyCelkem - vyplacenoCelkem);
-  const upravyCelkem = useMemo(() => radky.reduce((a, x) => a + x.upravy, 0), [radky]);
-  const bezSazby = useMemo(() => radky.filter(x => x.mzda == null && x.ms > 0).length, [radky]);
   // Prémii / srážku přidá, kdo smí měnit sazby (zápis mzdy); okno nese i seznam už zapsaných s košem.
   const smiPremie = L && !nahled && smi('finance.sazby_upravit');
   const [okno, setOkno] = useState<{ id: string; jmeno: string; druh: 'premie' | 'srazka' } | null>(null);
@@ -1170,10 +1193,7 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
               <Stat label={t('Odpracováno')} value={hodinyText(sumHodin)} note={t('{n, plural, one {# směna} few {# směny} other {# směn}}', { n: radky.reduce((a, x) => a + x.pocet, 0) })} />
               {vidiMzdy && (
                 <Stat label={t('Mzdy')} value={money(mzdyCelkem)}
-                  note={[
-                    bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: bezSazby }) : null,
-                    upravyCelkem !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(upravyCelkem, money) }) : null,
-                  ].filter(Boolean).join(' · ') || t('hodiny × sazba')} />
+                  noteCela note={poznamkaKMzdam(t, money, mzdy) ?? t('hodiny × sazba')} />
               )}
               {dyska && !dyska.skryto && (
                 <Stat label={t('Spropitné')} value={money(dyska.celkem)}
@@ -1215,7 +1235,8 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
           const radek = {
             lead: <Avatar emoji={r.avatar} size="sm" />,
             title: r.jmeno,
-            meta,
+            // N70: jako `detail` se řádek láme; jako `meta` se na telefonu řezal na „7 směn · spropitné 924 Kč · pré…".
+            detail: meta,
             value: hodinyMinuty(r.ms),
             valueMeta: r.planMs > 0 || sMzdou ? (
               <>
@@ -1245,7 +1266,7 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
             return (
               <ListRow key={r.id} {...radek}
                 title={profil && otevriProfil
-                  ? <button type="button" onClick={() => otevriProfil(Number(r.id))} aria-label={`Profil: ${r.jmeno}`} className="max-w-full truncate text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{r.jmeno}</button>
+                  ? <button type="button" onClick={() => otevriProfil(Number(r.id))} aria-label={`Profil: ${r.jmeno}`} className="max-w-full break-words text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{r.jmeno}</button>
                   : r.jmeno}
                 actions={<Menu size="sm" label={smiPremie ? t('Prémie a srážky: {jmeno}', { jmeno: r.jmeno }) : t('Akce: {jmeno}', { jmeno: r.jmeno })} items={polozky} />} />
             );
@@ -1267,6 +1288,18 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
 }
 
 /** „+500 Kč" / „−200 Kč" — částka se znaménkem (mínus typograficky). */
+/**
+ * Poznámka pod číslem mezd: co v něm je (lidé bez sazby, příplatky, prémie a srážky). Jedno znění pro
+ * Mzdy za období i Souhrn hodin; null = jen hodiny × sazba (volající doplní vlastní výchozí text).
+ */
+function poznamkaKMzdam(t: PrekladFn, money: (n: number) => string, m: MzdyObdobi): string | null {
+  return [
+    m.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: m.bezSazby }) : null,
+    Math.round(m.priplatky) > 0 ? t('vč. příplatků {castka}', { castka: money(Math.round(m.priplatky)) }) : null,
+    m.upravy !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(m.upravy, money) }) : null,
+  ].filter(Boolean).join(' · ') || null;
+}
+
 function sZnamenkem(castka: number, money: (n: number) => string): string {
   return castka >= 0 ? `+${money(castka)}` : `−${money(Math.abs(castka))}`;
 }
@@ -1365,7 +1398,7 @@ function UpravaMzdyOkno({ clovek, rozmezi, upravy, onClose }: {
         <div className="grid grid-cols-2 gap-3">
           <Field id="uprava-castka" label={t('Částka')}>
             <div className="relative">
-              <Input id="uprava-castka" type="number" inputMode="numeric" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
+              <PoleCisla id="uprava-castka" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>
@@ -1451,7 +1484,7 @@ function DlouhePrichody({ velikost, nahled }: WidgetProps) {
                 <ListRow key={o.id}
                   lead={<Avatar emoji={o.avatar} size="sm" />}
                   title={o.jmeno}
-                  meta={t('příchod {cas} · {smena}', { cas: odKdy(o.od.toISOString()), smena: o.planDo ? t('plán do {cas}', { cas: o.planDo }) : t('bez plánované směny') })}
+                  detail={t('příchod {cas} · {smena}', { cas: odKdy(o.od.toISOString()), smena: o.planDo ? t('plán do {cas}', { cas: o.planDo }) : t('bez plánované směny') })}
                   right={<Chip tone="wait" size="sm">+{delkaSlovy(t, o.pres)}</Chip>}
                   actions={smiUkoncit && o.openEntryId ? (
                     <Button variant="secondary" size="sm" onClick={() => setUkoncit(o)} aria-label={t('Ukončit příchod: {jmeno}', { jmeno: o.jmeno })}>{t('Ukončit')}</Button>
@@ -1815,7 +1848,7 @@ function VyplatniListina({ nahled }: WidgetProps) {
           <StatRow podleKarty>
             <Stat label={t('Odpracováno')} value={hodinyText(soucet.ms)} note={t('{n, plural, one {# směna} few {# směny} other {# směn}}', { n: soucet.pocet })} />
             {vidiMzdy && (
-              <Stat label={t('Mzdy')} value={money(suma(x => x.hruba))}
+              <Stat label={t('Mzdy')} value={money(suma(x => x.hruba))} noteCela
                 note={[soucet.bezSazby > 0 ? t('bez sazby: {n, plural, one {# člověk} few {# lidé} other {# lidí}}', { n: soucet.bezSazby }) : null, soucet.priplatky > 0 ? t('vč. příplatků {castka}', { castka: money(soucet.priplatky) }) : null, suma(upravyUcinne) !== 0 ? t('vč. prémií a srážek {castka}', { castka: sZnamenkem(suma(upravyUcinne), money) }) : null].filter(Boolean).join(' · ') || t('hodiny × sazba')} />
             )}
             {sDyskem && <Stat label={t('Spropitné')} value={money(Math.round(soucet.spropitne))} note={t('z uzávěrek')} />}
@@ -2096,7 +2129,7 @@ function VyplacenoOkno({ lide, od, do: doD, onClose, onHotovo }: { lide: RadekVy
         {jeden ? (
           <Field id="vyplaceno-castka" label={t('Částka')} hint={jeden.zKasy > 0 ? t('Doplatit po odečtení {castka} z kasy.', { castka: money(jeden.zKasy) }) : undefined}>
             <div className="relative">
-              <Input id="vyplaceno-castka" type="number" inputMode="numeric" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
+              <PoleCisla id="vyplaceno-castka" min={1} value={castka} onChange={e => setCastka(e.target.value)} className="tabular-nums pr-10" autoFocus />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>
@@ -2148,7 +2181,7 @@ function SmlouvaOkno({ r, onClose, onHotovo }: { r: RadekVyplaty; onClose: () =>
           </Select>
         </Field>
         <Field id="smlouva-limit" label={t('Limit hodin za rok')} hint={typ === 'DPP' ? t('U DPP je to 300 h u jednoho zaměstnavatele; od 85 % listina upozorní.') : t('Nepovinné — jen když chceš hlídat strop.')}>
-          <Input id="smlouva-limit" type="number" inputMode="numeric" min={0} max={5000} value={limit} onChange={e => setLimit(e.target.value)} className="tabular-nums" />
+          <PoleCisla id="smlouva-limit" min={0} max={5000} value={limit} onChange={e => setLimit(e.target.value)} className="tabular-nums" />
         </Field>
         <p className="t-meta">{t('Letos odpracováno {h} h.', { h: (Math.round(r.hodinyLetosMs / 360_000) / 10).toLocaleString(jazyk) })}</p>
         {chyba && <p className="note note-danger text-sm" role="alert">{chyba}</p>}
@@ -2164,7 +2197,7 @@ function RadekProcent({ id, label, zap, pct, onZap, onPct, hint }: { id: string;
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <SwitchRow as="div" className="min-w-0 flex-1 !py-0 !min-h-0" title={label} hint={hint} checked={zap} onChange={onZap} />
       <div className="relative w-24 shrink-0">
-        <Input id={id} type="number" inputMode="numeric" min={0} max={300} value={pct} disabled={!zap} aria-label={t('{nazev} v procentech', { nazev: label })}
+        <PoleCisla id={id} min={0} max={300} value={pct} disabled={!zap} aria-label={t('{nazev} v procentech', { nazev: label })}
           onChange={e => { const n = Math.round(Number(e.target.value)); onPct(Number.isFinite(n) ? n : pct); }} className="tabular-nums !pr-8" />
         <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">%</span>
       </div>
@@ -2275,7 +2308,7 @@ function PravidlaVyplatOkno({ pravidla, pozice, nahled, onClose, onHotovo }: {
           <h4 id="pravidla-odvody" className="t-label">{t('Smlouvy')}</h4>
           <Field id="pr-hranice" label={t('Hranice výdělku z DPP pro odvody')} hint={t('Měsíční hrubá mzda, od které se z DPP odvádí pojištění; mění se každý rok, proto ji zadáváš sám. Prázdné = nehlídat.')}>
             <div className="relative sm:w-48">
-              <Input id="pr-hranice" type="number" inputMode="numeric" min={0} value={hranice} onChange={e => setHranice(e.target.value)} className="tabular-nums !pr-10" />
+              <PoleCisla id="pr-hranice" min={0} value={hranice} onChange={e => setHranice(e.target.value)} className="tabular-nums !pr-10" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
             </div>
           </Field>

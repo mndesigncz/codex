@@ -145,7 +145,8 @@ export function Menu({ items, label, size = 'md', align = 'right', icon = 'more'
           aria-haspopup="menu" aria-expanded={open}
           onClick={() => setOpen(v => !v)}
           onKeyDown={pop.onTriggerKeyDown}
-          className={open ? 'bg-black/[0.08]' : ''}
+          // N44: tlačítko zůstává 36 px (hustota řádku), cíl pro prst má 44 px.
+          className={`tap-target tap-target-vpravo ${open ? 'bg-black/[0.08]' : ''}`}
         />
       ) : (
         <IconButton

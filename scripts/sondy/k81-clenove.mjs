@@ -211,7 +211,11 @@ async function behy(viewport, mobil) {
   await p.waitForTimeout(400);
 
   // úprava naplánované kampaně
-  await p.locator('[aria-labelledby="kp-plan"]').getByRole('button', { name: 'Upravit', exact: true }).first().click();
+  // Tlačítko řádku se od #371 jmenuje pro odečítač celé („Upravit kampaň Víkendová akce"), aby se dvě
+  // „Upravit" v seznamu nelišila jen pořadím. Sonda hledala holé „Upravit" a od té doby padala i na main.
+  const upravit = p.locator('[aria-labelledby="kp-plan"]').getByRole('button', { name: 'Upravit kampaň Víkendová akce', exact: true });
+  tvrdi(`${jmeno}: tlačítko úpravy nese jméno kampaně a je na něm vidět „Upravit“`, await upravit.count() === 1 && (await upravit.innerText()).trim() === 'Upravit');
+  await upravit.click();
   await p.getByRole('dialog', { name: 'Upravit kampaň' }).waitFor({ timeout: 3000 });
   await p.getByRole('button', { name: 'Pokračovat k textu' }).click();
   tvrdi(`${jmeno}: úprava načte text a přílohu zprávy`, await p.locator('#kp-title').inputValue() === 'Víkendová akce' && await p.locator('#kp-priloha').inputValue() === 'coupon:3');

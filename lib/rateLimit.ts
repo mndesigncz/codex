@@ -63,6 +63,14 @@ export async function hit(key: string, max: number, windowSec: number, opts?: { 
   }
 }
 
+/**
+ * Vrátí jeden spotřebovaný pokus (N78): akce, kterou limit hlídá, se nakonec NESTALA
+ * (e-mail s účtenkou neodešel), takže se do limitu nepočítá. Nikdy nejde pod nulu.
+ */
+export async function vrat(key: string): Promise<void> {
+  try { await sql`UPDATE auth_attempts SET count = GREATEST(count - 1, 0) WHERE key = ${key}`; } catch { /* nevadí */ }
+}
+
 /** Po úspěchu se počítadlo vynuluje, ať poctivce nebrzdí cizí pokusy. */
 export async function clear(key: string): Promise<void> {
   try { await sql`DELETE FROM auth_attempts WHERE key = ${key}`; } catch { /* nevadí */ }

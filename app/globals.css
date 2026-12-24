@@ -229,6 +229,9 @@ textarea.field { min-height: 0; }
 .field:hover { border-color: rgba(22,24,26,0.10); }
 .field:focus, .field:focus-visible { outline: none; background: var(--surface); border-color: #9FC22A !important; box-shadow: 0 0 0 3px rgba(200,245,66,0.30); }
 .field:disabled { color: rgba(22,24,26,0.5); cursor: not-allowed; }
+/* Pole s vadou (aria-invalid) je označené i okem, ne jen pro čtečku (N77: neplatné množství v receptuře).
+   Při psaní vede limetkový fokus; červený rámeček se vrátí po opuštění, dokud vada trvá. */
+.field[aria-invalid="true"]:not(:focus) { border-color: var(--bad-ink); }
 .field-label { display: block; font-size: 0.8125rem; font-weight: 500; color: rgba(22,24,26,0.70); margin-bottom: 0.375rem; }
 }
 /* Formulář v okně (spec V6): pole 52, stejně jako patička okna. Kontextem, ne
@@ -457,6 +460,7 @@ button:where(.list-row-tap) { margin: 0 -0.5rem; padding-left: 0.5rem; padding-r
 /* Na počítači ocas neexistuje a jeho děti sedí přímo v řádku — jen tak
    drží sloupce svisle přes všechny řádky. */
 .list-tail { display: contents; }
+@media (min-width: 641px) { .list-telefon { display: none; } }
 /* v4 (V4): úvodní prvek (avatar, jamka, zaškrtávátko) drží nahoře u titulu. Když je vyšší než
    text, řádek má jeho výšku a text stojí uprostřed (jako dřív); když je text vyšší (titul + meta
    + detail + stav), avatar nezůstane plavat v půlce bloku textu. */
@@ -495,7 +499,8 @@ button:where(.list-row-tap) { margin: 0 -0.5rem; padding-left: 0.5rem; padding-r
      vypadalo jako hlavní akce obrazovky, ne jako akce řádku). */
   .list-actions:only-child { flex: 1 1 auto; }
   /* Akce mimo ocas (ListRow akceVRadku) zůstávají v prvním řádku vedle názvu. */
-  .list-actions-radek { order: 0; }
+  .list-actions-radek { order: 0; align-self: flex-start; }
+  .list-row:has(> .list-actions-radek) > .list-value { align-self: flex-start; }
   /* v4 (V4): jediná akce řádku (ikona, „···", jedno tlačítko) zůstává v prvním řádku na R —
      sama vpravo v druhém řádku vypadala jako zapomenutá (audit V20). Víc akcí (krokovač
      skladu) jde dál do druhého řádku, jinak by titulu nezbylo místo. */
@@ -512,6 +517,15 @@ button:where(.list-row-tap) { margin: 0 -0.5rem; padding-left: 0.5rem; padding-r
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     column-gap: 0; row-gap: var(--m-3); align-items: center;
   }
+  /* Druhý řádek patří k názvu nad sebou: stav 6 pod meta, ovládání 8. */
+  .list-row > .list-tail-stav { margin-top: -0.375rem; }
+  .list-row > :is(.list-tail-stav:has(.list-ovladani), .list-telefon) { margin-top: -0.25rem; }
+  .list-tail > :has(> .list-ovladani) { flex: 1 1 100%; }
+  .list-ovladani { width: 100%; }
+  .list-telefon { display: flex; flex: 1 1 100%; order: 1; align-items: center; justify-content: space-between; gap: var(--m-2); min-width: 0; }
+  /* Číslo si druhý řádek nese sám (− 14 ks +). */
+  .list-row:has(> .list-telefon .list-cislo) > .list-value { display: none; }
+  .list-row:has(> .list-lead) > .list-telefon { grid-column: 2 / -1; grid-row: 2; }
   .list-row:has(> .list-lead) > .list-lead { grid-column: 1; grid-row: 1; margin-right: 0.875rem; align-self: start; }
   .list-row:has(> .list-lead) > .list-text { grid-column: 2; grid-row: 1; }
   /* Procento šířky by se v mřížce počítalo z vlastního (auto) sloupce a „07:30–14:00" by se zalomilo. */
@@ -693,6 +707,9 @@ input::-webkit-date-and-time-value { text-align: left; }
    sjede dolů; při omezeném pohybu rovnou. Na telefonu stejně tak `--dok-vyska`
    (spodní dok, zapisuje ji components/ui/Dock): toast sedí nad ním, ne přes něj. */
 .toast-misto { bottom: max(var(--lista-vyska, 0px), var(--dok-vyska, 0px), env(safe-area-inset-bottom, 0px), 16px); }
+/* N60: pod plovoucí lištou („Rozepsáno 5 · Uložit") nesmí skončit pole, do kterého člověk právě píše, ani
+   řádek, na který skočil klávesnicí nebo odkazem: prohlížeč při fokusu a scrollIntoView dosune cíl NAD lištu. */
+html { scroll-padding-bottom: calc(max(var(--lista-vyska, 0px), var(--dok-vyska, 0px)) + 8px); }
 @media (min-width: 768px) {
   .toast-misto { bottom: max(var(--lista-vyska, 0px), 1.5rem); }
 }
@@ -777,6 +794,10 @@ select option { background-color: #ffffff; color: #16181A; }
    ::before z .tap-target, byla bez ní úplně neúčinná — a tak se taky
    půlka aplikace používala, takže „zvětšené" cíle měly pořád 16 px. */
 .tap-target-sm::before { width: max(100%, 36px); height: max(100%, 36px); }
+/* Cíl 44 px ukotvený k pravé hraně prvku: roste jen doleva (a nahoru a dolů). Pro „···" na konci
+   řádku — vystředěný přesah by čouhal 4 px za pravý okraj karty a dělal vodorovné přetečení
+   (Receptury na 320 a 390 px, štafeta kolo 3, N44). */
+.tap-target-vpravo::before { left: auto; right: 0; transform: translateY(-50%); }
 
 /* ---------- Prohlížečové povrchy ----------
    Výběr textu, kurzor, ohnisko a posuvník kreslí prohlížeč. Ve výchozím
@@ -1130,6 +1151,45 @@ button:active:not(:disabled), .pressable:active { transition-duration: var(--dur
   .pop-in-up { animation: pop-in-up 0.16s var(--ease-out) both; }
 }
 
+/* Mřížka po třech bez osiřelé buňky (Terminál, N32): šest sloupců, položka přes dva; zbude-li na poslední
+   řádek jedna, vezme celou šířku, zbudou-li dvě, dělí se o něj napůl („Jiná“ a „Převodem / Jiné“ dřív
+   padaly samy pod plnou řadu). */
+@layer utilities {
+  .mrizka-tri { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mrizka-tri > * { grid-column: span 2; }
+  .mrizka-tri > :last-child:nth-child(3n+1) { grid-column: 1 / -1; }
+  .mrizka-tri > :nth-last-child(2):nth-child(3n+1), .mrizka-tri > :last-child:nth-child(3n+2) { grid-column: span 3; }
+}
+
+/* Rychlé přidání úkolu na telefonu (N21): jakmile se do něj píše, vezme si celou řadu — vedle lupy
+   a „Filtry“ zbývalo na text asi 95 px. Sousedé se vrátí, když je pole prázdné nebo ztratí fokus. */
+@media (max-width: 767px) {
+  .ukoly-rada:has(.rychle-pridani input:focus:not(:placeholder-shown)) > :not(:has(.rychle-pridani)) { display: none; }
+}
+
+/* Vyřízený widget (kolo 2 štafety): tenký řádek 52 — fajfka 24 na L karty, název, tichý souhrn, ∨ na R. */
+.w-vyrizeno-radek { display: flex; align-items: center; gap: var(--m-3); min-height: var(--h-s); min-width: 0; padding: var(--m-2) var(--pad-karta); }
+.w-vyrizeno-radek > .stav-titul { flex: 0 20 auto; min-width: 4rem; max-width: 62%; }
+.w-vyrizeno-radek > .w-vyrizeno-souhrn { flex: 1 1 auto; line-height: 1.3; }
+/* Telefon: na řádek se název i souhrn nevejdou („Za poslednic…“) — souhrn je věta, která stačí sama
+   („Nic nečeká na schválení“), název zůstává pro čtečku a v `title`. */
+@media (max-width: 639px) {
+  .w-vyrizeno-radek > .stav-titul { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .w-vyrizeno-radek > p.t-meta { font-size: 0.9375rem; font-weight: 500; color: var(--ink); }
+  :root[data-theme="dark"] .w-vyrizeno-radek > p.t-meta { color: #EDF2E4; }
+}
+.w-vyrizeno-fajfka { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 9999px; flex-shrink: 0; background: var(--ok-bg); color: var(--ok-ink); }
+
+/* Sklad na telefonu (kolo 2 štafety): ovládání položky se rozbalí pod jejím řádkem na ose textu
+   (tečka 8 + mezera 14), ne na vlastním řádku u každé položky. Jedna řada 44, stav + úprava. */
+.sklad-rozbal { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--m-2); padding: 0 0 var(--m-3) 1.375rem; scroll-margin-bottom: 7rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .sklad-rozbal { animation: pop-in 0.16s var(--ease-out) both; transform-origin: top; }
+  /* Právě uložená položka: podklad krátce zesvětlá limetkou a vrátí se — „tady je". */
+  .sklad-nova { animation: sklad-nova 1.6s var(--ease-out) both; border-radius: var(--r-md); }
+}
+@keyframes sklad-nova { 0%, 35% { background: rgba(200,245,66,0.28); box-shadow: 0 0 0 8px rgba(200,245,66,0.28); } 100% { background: transparent; box-shadow: 0 0 0 8px transparent; } }
+
 /* Kostra načítání: světelný pruh běží přes tvar, který má obsah mít.
    Pulzování celé plochy působilo jako blikání; tohle říká „už to jde". */
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
@@ -1387,7 +1447,7 @@ h3             { letter-spacing: -0.01em;  line-height: 1.25; }
    netextové prvky — 0,5 inkoustu drží na bílé kartě přes 3 : 1 (WCAG 1.4.11),
    a přitom ustoupí titulku. Pod kurzorem a fokusem plný inkoust. */
 .w-ikona { color: rgba(22,24,26,0.45); }
-.w-ovladani { color: rgba(22,24,26,0.5); }
+.w-ovladani { color: rgba(22,24,26,0.66); }
 @media (hover: hover) { .w-ovladani:hover { color: var(--ink); } }
 .w-ovladani:focus-visible { color: var(--ink); }
 :root[data-theme="dark"] .w-ikona { color: rgba(237,242,228,0.5); }
@@ -1986,6 +2046,13 @@ html[data-obal] .jen-web { display: none !important; }
   .w-hlavicka-s .w-ikona-box { width: 1.25rem; margin-top: -0.0625rem; }
   .w-titul-s { min-height: 2.6em; }
 }
+/* Kolo 2 (vzhled 10): rezerva dvou řádků titulku jen tam, kde se titul opravdu láme (dlaždice ½
+   telefonu, obsah do 11 rem). Na monitoru (dlaždice 226 px, obsah 186) se „Docházející zásoby" vejde na řádek a rezerva
+   dělala mezi titulkem a číslem prázdný pruh. */
+@container wkarta (min-width: 11rem) {
+  .w-titul-s { min-height: 0; }
+  .w-hlavicka-s, .w-hlavicka-s .w-titul { align-items: center; }
+}
 /* Pata malé karty: rychlý filtr (zbytek šířky) a šipka „Otevřít" (36 na R) v jedné řadě u dna. */
 .w-pata-s { display: flex; align-items: center; justify-content: flex-end; gap: var(--m-2); margin-top: auto; min-width: 0; }
 .w-ovladani-skupina { display: flex; align-items: center; gap: var(--m-1); flex-shrink: 0; max-width: 45%; }
@@ -2019,8 +2086,13 @@ html[data-obal] .jen-web { display: none !important; }
 
 /* ---------- Hlavní akce stránky a patička okna: stupeň L (52) ---------- */
 .ph-hlavni > :is(button, a, .btn) { height: var(--h-l); font-size: 1rem; padding-left: 1.5rem; padding-right: 1.5rem; }
-.okno-paticka { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--m-2); align-items: stretch; }
-.okno-paticka > :is(button, a, .btn) { height: var(--h-l); min-width: 0; white-space: normal; line-height: 1.15; text-align: center; }
+/* Rovné díly (½, ⅓), dokud se do nich vejde nejdelší slovo; jinak se díl zalomí na další řádek přes celou šířku.
+   Mřížka s minmax(0, 1fr) text ořízla na obou stranách („Bearbeiten“, „Um einen Tag verschieben“ na 320 px).
+   Platí i pro řady uvnitř patičky (detail úkolu). */
+.okno-paticka, .okno-paticka .rada-rovne { display: flex; flex-wrap: wrap; gap: var(--m-2); align-items: stretch; }
+.okno-paticka > *, .okno-paticka .rada-rovne > * { flex: 1 1 0; min-width: min-content; }
+.okno-paticka > :is(button, a, .btn), .okno-paticka .rada-rovne > :is(button, a, .btn) { height: auto; min-height: var(--h-l); padding-top: 0.5rem; padding-bottom: 0.5rem; white-space: normal; line-height: 1.15; text-align: center; }
+@media (max-width: 640px) { .okno-paticka > :is(button, a, .btn) { padding-left: 0.75rem; padding-right: 0.75rem; } }
 
 /* Položka nabídky oddělená linkou (lišta „···": akce stránky nahoře, akce lišty pod linkou). */
 .menu-oddelit { margin-top: 0.375rem; position: relative; }
@@ -2284,3 +2356,7 @@ html[data-obal] .jen-web { display: none !important; }
    jako Úkoly, Sklad a Objednávky — odsazení stránky dává obal tabletu, ne obrazovka. */
 .kiosk-zalozka > :first-child { padding: 0; max-width: none; margin-left: 0; margin-right: 0; }
 .kiosk-zalozka .plocha { padding-left: 0; padding-right: 0; padding-top: 0; }
+
+/* N23 (štafeta 24. 12. 2026): počet nebo čas v nevybrané pilulce filtru byl zeslabený (`opacity-60/70`)
+   přes už tlumenou barvu `.seg-off` — kontrast 2,3 až 2,7 : 1. V nevybrané pilulce drží barvu štítku. */
+.filter-pill.seg-off > span.opacity-60, .filter-pill.seg-off > span.opacity-70 { opacity: 1; }

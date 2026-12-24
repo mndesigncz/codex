@@ -14,7 +14,8 @@ import { ensureProductionTasks } from '@/lib/production';
 import { tymyCiselniku } from '@/lib/tenant';
 import { pozaduj, jeOdpoved } from '@/lib/opravneniDb';
 import { cenaZDb, cenaZFormulare } from '@/lib/cena';
-import { cenaKZapisu, sloupecJeDesetinny } from '@/lib/cenaSloupce';
+import { cenaKZapisu } from '@/lib/cenaSloupce';
+import { pohybSkladu, zapisNakupniCenu, zaokrouhleniSkladu } from '@/lib/naskladneni';
 import { overPrijem, type PolozkaObjednavky } from '@/lib/skladPrehled';
 import { audit } from '@/lib/audit';
 import { cisloDokladu, fotkyObjednavky, idUploadu, MAX_FOTEK_PRIJEMKY } from '@/lib/ucetniExport';
@@ -47,7 +48,81 @@ const shape = (r: any, sCenou: boolean) => ({
   createdByName: r.created_by_name ?? null,
   // Doklad k příjemce (pro účetní): číslo dodacího listu / faktury a jeho fotky.
   docNumber: r.doc_number ?? null, docPhotos: fotkyObjednavky(r.doc_photos),
+  // Co se při příjmu nepodařilo přičíst do skladu a čeká na doplnění (názvy položek).
+  restockPending: nedoplnene(r).map(i => String((Array.isArray(r.items) ? r.items : [])[i]?.name ?? '')).filter(Boolean),
 });
+
+/** Indexy řádků objednávky, které se při příjmu nepodařilo naskladnit. */
+function nedoplnene(r: any): number[] {
+  const v = r?.restock_pending;
+  return Array.isArray(v) ? v.map(Number).filter(i => Number.isInteger(i) && i >= 0) : [];
+}
+
+/**
+ * Přičte řádky objednávky do skladu. Vrací, kolik se jich přičetlo, a indexy těch, kde změna
+ * skladu spadla (výpadek databáze). Položka, kterou sklad nevede, není chyba: jen se nepřičte.
+ */
+async function naskladni(c: { teamId: number; meId: number }, id: number, items: PolozkaObjednavky[], indexy: number[], kolik: (i: number) => number, cena: (i: number) => number | null | undefined, poznamka: string) {
+  let restocked = 0;
+  const selhalo: number[] = [];
+  for (const i of indexy) {
+    const it = items[i];
+    const q = kolik(i);
+    if (!it || !(q > 0)) continue; // nedorazilo nic — sklad se nemění
+    try {
+      const pohyb = await pohybSkladu({ teamId: c.teamId, meId: c.meId, itemId: it.itemId ?? null, nazev: it.name, zmena: q, poznamka });
+      if (pohyb) {
+        restocked++;
+        // Cena za balení tam, kde přišla.
+        const uc = cena(i);
+        if (uc != null) await zapisNakupniCenu(c.teamId, pohyb.itemId, uc);
+      }
+    } catch (e) {
+      console.error(`[orders] příjem #${id}: „${it.name}“ se nepodařilo naskladnit`, e);
+      selhalo.push(i);
+    }
+  }
+  return { restocked, selhalo };
+}
+
+/** Zapíše, co zbývá doplnit. Když to nejde (sloupec před migrací), aspoň to řekne odpověď. */
+async function zapisNedoplnene(teamId: number, id: number, indexy: number[]): Promise<void> {
+  try {
+    await sql`UPDATE orders SET restock_pending = ${indexy.length ? JSON.stringify(indexy) : null} WHERE id = ${id} AND team_id = ${teamId}`;
+  } catch (e) { console.error('[orders] nedoplněné položky se nepodařilo zapsat', e); }
+}
+
+/**
+ * Doplnění skladu u přijaté objednávky, kde naskladnění některé položky spadlo. Seznam se nejdřív
+ * zabere (dva souběžné pokusy nepřičtou totéž dvakrát), co spadne znovu, se do něj vrátí.
+ */
+async function dopln(c: { teamId: number; meId: number; role: { opravneni: Set<string> } }, id: number) {
+  let zabrano: any[];
+  try {
+    zabrano = await sql`
+      UPDATE orders o SET restock_pending = NULL
+      FROM (SELECT id, restock_pending, items FROM orders WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'received' AND restock_pending IS NOT NULL FOR UPDATE) AS pred
+      WHERE o.id = pred.id AND o.team_id = ${c.teamId}
+      RETURNING pred.restock_pending, pred.items` as any[];
+  } catch { zabrano = []; }
+  if (zabrano.length === 0) return NextResponse.json({ error: 'U téhle objednávky není co doplnit.' }, { status: 409 });
+  const items: PolozkaObjednavky[] = Array.isArray(zabrano[0].items) ? zabrano[0].items : [];
+  const indexy = nedoplnene(zabrano[0]);
+  const zaokrouhli = await zaokrouhleniSkladu();
+  const smiCenu = c.role.opravneni.has('sklad.ceny_upravit');
+  const v = await naskladni(c, id, items, indexy,
+    i => zaokrouhli(Number((items[i] as any)?.received ?? items[i]?.qty) || 0),
+    i => (smiCenu ? cenaZDb((items[i] as any)?.unitCost) : null),
+    `Příjem objednávky #${id} (doplnění)`);
+  if (v.selhalo.length) await zapisNedoplnene(c.teamId, id, v.selhalo);
+  if (v.restocked > 0) { try { await ensureProductionTasks(c.teamId, c.meId); } catch { /* před migrací */ } }
+  audit(c.teamId, c.meId, 'order.receive', 'order', id, `doplnění skladu: ${v.restocked} z ${indexy.length}`); // i18n-ok (detail auditu)
+  const [radek] = await sql`SELECT * FROM orders WHERE id = ${id} AND team_id = ${c.teamId}`;
+  return NextResponse.json({
+    ok: true, order: radek ? shape(radek, c.role.opravneni.has('sklad.ceny')) : null, restocked: v.restocked,
+    neuplne: v.selhalo.map(i => String(items[i]?.name ?? '')).filter(Boolean),
+  });
+}
 
 // GET — objednávky podniku.
 export async function GET() {
@@ -135,7 +210,8 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true, order: shape(row, c.role.opravneni.has('sklad.ceny')), emailed, emailError });
 }
 
-// PATCH — receive or cancel: { id, action: 'received'|'cancelled', totalCost?, restock?, received? }.
+// PATCH — receive or cancel: { id, action: 'received'|'cancelled'|'restock', totalCost?, restock?, received? }.
+// `restock` = doplnit do skladu, co se při příjmu nepodařilo přičíst (odpověď příjmu to hlásí v `neuplne`).
 // Receiving with restock=true adds the ordered quantities to matching stock items.
 // `received: [{ i?, itemId, qty, unitCost? }]` (kolo 7) = příjem po položkách: naskladní se, co opravdu
 // přišlo, cena za balení se zapíše do inventory_items.unit_cost a do orders.items[i] (received, unitCost).
@@ -147,6 +223,7 @@ export async function PATCH(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
   const id = parseInt(b.id);
   const action = b.action === 'received' ? 'received' : b.action === 'cancelled' ? 'cancelled' : null;
+  if (Number.isFinite(id) && b.action === 'restock') return dopln(c, id);
   if (!Number.isFinite(id) || !action) return NextResponse.json({ error: 'Neplatný požadavek' }, { status: 400 });
 
   const [order] = await sql`SELECT * FROM orders WHERE id = ${id} AND team_id = ${c.teamId}`;
@@ -188,16 +265,14 @@ export async function PATCH(req: NextRequest) {
 
   // Množství skladu je v DDL INTEGER, dokud někdo nespustí migraci (lib/cenaSloupce):
   // 2,5 kg se pak naskladní zaokrouhleně, jinak by databáze přičtení odmítla.
-  const desetinne = poPolozkach ? await sloupecJeDesetinny('inventory_items.quantity') : true;
-  const prislo = (i: number) => {
-    const q = poPolozkach ? poPolozkach.radky[i].qty : Number(items[i]?.qty) || 0;
-    return desetinne ? q : Math.round(q);
-  };
+  const zaokrouhli = await zaokrouhleniSkladu();
+  const prislo = (i: number) => zaokrouhli(poPolozkach ? poPolozkach.radky[i].qty : Number(items[i]?.qty) || 0);
   // Do řádků objednávky se uloží, co přišlo a za kolik (historie ukáže „nedodáno 2 ks").
   const noveItems = poPolozkach
     ? items.map((it, i) => ({ ...it, received: poPolozkach!.radky[i].qty, ...(poPolozkach!.radky[i].unitCost != null ? { unitCost: poPolozkach!.radky[i].unitCost } : {}) }))
     : null;
 
+  // Podmínka na stav i tady: dvojklik na Přijmout by jinak zboží přičetl dvakrát.
   const [row] = noveItems
     ? await sql`
       UPDATE orders
@@ -205,15 +280,16 @@ export async function PATCH(req: NextRequest) {
           total_cost = ${totalCost},
           received_at = ${new Date().toISOString()},
           items = ${JSON.stringify(noveItems)}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`
     : await sql`
       UPDATE orders
       SET status = ${action},
           total_cost = ${totalCost},
           received_at = ${action === 'received' ? new Date().toISOString() : null}
-      WHERE id = ${id}
+      WHERE id = ${id} AND team_id = ${c.teamId} AND status = 'ordered'
       RETURNING *`;
+  if (!row) return NextResponse.json({ error: 'Objednávka už je vyřízená.' }, { status: 409 });
 
   let radek = row;
   if (action === 'received' && (docNumber || docPhotos.length)) {
@@ -227,46 +303,20 @@ export async function PATCH(req: NextRequest) {
   }
 
   // Auto-restock: add received (bez received[] objednané) quantities to matching inventory items.
+  // Dřív chybu jedné položky spolkl `catch` a objednávka zůstala „přijatá" s položkou, která se už
+  // nikdy nedopočítala (nález N40). Teď se nedoplněné řádky zapíšou k objednávce a jdou doplnit.
   let restocked = 0;
+  let neuplne: string[] = [];
   const castecny = poPolozkach?.castecny === true;
   const poznamka = castecny ? `Příjem objednávky #${id} (částečný)` : `Příjem objednávky #${id}`;
   if (action === 'received' && b.restock !== false) {
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      const q = prislo(i);
-      if (!(q > 0)) continue; // nedorazilo nic — sklad se nemění
-      try {
-        let updated: any[] = [];
-        if (it.itemId) {
-          updated = await sql`
-            UPDATE inventory_items SET quantity = quantity + ${q}, updated_by = ${c.meId}, updated_at = NOW()
-            WHERE id = ${it.itemId} AND team_id = ${c.teamId}
-            RETURNING id, quantity`;
-        }
-        if (updated.length === 0) {
-          updated = await sql`
-            UPDATE inventory_items SET quantity = quantity + ${q}, updated_by = ${c.meId}, updated_at = NOW()
-            WHERE LOWER(name) = LOWER(${it.name}) AND team_id = ${c.teamId}
-            RETURNING id, quantity`;
-        }
-        if (updated.length > 0) {
-          restocked++;
-          try {
-            await sql`
-              INSERT INTO inventory_log (item_id, user_id, old_quantity, new_quantity, note)
-              VALUES (${updated[0].id}, ${c.meId}, ${Number(updated[0].quantity) - q}, ${updated[0].quantity}, ${poznamka})`;
-          } catch { /* log is best-effort */ }
-          // Cena za balení tam, kde přišla: stejná definice jako pole položky a hromadná úprava
-          // (cena balení, bez balení cena jednotky). Haléře jen v NUMERIC sloupci (lib/cenaSloupce).
-          const cena = poPolozkach?.radky[i].unitCost;
-          if (cena != null) {
-            try {
-              const uc = await cenaKZapisu('inventory_items.unit_cost', cena);
-              await sql`UPDATE inventory_items SET unit_cost = ${uc} WHERE id = ${updated[0].id} AND team_id = ${c.teamId}`;
-            } catch { /* sloupec před migrací */ }
-          }
-        }
-      } catch { /* skip item */ }
+    const v = await naskladni(c, id, items, items.map((_, i) => i), prislo, i => poPolozkach?.radky[i].unitCost, poznamka);
+    restocked = v.restocked;
+    if (v.selhalo.length) {
+      await zapisNedoplnene(c.teamId, id, v.selhalo);
+      neuplne = v.selhalo.map(i => String(items[i]?.name ?? '')).filter(Boolean);
+      const [znovu] = await sql`SELECT * FROM orders WHERE id = ${id} AND team_id = ${c.teamId}`.catch(() => []) as any[];
+      if (znovu) radek = znovu;
     }
   }
 
@@ -278,7 +328,7 @@ export async function PATCH(req: NextRequest) {
 
   // Příjem surovin může odblokovat výrobu (vlajky v nákupu zmizí, úkol se přepíše).
   if (restocked > 0) { try { await ensureProductionTasks(c.teamId, c.meId); } catch { /* před migrací */ } }
-  return NextResponse.json({ ok: true, order: shape(radek, c.role.opravneni.has('sklad.ceny')), restocked, castecny });
+  return NextResponse.json({ ok: true, order: shape(radek, c.role.opravneni.has('sklad.ceny')), restocked, castecny, neuplne });
 }
 
 // DELETE ?id= — remove an order record.

@@ -7,7 +7,7 @@
 // Kupon vybraným řeší jiný okruh: `dalsiAkce` v ClenoveSprava je na to připravené místo.
 
 import { useRef, useState } from 'react';
-import { Button, Field, Input, Modal, Segmented, Select, Textarea } from '../../ui';
+import { Button, Field, Input, Modal, Segmented, Select, Textarea, PoleCisla } from '../../ui';
 import { czCount, type CzNoun } from '@/lib/czech';
 import { apiMessage } from '@/lib/api';
 import { chybaBonusu, BONUS_CELKEM_MAX, type FiltrClenu } from '@/lib/clenoveFiltr';
@@ -139,7 +139,7 @@ export function HromadnyBonus({ vyber, oznam, onZavrit, onHotovo }: { vyber: Vyb
       </>}>
       <form id="hromadny-bonus" onSubmit={potvrd} className="space-y-4">
         <Field id="hb-delta" label="Kolik bodů každému" error={chybaPole || undefined} hint="Celé kladné číslo, nejvýš 10 000 na hosta.">
-          <Input id="hb-delta" type="number" inputMode="numeric" autoFocus min={1} max={10000} className="!w-36" value={delta} onChange={e => setDelta(e.target.value)} />
+          <PoleCisla id="hb-delta" autoFocus min={1} max={10000} className="!w-36" value={delta} onChange={e => setDelta(e.target.value)} />
         </Field>
         <Field id="hb-proc" label="Proč" hint="Uvidí to host i ty v deníku. Bez textu se zapíše „Bonus od podniku“.">
           <Textarea id="hb-proc" rows={2} maxLength={120} value={poznamka} onChange={e => setPoznamka(e.target.value)} placeholder="Třeba omluva za zavřeno v sobotu" />

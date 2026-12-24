@@ -95,6 +95,12 @@ export default function UcetniView() {
   const stahnout = async () => {
     if (!pro) { setUpgrade(true); return; }
     if (!platne?.ok) return;
+    // Ukázka (/demo): stažení je obyčejný odkaz mimo `fetch`, takže by minulo falešný server
+    // ukázky a ptalo se skutečného /api. V ukázce se proto jen řekne, co by se stalo.
+    if (typeof window !== 'undefined' && (window as { __demoNainstalovano?: boolean }).__demoNainstalovano) {
+      setZprava({ text: t('V ukázce se nic nestahuje — ve skutečném podniku tady dostaneš ZIP s tabulkami a fotkami.'), tone: 'ok' });
+      return;
+    }
     const url = `/api/ucetni/export?${dotaz(platne.od, platne.do, mzdy)}`;
     setPracuji('stahnout');
     // V aplikaci (obal) se soubor uloží přes sdílení; v prohlížeči ho stáhne prohlížeč sám (proud, bez čekání v paměti).

@@ -21,6 +21,7 @@
 // Sklad, nástroj i náhledy čtou tentýž /api/inventory jednou). V náhledu (galerie)
 // se nic nezapisuje, nenaviguje ani neotevírá.
 
+import { kObjednani, objednanePolozky, type ObjednavkaNakupu } from '@/lib/nakupSeznam';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { DefiniceWidgetu, KomponentaWidgetu, Navigace, WidgetProps } from '@/lib/widgety/typy';
@@ -220,7 +221,8 @@ const idKategorie = (v: unknown): number | null =>
   v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 
 /** Kolik řádků má nákupní seznam (totéž číslo jako „Nakoupit (7)" v hlavičce Skladu). */
-const vyberPocetNakupu = (raw: unknown): number => nakupniSeznam(vyberSklad(raw)).length;
+const vyberIdNakupu = (raw: unknown): number[] => nakupniSeznam(vyberSklad(raw)).map(r => r.id);
+const vyberObjednavkyNakupu = (raw: any): ObjednavkaNakupu[] => (Array.isArray(raw?.orders) ? raw.orders : []);
 
 /** Číslo spotřeby: do 10 s jednou desetinou (0,8 l), jinak celé (30 ks). */
 const spotrebaCislo = (n: number) => n.toLocaleString(LOCALE_PRO_JAZYK[aktualniJazyk()], { maximumFractionDigits: n < 10 ? 1 : 0 });
@@ -311,9 +313,13 @@ function Dochazi({ velikost, nastaveni, nahled }: WidgetProps<NastaveniDochazi>)
   // „Nakoupit (7)" v patičce (jen vedení, střední a velká karta): totéž okno nákupního seznamu jako
   // v hlavičce Skladu — na telefonu je tak objednání docházejícího zboží jedno klepnutí z Přehledu.
   // Sdílí dotaz se seznamem výš (stejná URL), jen z odpovědi počítá řádky nákupu.
-  const nakup = useDataWidgetu<number>(ok && naVedeni && velikost !== 'S' ? URL_SKLAD : null, vyberPocetNakupu);
-  const kNakupu = nakup.data ?? 0;
-  const smiNakoupit = naVedeni && smiSklad && !nahled && kNakupu > 0;
+  const nakup = useDataWidgetu<number[]>(ok && naVedeni && velikost !== 'S' ? URL_SKLAD : null, vyberIdNakupu);
+  // Počet bez toho, co už je na otevřené objednávce (stejně jako tlačítko v hlavičce Skladu). Bez načtených
+  // objednávek (bez práva nakup.zobrazit, výpadek) se počítá všechno jako dřív.
+  const objednavkyNakupu = useDataWidgetu<ObjednavkaNakupu[]>(ok && naVedeni && velikost !== 'S' ? '/api/orders' : null, vyberObjednavkyNakupu);
+  const radkuNakupu = nakup.data?.length ?? 0;
+  const kNakupu = kObjednani((nakup.data ?? []).map(id => ({ id })), objednanePolozky(objednavkyNakupu.data)).length;
+  const smiNakoupit = naVedeni && smiSklad && !nahled && radkuNakupu > 0;
 
   const prazdno = ztracena
     ? <p className="t-meta">{t('Vybraná kategorie už ve skladu není. Vyber jinou v nastavení widgetu.')}</p>
@@ -386,7 +392,7 @@ function Dochazi({ velikost, nastaveni, nahled }: WidgetProps<NastaveniDochazi>)
       patka={smiNakoupit ? (
         // Ve widgetu nikdy limetka (DESIGN.md) — ta patří hlavní akci stránky.
         <Button variant="secondary" icon="cart" onClick={() => pozadejSklad(nav, UDALOST_NAKUP, KLIC_NAKUP, { dodavatel: null })}>
-          {t('Nakoupit ({n})', { n: cislo(kNakupu) })}
+          {kNakupu > 0 ? t('Nakoupit ({n})', { n: cislo(kNakupu) }) : t('Nákupní seznam')}
         </Button>
       ) : undefined}
       doplnek={polozky.length > 0 ? <Chip tone={kritickych > 0 ? 'bad' : 'wait'} size="sm">{cislo(polozky.length)}</Chip> : undefined}
@@ -997,12 +1003,35 @@ function Objednavky({ velikost, nahled }: WidgetProps) {
       obnovSklad(); obnovDataWidgetu('/api/finance');
       if (prijato?.some(r => r.unitCost != null)) { obnovDataWidgetu(`/api/pos/margins?month=${pragueToday().slice(0, 7)}`); obnovDataWidgetu('/api/pos/usage'); }
     }
-    return d as { restocked?: number; castecny?: boolean } | null;
+    return d as { restocked?: number; castecny?: boolean; neuplne?: string[] } | null;
+  };
+  const nedoslo = (d: { neuplne?: string[] } | null) => (Array.isArray(d?.neuplne) ? d!.neuplne!.filter(Boolean) : []);
+  const [doplnuji, setDoplnuji] = useState<number | null>(null);
+  /** Přijatá objednávka, u které se část nepřičetla do skladu: zkusí to znovu (nic se nepřičte dvakrát). */
+  const doplnit = async (o: Objednavka) => {
+    if (doplnuji != null) return;
+    setDoplnuji(o.id);
+    try {
+      const d = await okJson(await fetch(URL_OBJEDNAVKY, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: o.id, action: 'restock' }) }));
+      obnovDataWidgetu(URL_OBJEDNAVKY); obnovSklad();
+      const zbyva = nedoslo(d);
+      if (zbyva.length) z.chyba(t('Do skladu se pořád nepodařilo přičíst: {polozky}. Zkus to za chvíli znovu.', { polozky: zbyva.join(', ') }));
+      else z.ok(t('Doplněno do skladu.'));
+    } catch (e) {
+      obnovDataWidgetu(URL_OBJEDNAVKY);
+      z.chyba(apiMessage(e, t('Doplnění se nepodařilo. Zkus to znovu.')));
+    } finally { setDoplnuji(null); }
   };
   const prijmout = async (o: Objednavka, cena: number | null, prijato: PrijatyRadek[] | null, doklad: DokladPrijmu) => {
     const d = await zmen(o, 'received', cena, prijato, doklad);
     const n = typeof d?.restocked === 'number' ? d.restocked : o.polozky.length;
     const chybi = prijato ? prijato.filter(r => r.qty < (radkyObj.data?.[o.id]?.[r.i]?.mnozstvi ?? 0)).length : 0;
+    const zbyva = nedoslo(d);
+    if (zbyva.length) {
+      // Objednávka je přijatá, ale sklad o části neví: říct to a nechat ji nahoře s tlačítkem Doplnit.
+      z.chyba(t('Přijato, ale do skladu se nepodařilo přičíst: {polozky}. Objednávka zůstává nahoře, doplň to tlačítkem Doplnit do skladu.', { polozky: zbyva.join(', ') }));
+      return;
+    }
     if (d?.castecny && chybi > 0) {
       z.ok(t('Přijato částečně — naskladněno {n, plural, one {# položka} few {# položky} other {# položek}}, nedorazilo {m}.', { n, m: chybi }));
       return;
@@ -1055,6 +1084,15 @@ function Objednavky({ velikost, nahled }: WidgetProps) {
                     ho má ve velikosti M a příjem je hlavní důvod, proč tu widget je
                     (dřív tlačítko „Přišlo" přímo na stránce). Zrušit je v okně
                     příjmu, ať řádek nese nejvýš jednu akci a vejde se na telefon. */}
+                {o.stav === 'received' ? (
+                  <ListRow as="div" data-nedoplneno=""
+                    title={o.dodavatel ?? t('Bez dodavatele')}
+                    meta={<span className="text-[var(--wait-ink)]">{t('Přijato, do skladu se nepřičetlo: {polozky}', { polozky: o.nedoplneno.join(', ') })}</span>}
+                    actions={smiPrijmout ? (
+                      <Button variant="secondary" size="sm" icon="refresh" loading={doplnuji === o.id} onClick={() => { if (!nahled) doplnit(o); }}>{t('Doplnit do skladu')}</Button>
+                    ) : undefined}
+                  />
+                ) : (
                 <ListRow as="div"
                   title={o.dodavatel ?? t('Bez dodavatele')}
                   meta={[pred(o.vytvoreno, t), obsah].filter(Boolean).join(' · ')}
@@ -1063,6 +1101,7 @@ function Objednavky({ velikost, nahled }: WidgetProps) {
                     <Button variant="secondary" size="sm" icon="check" onClick={() => { if (!nahled) setPrijimam(o); }}>{t('Přijmout')}</Button>
                   ) : undefined}
                 />
+                )}
               </li>
             );
           })}

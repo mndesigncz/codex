@@ -85,7 +85,7 @@ export default function ({ eq, ok }: Testy) {
   ok('profil člena má sekci Navíc (NavicClena) s obnovou profilu po rozhodnutí', /<NavicClena clovek=\{\{ id: e\.id, jmeno: e\.name \}\} onZmena=\{load\} \/>/.test(zdroj('components/employer/EmployeeProfile.tsx')));
   ok('detail uzávěrky má sekci Navíc na směně (osádka = crew, den = obchodní den)', /<NavicUzaverky uzaverka=\{\{ id, day: String\(c\.shift_date \?\? c\.date\)\.slice\(0, 10\), lide: d\.crew\.map\(p => p\.id\) \}\}/.test(zdroj('components/employer/ClosingDetail.tsx')));
   const okno = zdroj('components/navic-vedeni/UznatNavic.tsx');
-  ok('okno Uznat: body i prémie s klávesnicí čísel a PATCH /api/navic/[id]', /inputMode="numeric"/.test(okno) && /fetch\(`\/api\/navic\/\$\{zapis\.id\}`/.test(okno) && /method: 'PATCH'/.test(okno));
+  ok('okno Uznat: body i prémie s klávesnicí čísel a PATCH /api/navic/[id]', /* čísla přes PoleCisla (textové pole s číselnou klávesnicí, štafeta N2) */ /<PoleCisla id="navic-body"/.test(okno) && /fetch\(`\/api\/navic\/\$\{zapis\.id\}`/.test(okno) && /method: 'PATCH'/.test(okno));
   ok('okno nabídky: validace validujNabidku před odesláním, POST i PATCH /api/navic/offers', /validujNabidku\(telo\(\)\)/.test(zdroj('components/navic-vedeni/NabidkaNavicOkno.tsx')) && /nova \? 'POST' : 'PATCH'/.test(zdroj('components/navic-vedeni/NabidkaNavicOkno.tsx')));
   ok('zapsat za člena: POST /api/navic s userId a uznat', /userId: Number\(kdo\)/.test(zdroj('components/navic-vedeni/ZapsatZaClena.tsx')) && /uznat: \{ points/.test(zdroj('components/navic-vedeni/ZapsatZaClena.tsx')));
 }

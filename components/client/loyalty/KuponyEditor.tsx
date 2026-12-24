@@ -6,7 +6,7 @@
 // správce uvidí dřív, než formulář odešle.
 
 import { useEffect, useState } from 'react';
-import { Button, Card, Field, Input, Segmented, SwitchRow } from '../../ui';
+import { Button, Card, Field, Input, Segmented, SwitchRow, PoleCisla } from '../../ui';
 import { useSymbol } from '../../CurrencyProvider';
 import { normalizujKupon, zkontrolujKupon } from '@/lib/kuponyPole';
 import { jeNocniOkno } from '@/lib/kuponyPravidla';
@@ -69,7 +69,7 @@ export default function KuponyEditor({ form, setForm, groups, busy, onSave, onZp
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-4">
             <Field id="cp-title" label="Název"><Input id="cp-title" value={f.title} onChange={e => set({ title: e.target.value })} placeholder="Dezert k čaji zdarma" maxLength={80} /></Field>
-            <Field id="cp-cost" label="Cena v bodech"><Input id="cp-cost" type="number" inputMode="numeric" min={0} max={100000} value={f.costPoints} onChange={e => set({ costPoints: parseInt(e.target.value || '0', 10) })} /></Field>
+            <Field id="cp-cost" label="Cena v bodech"><PoleCisla id="cp-cost" min={0} max={100000} value={f.costPoints} onChange={e => set({ costPoints: parseInt(e.target.value || '0', 10) })} /></Field>
           </div>
           <Field id="cp-desc" label="Popis"><Input id="cp-desc" value={f.description} onChange={e => set({ description: e.target.value })} placeholder="Jeden dezert z vitríny podle výběru." maxLength={200} /></Field>
           <div>
@@ -80,18 +80,18 @@ export default function KuponyEditor({ form, setForm, groups, busy, onSave, onZp
             ]} value={f.benefitKind} onChange={v => set({ benefitKind: v })} size="sm" ariaLabel="Výhoda kuponu" />
             <div className="mt-3 flex flex-wrap items-end gap-4">
               {f.benefitKind === 'percent' && (
-                <Field id="cp-pct" label="Sleva %"><Input id="cp-pct" type="number" inputMode="numeric" min={1} max={100} className="!w-24 text-center" value={f.percentOff} onChange={e => set({ percentOff: e.target.value })} placeholder="15" /></Field>
+                <Field id="cp-pct" label="Sleva %"><PoleCisla id="cp-pct" min={1} max={100} className="!w-24 text-center" value={f.percentOff} onChange={e => set({ percentOff: e.target.value })} placeholder="15" /></Field>
               )}
               {f.benefitKind === 'amount' && (
-                <Field id="cp-amt" label={`Sleva ${symbol}`}><Input id="cp-amt" type="number" inputMode="numeric" min={1} max={100000} className="!w-24 text-center" value={f.amountOff} onChange={e => set({ amountOff: e.target.value })} placeholder="50" /></Field>
+                <Field id="cp-amt" label={`Sleva ${symbol}`}><PoleCisla id="cp-amt" min={1} max={100000} className="!w-24 text-center" value={f.amountOff} onChange={e => set({ amountOff: e.target.value })} placeholder="50" /></Field>
               )}
               {f.benefitKind === 'xy' && (<>
-                <Field id="cp-xb" label="Koupí (X)"><Input id="cp-xb" type="number" inputMode="numeric" min={1} max={50} className="!w-24 text-center" value={f.xyBuy} onChange={e => set({ xyBuy: e.target.value })} placeholder="2" /></Field>
-                <Field id="cp-xf" label="Zdarma (Y)"><Input id="cp-xf" type="number" inputMode="numeric" min={1} max={50} className="!w-24 text-center" value={f.xyFree} onChange={e => set({ xyFree: e.target.value })} /></Field>
+                <Field id="cp-xb" label="Koupí (X)"><PoleCisla id="cp-xb" min={1} max={50} className="!w-24 text-center" value={f.xyBuy} onChange={e => set({ xyBuy: e.target.value })} placeholder="2" /></Field>
+                <Field id="cp-xf" label="Zdarma (Y)"><PoleCisla id="cp-xf" min={1} max={50} className="!w-24 text-center" value={f.xyFree} onChange={e => set({ xyFree: e.target.value })} /></Field>
               </>)}
               {f.benefitKind === 'free_item' && <p className="t-meta pb-2">Položka zdarma — co přesně, řekni v názvu kuponu.</p>}
               {f.benefitKind === 'text' && <p className="t-meta pb-2">Výhoda je v názvu a popisu — obsluha ji vyřídí podle nich.</p>}
-              <Field id="cp-min" label={`Min. útrata (${symbol})`}><Input id="cp-min" type="number" inputMode="numeric" min={0} max={100000} className="!w-28 text-center" value={f.minOrderValue} onChange={e => set({ minOrderValue: e.target.value })} placeholder="—" /></Field>
+              <Field id="cp-min" label={`Min. útrata (${symbol})`}><PoleCisla id="cp-min" min={0} max={100000} className="!w-28 text-center" value={f.minOrderValue} onChange={e => set({ minOrderValue: e.target.value })} placeholder="—" /></Field>
             </div>
             <p className="t-meta mt-1.5">Minimální útrata: obsluha při uplatnění dostane varování, když je účtenka pod ní.</p>
             {f.benefitKind !== 'text' && (polozky.length > 0 || f.menuItemId) && (
@@ -145,10 +145,10 @@ export default function KuponyEditor({ form, setForm, groups, busy, onSave, onZp
           <div className="border-t border-black/[0.06] pt-4 space-y-3">
             <p className="field-label">Limity</p>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-4">
-              <Field id="cp-per" label="Nejvýš na hosta"><Input id="cp-per" type="number" inputMode="numeric" min={0} max={100} className="sm:!w-24 text-center" value={f.perCustomer} onChange={e => set({ perCustomer: parseInt(e.target.value || '0', 10) })} /></Field>
-              <Field id="cp-cd" label="Znovu až za (dní)"><Input id="cp-cd" type="number" inputMode="numeric" min={0} max={365} className="sm:!w-24 text-center" value={f.cooldownDays} onChange={e => set({ cooldownDays: parseInt(e.target.value || '0', 10) })} /></Field>
-              <Field id="cp-mt" label="Kusů celkem"><Input id="cp-mt" type="number" inputMode="numeric" min={1} max={1000000} className="sm:!w-28 text-center" value={f.maxTotal} onChange={e => set({ maxTotal: e.target.value })} placeholder="bez limitu" /></Field>
-              <Field id="cp-dl" label="Uplatnění za den"><Input id="cp-dl" type="number" inputMode="numeric" min={1} max={100000} className="sm:!w-28 text-center" value={f.dailyLimit} onChange={e => set({ dailyLimit: e.target.value })} placeholder="bez limitu" /></Field>
+              <Field id="cp-per" label="Nejvýš na hosta"><PoleCisla id="cp-per" min={0} max={100} className="sm:!w-24 text-center" value={f.perCustomer} onChange={e => set({ perCustomer: parseInt(e.target.value || '0', 10) })} /></Field>
+              <Field id="cp-cd" label="Znovu až za (dní)"><PoleCisla id="cp-cd" min={0} max={365} className="sm:!w-24 text-center" value={f.cooldownDays} onChange={e => set({ cooldownDays: parseInt(e.target.value || '0', 10) })} /></Field>
+              <Field id="cp-mt" label="Kusů celkem"><PoleCisla id="cp-mt" min={1} max={1000000} className="sm:!w-28 text-center" value={f.maxTotal} onChange={e => set({ maxTotal: e.target.value })} placeholder="bez limitu" /></Field>
+              <Field id="cp-dl" label="Uplatnění za den"><PoleCisla id="cp-dl" min={1} max={100000} className="sm:!w-28 text-center" value={f.dailyLimit} onChange={e => set({ dailyLimit: e.target.value })} placeholder="bez limitu" /></Field>
             </div>
             <p className="t-meta">
               0 nebo prázdné = bez omezení. Na hosta počítá vyzvednutí, „znovu až za“ čas od posledního. „Kusů celkem“ je počet vydaných kódů,

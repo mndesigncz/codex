@@ -16,7 +16,7 @@ import { apiMessage, okJson } from '@/lib/api';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
 import { fmtDatum } from '@/lib/i18n/format';
 import { pragueToday } from '@/lib/pragueTime';
-import { Avatar, Button, Chip, Field, Input, ListRow, Modal } from '../ui';
+import { Avatar, Button, Chip, Field, Input, ListRow, Modal, PoleCisla } from '../ui';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import {
   obnovPenize, snizSrazku, urlSrazek, urlVyberu, useSrazky, useVyberLidi, zrusSrazku, znovuOSouhlas, type RadekSrazky,
@@ -121,8 +121,8 @@ export function UpravaSrazky({ x, s, akce, onClose, onHotovo, nadOkny = false }:
           {akce === 'snizit' ? (
             <Field id="srazka-nova" label={t('Nová částka')} hint={t('Zvýšit nejde — na zbytek přidej novou srážku.')} error={chyba}>
               <div className="relative">
-                <Input id="srazka-nova" type="number" inputMode="numeric" min={1} max={s.castka - 1} step={1} value={castka} autoFocus
-                  onChange={e => { setCastka(e.target.value.replace(/\D/g, '')); setChyba(null); }} className="tabular-nums pr-12" />
+                <PoleCisla id="srazka-nova" min={1} max={s.castka - 1} step={1} value={castka} autoFocus
+                  onChange={e => { setCastka(e.target.value); setChyba(null); }} className="tabular-nums pr-12" />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
               </div>
             </Field>

@@ -181,7 +181,9 @@ export const zaklad: Obsluha = (p, k) => {
       const telo = p.telo ?? {};
       if (!Array.isArray(telo.polozky)) return chyba('Chybí seznam widgetů.', 400);
       const verze = ((ulozene?.verze) ?? 0) + 1;
-      (s.rozlozeni ??= {})[def.id] = { polozky: telo.polozky as PolozkaRozlozeni[], verze };
+      // `upraveno`: bez dne uložení bere `doplnNove` rozložení jako starší než každý nový widget
+      // a odebraný widget (Moje tresty) do plochy při dalším načtení vrátí (D6).
+      (s.rozlozeni ??= {})[def.id] = { polozky: telo.polozky as PolozkaRozlozeni[], verze, upraveno: new Date().toISOString() };
       const v = vyresRozlozeni({ stranka: def, divak: d, osobni: radekOsobni(s, def.id, d.userId), vychozi: radkyVychozich(def.id, d.typ) });
       return ok({ ok: true, polozky: v.polozky, verze });
     }
@@ -237,5 +239,5 @@ function radkyVychozich(id: string, typ: 'vedeni' | 'zamestnanec' | 'kiosk'): Ra
 
 function radekOsobni(s: DemoStav, id: string, userId: number): RadekRozlozeni | null {
   const r = s.rozlozeni?.[id];
-  return r ? { rozsah: `osobni:${userId}`, polozky: r.polozky, zamceno: false, verze: r.verze } : null;
+  return r ? { rozsah: `osobni:${userId}`, polozky: r.polozky, zamceno: false, verze: r.verze, upraveno: r.upraveno ?? new Date().toISOString() } : null;
 }

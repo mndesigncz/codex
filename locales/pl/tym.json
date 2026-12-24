@@ -16,7 +16,6 @@
   "Formát času": "Format czasu",
   "Formát čísel a měny": "Format liczb i waluty",
   "Hledat člena týmu": "Szukaj członków zespołu",
-  "Hledat člena — jméno, pozice…": "Szukaj członka — imię, stanowisko…",
   "Hodinová sazba ({mena}/h)": "Stawka godzinowa ({mena}/godz.)",
   "Hotovo": "Gotowe",
   "Integrace": "Integracje",
@@ -199,5 +198,6 @@
   "Token se smaže a tlačítko Publikovat z Plánování zmizí. Co už v Noisium je, tam zůstane.": "Token zostanie usunięty, a przycisk Opublikuj zniknie z Planowania. To, co już jest w Noisium, tam zostanie.",
   "Zpět": "Wstecz",
   "Odpojit": "Rozłącz",
-  "Propojit znovu jde kdykoli novým tokenem.": "Połączyć ponownie możesz w każdej chwili nowym tokenem."
+  "Propojit znovu jde kdykoli novým tokenem.": "Połączyć ponownie możesz w każdej chwili nowym tokenem.",
+  "Hledat…": "Szukaj…"
 }

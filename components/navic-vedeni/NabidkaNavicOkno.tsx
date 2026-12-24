@@ -17,7 +17,7 @@ import { MAX_BODU, MAX_DELKA_NAZVU, MAX_DELKA_POZNAMKY, MAX_PREMIE, URL_NABIDKA_
 import { apiMessage, okJson } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
 import { pragueToday } from '@/lib/pragueTime';
-import { Button, Field, Input, Modal, Rada, Select, SwitchRow, Textarea } from '../ui';
+import { Button, Field, Input, Modal, Rada, Select, SwitchRow, Textarea, PoleCisla } from '../ui';
 import { VolbaDil } from '../ui/Volby';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useDataWidgetu } from '../widgety/useDataWidgetu';
@@ -124,16 +124,16 @@ export function NabidkaNavicOkno({ polozka, predvyplneno, onClose, onHotovo, nad
               <Rada vyska="l" className="[&>input]:!px-1">
                 <Button variant="secondary" size="lg" iconOnly icon="minus" className="tap-target !w-auto" aria-label={t('Méně bodů')} disabled={bodyCislo <= 0}
                   onClick={() => zmen({ body: String(krokBoduUkolu(f.body, -1, MAX_BODU)) })} />
-                <Input id="nabidka-body" type="number" inputMode="numeric" min={0} max={MAX_BODU} step={1} value={f.body}
-                  onChange={e => zmen({ body: e.target.value.replace(/\D/g, '') })} className="text-center tabular-nums" />
+                <PoleCisla id="nabidka-body" min={0} max={MAX_BODU} step={1} value={f.body}
+                  onChange={e => zmen({ body: e.target.value })} className="text-center tabular-nums" />
                 <Button variant="secondary" size="lg" iconOnly icon="plus" className="tap-target !w-auto" aria-label={t('Víc bodů')} disabled={bodyCislo >= MAX_BODU}
                   onClick={() => zmen({ body: String(krokBoduUkolu(f.body, 1, MAX_BODU)) })} />
               </Rada>
             </Field>
             <Field id="nabidka-premie" label={t('Prémie')} hint={t('Nepovinná; jde do výplaty.')}>
               <div className="relative">
-                <Input id="nabidka-premie" type="number" inputMode="numeric" min={0} max={MAX_PREMIE} step={1} value={f.premie}
-                  onChange={e => zmen({ premie: e.target.value.replace(/\D/g, '') })} className="tabular-nums pr-10" />
+                <PoleCisla id="nabidka-premie" min={0} max={MAX_PREMIE} step={1} value={f.premie}
+                  onChange={e => zmen({ premie: e.target.value })} className="tabular-nums pr-10" />
                 <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
               </div>
             </Field>
@@ -159,8 +159,8 @@ export function NabidkaNavicOkno({ polozka, predvyplneno, onClose, onHotovo, nad
             // Užší sloupec pro číslo: datum vedle potřebuje na 320 px celou šířku zbytku, jinak se useká rok.
             <div className="grid grid-cols-[2fr_3fr] gap-3">
               <Field id="nabidka-interval" label={t('Každých kolik dní')} hint={t('2–90')}>
-                <Input id="nabidka-interval" type="number" inputMode="numeric" min={2} max={90} step={1} value={f.interval}
-                  onChange={e => zmen({ interval: e.target.value.replace(/\D/g, '') })} className="tabular-nums" />
+                <PoleCisla id="nabidka-interval" min={2} max={90} step={1} value={f.interval}
+                  onChange={e => zmen({ interval: e.target.value })} className="tabular-nums" />
               </Field>
               <Field id="nabidka-od" label={t('Počítá se od')}>
                 <Input id="nabidka-od" type="date" value={f.od} onChange={e => zmen({ od: e.target.value, ...(f.do && e.target.value && f.do < e.target.value ? { do: e.target.value } : {}) })} className="appearance-none min-w-0" />
@@ -182,12 +182,12 @@ export function NabidkaNavicOkno({ polozka, predvyplneno, onClose, onHotovo, nad
 
           <div className="grid grid-cols-2 gap-3">
             <Field id="nabidka-kapacita" label={t('Kolik lidí')} hint={t('V jednom termínu; prázdné = kdokoli.')}>
-              <Input id="nabidka-kapacita" type="number" inputMode="numeric" min={1} max={50} step={1} value={f.kapacita} placeholder={t('Kdokoli')}
-                onChange={e => zmen({ kapacita: e.target.value.replace(/\D/g, '') })} className="tabular-nums" />
+              <PoleCisla id="nabidka-kapacita" min={1} max={50} step={1} value={f.kapacita} placeholder={t('Kdokoli')}
+                onChange={e => zmen({ kapacita: e.target.value })} className="tabular-nums" />
             </Field>
             <Field id="nabidka-limit" label={t('Kolikrát jeden člověk')} hint={t('V jednom termínu; prázdné = bez limitu.')}>
-              <Input id="nabidka-limit" type="number" inputMode="numeric" min={1} max={50} step={1} value={f.limit} placeholder={t('Bez limitu')}
-                onChange={e => zmen({ limit: e.target.value.replace(/\D/g, '') })} className="tabular-nums" />
+              <PoleCisla id="nabidka-limit" min={1} max={50} step={1} value={f.limit} placeholder={t('Bez limitu')}
+                onChange={e => zmen({ limit: e.target.value })} className="tabular-nums" />
             </Field>
           </div>
 

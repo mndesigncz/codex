@@ -52,16 +52,22 @@ function oznam(url: string) {
   posluchaci.get(url)?.forEach(f => f());
 }
 
-function nacti(url: string): Promise<void> {
+/**
+ * Pošle dotaz, nebo se přidá k rozpracovanému. `znovu` (obnova po zápisu) se k rozpracovanému
+ * nepřidává: ten odešel před zápisem a nese starý stav. Pošle se nový a odpověď staršího se zahodí —
+ * platí vždy jen dotaz, který je v záznamu zapsaný jako `bezi`.
+ */
+function nacti(url: string, znovu = false): Promise<void> {
   const z = zaznamy.get(url);
-  if (z?.bezi) return z.bezi;
-  const bezi = fetch(url)
+  if (z?.bezi && !znovu) return z.bezi;
+  const plati = () => zaznamy.get(url)?.bezi === bezi;
+  const bezi: Promise<void> = fetch(url)
     .then(okJson)
     .then(
-      raw => { zaznamy.set(url, { raw, cas: Date.now() }); },
+      raw => { if (plati()) zaznamy.set(url, { raw, cas: Date.now() }); },
       // Selhaný dotaz nechá poslední dobrá data na místě: widget, který je
       // má, je ukazuje dál (a obnoví se příště), chybu uvidí jen ten bez dat.
-      e => { zaznamy.set(url, { raw: zaznamy.get(url)?.raw, chyba: apiMessage(e, 'Data se nenačetla.'), cas: Date.now() }); },
+      e => { if (plati()) zaznamy.set(url, { raw: zaznamy.get(url)?.raw, chyba: apiMessage(e, 'Data se nenačetla.'), cas: Date.now() }); },
     )
     .finally(() => oznam(url));
   zaznamy.set(url, { ...(z ?? { cas: 0 }), bezi });
@@ -69,11 +75,19 @@ function nacti(url: string): Promise<void> {
   return bezi;
 }
 
-/** Obnoví data pro URL všem widgetům, které je ukazují (po zápisu jinde). */
+/**
+ * Obnoví data pro URL všem widgetům, které je ukazují (po zápisu jinde).
+ *
+ * Dotaz rozpracovaný v tu chvíli se zahodí: odešel před zápisem. Dřív se k němu obnova jen přidala,
+ * takže po dvou rozhodnutích rychle za sebou (uznat, hned odmítnout další — na pomalém připojení)
+ * widget dostal odpověď z doby před druhým zápisem, označil ji za čerstvou a počet „čeká" i řádek
+ * zůstaly staré do další obnovy.
+ */
 export function obnovDataWidgetu(url: string): void {
   const z = zaznamy.get(url);
-  if (z) zaznamy.set(url, { ...z, chyba: undefined, cas: 0 });
-  if (posluchaci.get(url)?.size) void nacti(url);
+  // Nikdo se nedívá: rozpracovaný dotaz odepsat (`bezi` pryč = jeho odpověď se nezapíše), další připojení načte znovu.
+  if (z) zaznamy.set(url, { raw: z.raw, cas: 0 });
+  if (posluchaci.get(url)?.size) void nacti(url, true);
 }
 
 // Návrat do karty po dlouhé době: obnovit, co je na obrazovce. Posluchač je

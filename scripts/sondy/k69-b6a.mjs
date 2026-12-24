@@ -185,14 +185,24 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
   await okno.getByRole('button', { name: 'Označit jako hotové' }).click();
   tvrdi('U-M: …potvrzení pošle PATCH status done', await dokud(() => (stav.ukolyPatche ?? []).some(t => t.id === 1 && t.status === 'done'), 2000), JSON.stringify(stav.ukolyPatche));
 
-  // 7) Rozepsaný úkol přežije úpravy.
-  await p.locator('[data-plocha]').getByRole('button', { name: 'Nový úkol' }).click();
-  await nastroj.getByLabel('Název úkolu').fill('Koupit citrony');
+  // 7) Úpravy plochy nástroj jen sbalí; formulář úkolu je od kola 2 štafety OKNO (ne karta ve widgetu), takže
+  // rozepsaný úkol nechrání plocha, ale okno samo: Esc ani klepnutí mimo ho nezahodí bez zeptání.
   await upravyNastroje(p, stav, 'U');
-  tvrdi('U7: rozepsaný název úkolu přežil úpravy', await nastroj.getByLabel('Název úkolu').inputValue() === 'Koupit citrony');
-  await nastroj.getByLabel('Termín', { exact: true }).fill(DNY.DNES);
-  await nastroj.getByRole('button', { name: 'Vytvořit úkol' }).click();
+  await p.locator('[data-plocha]').getByRole('button', { name: 'Nový úkol' }).click();
+  const oknoU = p.getByRole('dialog', { name: 'Nový úkol' });
+  tvrdi('U7: „Nový úkol" otevře okno s polem Název úkolu (formulář už není ve widgetu)', await dokud(() => oknoU.getByLabel('Název úkolu').isVisible(), 2000)
+    && await nastroj.getByLabel('Název úkolu').count() === 0);
+  await oknoU.getByLabel('Název úkolu').fill('Koupit citrony');
+  await p.keyboard.press('Escape');
+  const straz = p.getByRole('alertdialog', { name: 'Zahodit rozepsané?' });
+  tvrdi('U7: Esc rozepsaný úkol nezahodí — okno se zeptá „Zahodit rozepsané?"', await dokud(() => straz.isVisible(), 1500));
+  await straz.getByRole('button', { name: 'Zpět k úpravám' }).click();
+  tvrdi('U7: …„Zpět k úpravám" vrátí do okna a rozepsaný název v poli zůstal',
+    await dokud(async () => (await straz.count()) === 0, 1500) && await oknoU.getByLabel('Název úkolu').inputValue().catch(() => null) === 'Koupit citrony');
+  await oknoU.getByLabel('Termín', { exact: true }).fill(DNY.DNES);
+  await oknoU.getByRole('button', { name: 'Vytvořit úkol' }).click();
   tvrdi('U7: …Vytvořit pošle POST /api/tasks s názvem a termínem', await dokud(() => stav.novyUkol?.title === 'Koupit citrony' && stav.novyUkol?.dueDate === DNY.DNES, 2000), JSON.stringify(stav.novyUkol));
+  tvrdi('U7: …a okno se po vytvoření zavře', await dokud(async () => (await oknoU.count()) === 0, 2000));
   tvrdi('U: bez chyb v konzoli', chyby.length === 0, chyby.slice(0, 3).join(' | '));
   await ctx.close();
 }
@@ -274,7 +284,7 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
   const novy = p.getByRole('menuitem', { name: 'Nový úkol' });
   tvrdi('U6: „Nový úkol" je v „···"', await dokud(() => novy.isVisible(), 3000));
   await novy.click();
-  tvrdi('U6: …a otevře formulář bez přetečení', await dokud(() => widgetLi(p, 'nastroj').getByLabel('Název úkolu').isVisible(), 1500) && await bezPreteceni(p));
+  tvrdi('U6: …a otevře formulář bez přetečení', await dokud(() => p.getByRole('dialog', { name: 'Nový úkol', exact: true }).getByLabel('Název úkolu').isVisible(), 1500) && await bezPreteceni(p));
   await p.screenshot({ path: OUT + 'k69-b6a-ukoly-tel.png', fullPage: true });
   await ctx.close();
 }
@@ -310,8 +320,10 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
 
   // Nový úkol třem lidem s časem a fotkou.
   await p.locator('[data-plocha]').getByRole('button', { name: 'Nový úkol' }).click();
-  const form = nastroj.locator('form');
+  // Formulář je okno; přepínače uzávěrky a fotky jsou mezi „Dalšími volbami" (sbalené, dokud nejsou nastavené).
+  const form = p.getByRole('dialog', { name: 'Nový úkol', exact: true });
   await dokud(() => form.getByLabel('Název úkolu').isVisible(), 1500);
+  await form.getByRole('button', { name: 'Další volby' }).click();
   const prepinacFotky = form.getByRole('switch', { name: 'Vyžadovat fotku při splnění' });
   tvrdi('K7-4: formulář vedení má SwitchRow „Vyžadovat fotku při splnění" (pod „Vyžadovat před uzávěrkou")', await prepinacFotky.isVisible()
     && await form.getByRole('switch', { name: 'Vyžadovat před uzávěrkou' }).isVisible());
@@ -331,7 +343,7 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
     && JSON.stringify(stav.ukolyPosty.map(t => t.assignedTo).sort((a, b) => a - b)) === '[15,16,21]'
     && stav.ukolyPosty.every(t => t.title === 'Přečíst nový návod' && t.dueDate === DNY.DNES && t.dueTime === '14:00' && t.requirePhoto === true), JSON.stringify(stav.ukolyPosty));
   tvrdi('K7-3: Toast „Úkol je zadaný 3 lidem" a formulář se zavřel', await dokud(() => p.getByText('Úkol je zadaný 3 lidem').isVisible(), 2000)
-    && await dokud(async () => (await nastroj.getByLabel('Název úkolu').count()) === 0, 1500));
+    && await dokud(async () => (await p.getByLabel('Název úkolu').count()) === 0, 1500));
 
   // Částečné selhání: Petrovi se úkol nezadá — formulář zůstane jen s ním a řekne to jménem.
   await p.locator('[data-plocha]').getByRole('button', { name: 'Nový úkol' }).click();
@@ -355,8 +367,9 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
   await otevri(p, UKOLY, 'vedeni.ukoly');
   await p.locator('[data-plocha] button[aria-haspopup="menu"][aria-label="Další akce"]:visible').first().click();
   await p.getByRole('menuitem', { name: 'Nový úkol' }).click();
-  const form = widgetLi(p, 'nastroj').locator('form');
+  const form = p.getByRole('dialog', { name: 'Nový úkol', exact: true });
   await dokud(() => form.getByLabel('Název úkolu').isVisible(), 2000);
+  await p.waitForTimeout(600); // list zdola dojíždí — měřit až v klidu, jinak má každé pole jiné y
   const termin = await form.getByLabel('Termín', { exact: true }).boundingBox();
   const cas = await form.getByLabel('Do kdy (nepovinné)').boundingBox();
   tvrdi('K7-2 (390): Termín a „Do kdy" sdílí řádek (stejná výška, vedle sebe)', !!termin && !!cas && Math.abs(termin.y - cas.y) < 2 && cas.x > termin.x + termin.width - 1,
@@ -367,9 +380,10 @@ const FIX_UKOLY = nacti('k69-b6a-rozlozeni-ukoly');
     const r = el.getBoundingClientRect(); const pr = getComputedStyle(el, '::before'); return { h: r.height, cil: parseFloat(pr.height) };
   });
   tvrdi('K7-3 (390): pilulka má dotykový cíl ≥ 44 px (tap-target)', pilulka.cil >= 44, JSON.stringify(pilulka));
+  await form.getByRole('button', { name: 'Další volby' }).click();
   await form.getByRole('switch', { name: 'Vyžadovat fotku při splnění' }).scrollIntoViewIfNeeded();
   tvrdi('K7-4 (390): SwitchRow „Vyžadovat fotku" je vidět', await form.getByRole('switch', { name: 'Vyžadovat fotku při splnění' }).isVisible());
-  await form.scrollIntoViewIfNeeded();
+  await form.getByLabel('Název úkolu').scrollIntoViewIfNeeded();
   await p.screenshot({ path: OUT + 'k83-ukoly-formular-tel.png' });
   await ctx.close();
 }
@@ -548,9 +562,10 @@ for (const [nazev, viewport] of [['1280', { width: 1280, height: 950 }], ['390',
   await nastroj.getByRole('button', { name: 'Možnosti karty Oprava mlýnku' }).click();
   await p.getByRole('menuitem', { name: 'Založit úkol z karty' }).click();
   await p.locator('[data-plocha="vedeni.ukoly"] li[data-instance]:not([hidden])').first().waitFor({ timeout: 15000 });
-  const form = widgetLi(p, 'nastroj').locator('form');
+  const form = p.getByRole('dialog', { name: 'Nový úkol', exact: true });
   tvrdi(`K7-6 (${nazev}): „Založit úkol z karty" otevře Úkoly s rozepsaným formulářem (název a popis z karty)`,
     await dokud(async () => (await form.getByLabel('Název úkolu').inputValue().catch(() => '')) === 'Oprava mlýnku', 4000)
+    && (await form.getByLabel('Popis').isVisible() || (await form.getByRole('button', { name: 'Další volby' }).click(), true))
     && await form.getByLabel('Popis').inputValue() === 'Servis přijede ve čtvrtek.');
   tvrdi(`K7-6 (${nazev}): …a DraftNote řekne „Vrátili jsme ti rozepsaný úkol"`, await p.getByText('Vrátili jsme ti rozepsaný úkol z minula.').isVisible());
   tvrdi(`K7-6 (${nazev}): …nic se zatím neodeslalo (termín a komu doplní člověk)`, !(stav.ukolyPosty ?? []).length);

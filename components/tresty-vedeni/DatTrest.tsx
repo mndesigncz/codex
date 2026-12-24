@@ -32,7 +32,7 @@ import { apiMessage, okJson } from '@/lib/api';
 import { useT } from '@/lib/i18n/client';
 import { fmtDatum } from '@/lib/i18n/format';
 import { pragueToday } from '@/lib/pragueTime';
-import { Button, Chip, Field, Input, Modal, Rada, Segmented, Select, Textarea, Toast } from '../ui';
+import { Button, Chip, Field, Input, Modal, Rada, Segmented, Select, Textarea, Toast, PoleCisla } from '../ui';
 import { VolbaRadek, VolbyRadky } from '../ui/Volby';
 import { useMoney, useSymbol } from '../CurrencyProvider';
 import { useOpravneni } from '../role/useOpravneni';
@@ -385,7 +385,8 @@ export function DatTrest({ open, onClose, predvolby, upravit, onUlozeno, nadOkny
             <div className="flex flex-wrap gap-1.5" data-trest-vazby>{vazby.map(v => <Chip key={v} tone="muted" size="sm">{v}</Chip>)}</div>
           )}
           {/* 3. Den a body */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* N56: pod 380 px pod sebou. V půlce okna na 320 px se datum nevešlo („12/24/20“). */}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
             <Field id="trest-den" label={t('Den')} hint={t('Nejvýš {n} dní zpětně.', { n: DNI_ZPETNE })}>
               <Input id="trest-den" type="date" value={den} min={minDen} max={dnes} className="appearance-none min-w-0"
                 onChange={e => { setDen(e.target.value); setChybaKraceni(null); setStropServeru(null); if (chyba) setChyba(null); }} />
@@ -395,8 +396,8 @@ export function DatTrest({ open, onClose, predvolby, upravit, onUlozeno, nadOkny
               <Rada vyska="l" className="[&>input]:!px-1">
                 <Button variant="secondary" size="lg" iconOnly icon="minus" aria-label={t('Méně bodů')} disabled={bodyCislo <= 0} className="tap-target !w-auto"
                   onClick={() => setBody(String(krokBodu(body, -1)))} />
-                <Input id="trest-body" type="number" inputMode="numeric" min={0} max={MAX_BODU} step={1} value={body}
-                  onChange={e => setBody(e.target.value.replace(/\D/g, ''))} className="text-center tabular-nums" />
+                <PoleCisla id="trest-body" min={0} max={MAX_BODU} step={1} value={body}
+                  onChange={e => setBody(e.target.value)} className="text-center tabular-nums" />
                 <Button variant="secondary" size="lg" iconOnly icon="plus" aria-label={t('Víc bodů')} disabled={bodyCislo >= MAX_BODU} className="tap-target !w-auto"
                   onClick={() => setBody(String(krokBodu(body, 1)))} />
               </Rada>

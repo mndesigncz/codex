@@ -10,6 +10,7 @@ import { LIDE, PRACUJICI, KDO_JSEM, clen } from './data/lide';
 import type { RoleDema } from './sceny';
 import { RECEPTURY_DEMA } from './data/menu';
 import type { PolozkaRozlozeni } from '@/lib/widgety/typy';
+import type { PolozkaUctenky } from '@/lib/uctenkyPolozky';
 
 export interface Smena {
   id: number; employeeId: number; date: string; startTime: string; endTime: string; type: string;
@@ -24,6 +25,8 @@ export interface UkolDemo {
   recurrence: string | null; seriesId: string | null; checklist: { text: string; done: boolean }[];
   completedBy: number | null; completedAt: string | null; source: string | null; sourceMeta: unknown;
   requireBeforeClosing: boolean;
+  /** Úkol chce při odškrtnutí fotku (D4) a fotka, kterou dostal. */
+  requirePhoto?: boolean; completionPhoto?: string | null;
 }
 export interface UzaverkaDemo {
   id: number; created_by: number; date: string; shift_date: string; shift_label: string;
@@ -51,6 +54,10 @@ export interface DostupnostDemo {
 export interface ObjednavkaDemo {
   id: number; supplier: string; items: { name: string; qty: number; unit: string; itemId: number }[];
   totalCost: number | null; status: 'ordered' | 'received' | 'cancelled'; note: string | null; createdAt: string; receivedAt: string | null; createdBy: number;
+}
+export interface UctenkaDemo {
+  id: number; clientKey?: string; photoUrl: string | null; supplier: string | null; amount: number | null; note: string | null;
+  createdAt: string; purchaseDate: string; authorId: number; category: string; items: PolozkaUctenky[]; toStock: boolean;
 }
 export interface BehPostupu {
   id: number; procedureId: number; userId: number; checked: number[]; skipped: number[];
@@ -82,9 +89,13 @@ export interface DemoStav {
   zpravy: ZpravaChatu[];
   dostupnost: DostupnostDemo[];
   objednavky: ObjednavkaDemo[];
+  /** Účtenky z nákupů — založí se líně (routy/uctenky). */
+  uctenky?: UctenkaDemo[];
   hlaseniSkladu: { id: number; items: { id: number; name: string }[]; note: string | null; status: 'new' | 'done'; authorId: number; createdAt: string }[];
   /** Osobní rozložení ploch, které si člověk v ukázce upravil (stránka → položky). */
-  rozlozeni?: Record<string, { polozky: PolozkaRozlozeni[]; verze: number }>;
+  rozlozeni?: Record<string, { polozky: PolozkaRozlozeni[]; verze: number; upraveno?: string }>;
+  /** Publikované měsíce rozvrhu: měsíc → kdy a s jakým otiskem směn (D3). */
+  publikaceRozvrhu?: Record<string, { publishedAt: string; verze: string }>;
   /** Přečtené konverzace (id → přečteno). */
   precteno: Set<number>;
   /** Postup „Zavírací postup" už tým dnes udělal (povinné před uzávěrkou). */
@@ -102,7 +113,7 @@ export interface DemoStav {
   /** Pravidlo „po uzávěrce připomenout ohodnocení směny“ (výchozí vypnuté). */
   hodnoceniPripominat?: boolean;
   /** Pochvaly s body (kolo 5) — v ukázce jen v paměti relace. */
-  pochvaly: { id: number; userId: number; points: number; reason: string | null; givenBy: number; createdAt: string }[];
+  pochvaly: { id: number; userId: number; points: number; reason: string | null; givenBy: number; createdAt: string; kind?: 'vedeni' | 'kolega'; valueTag?: string | null }[];
   /** Receptury: id produktu z kasy → suroviny skladu (množství na jeden prodej). */
   receptury: Record<string, { itemId: number; amount: number }[]>;
   /** Běhy postupů, které v ukázce někdo spustil (checklist v Runneru). */
@@ -296,14 +307,15 @@ function pichacky(dnesDen: string, sm: Smena[], idOd: () => number): PricitanaPi
     const odchod = x.endTime <= '15:00' ? new Date(casDnes(x.endTime, dnesDen)).getTime() + (10 + x.employeeId) * MIN : Infinity;
     out.push({ id: idOd(), employeeId: x.employeeId, clockIn: iso(new Date(prichod)), clockOut: odchod <= ted ? iso(new Date(odchod)) : null, source: x.employeeId === 3 ? 'app' : 'kiosk', note: null });
   }
-  // Historie minulých dnů (pro Docházku a odpracované hodiny).
-  const hist: [number, number, string, string][] = [
-    [1, 2, '07:24', '14:08'], [1, 3, '13:55', '20:10'], [2, 3, '07:28', '14:03'], [2, 4, '13:58', '20:05'],
-    [3, 6, '08:01', '18:02'], [3, 5, '07:50', '15:40'], [4, 2, '07:27', '14:05'], [4, 6, '13:59', '20:12'],
-  ];
-  for (const [p, kdo, a, b] of hist) {
-    const den = posunDen(dnesDen, -p);
-    out.push({ id: idOd(), employeeId: kdo, clockIn: casDnes(a, den), clockOut: casDnes(b, den), source: 'kiosk', note: null });
+  // Historie minulých dnů (pro Docházku, odpracované hodiny a mzdy): ke KAŽDÉ minulé směně
+  // jeden příchod a odchod. Dřív tu bylo osm ručně psaných záznamů, které se směnami
+  // neseděly — Docházka pak za 30 dní ukazovala mzdy 12 tisíc a Finance (27 % tržeb)
+  // 70 tisíc (nález D8). Finance teď počítají mzdy z těchhle záznamů stejnou funkcí.
+  for (const x of sm.filter(y => y.date < dnesDen)) {
+    const posun = (x.employeeId * 3 + Number(x.date.slice(8))) % 9 - 3; // −3 až +5 minut, občas pozdě
+    const prichod = new Date(casDnes(x.startTime, x.date)).getTime() + posun * MIN;
+    const odchod = new Date(casDnes(x.endTime, x.date)).getTime() + (3 + (x.employeeId * 5 + Number(x.date.slice(8))) % 10) * MIN;
+    out.push({ id: idOd(), employeeId: x.employeeId, clockIn: iso(new Date(prichod)), clockOut: iso(new Date(odchod)), source: 'kiosk', note: null });
   }
   return out;
 }
@@ -353,7 +365,12 @@ export function vytvorStav(role: RoleDema): DemoStav {
       { id: idOd(), employeeId: 6, fromDate: posunDen(d, 9), toDate: posunDen(d, 11), type: 'vacation', note: 'Svatba v rodině', status: 'pending', createdAt: pred(20 * HOD) },
       { id: idOd(), employeeId: 4, fromDate: posunDen(d, 4), toDate: posunDen(d, 4), type: 'other', note: 'Zkouška ve škole', status: 'approved', createdAt: pred(4 * 24 * HOD) },
     ],
-    nabidky: [],
+    // D11: jedna otevřená nabídka od kolegyně, ať jde v ukázce projít celá výměna:
+    // zaměstnanec si směnu vezme, vedení (po přepnutí role) převzetí schválí.
+    nabidky: (() => {
+      const cizi = sm.find(x => x.date >= posunDen(d, 2) && x.employeeId === 6) ?? sm.find(x => x.date > d && x.employeeId !== 3 && x.employeeId !== 1);
+      return cizi ? [{ id: idOd(), shiftId: cizi.id, offeredBy: cizi.employeeId, claimedBy: null, status: 'open' as const, note: 'Mám ten den zkoušku, vezme si to někdo?' }] : [];
+    })(),
     zpravy: [
       { id: idOd(), conversationId: 1, userId: 3, content: 'Dneska nám došel karamel, objednala jsem, ať to není na víkend problém.', createdAt: okamzik(2 * HOD) },
       { id: idOd(), conversationId: 1, userId: 2, content: 'Super, díky. Kdo může v sobotu vzít odpolední navíc?', createdAt: okamzik(95 * MIN) },

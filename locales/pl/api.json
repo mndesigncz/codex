@@ -342,5 +342,18 @@
   "Na Terminálu jsou nezaplacené účty. Zavři je, nebo směnu uzavři i tak.": "W Terminalu są nieopłacone rachunki. Zamknij je lub zamknij zmianę mimo to.",
   "Směnu se nepodařilo uzavřít. Zkus to znovu.": "Nie udało się zamknąć zmiany. Spróbuj ponownie.",
   "Hotovost k účtu už nezbývá.": "Na rachunek nie zostaje już gotówki.",
-  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Ten rachunek został już ponownie otwarty (lub zwrócony). Ponownie otworzyć można tylko opłacony rachunek."
+  "Tenhle účet už byl znovu otevřený (nebo vrácený). Znovu otevřít jde jen zaplacený účet.": "Ten rachunek został już ponownie otwarty (lub zwrócony). Ponownie otworzyć można tylko opłacony rachunek.",
+  "Zadej platnou e-mailovou adresu.": "Podaj prawidłowy adres e-mail.",
+  "Účtenku jde poslat až po zaplacení účtu.": "Paragon można wysłać dopiero po opłaceniu rachunku.",
+  "Odesílání e-mailů není nastavené. Ukaž hostovi QR kód účtenky.": "Wysyłanie e-maili nie jest skonfigurowane. Pokaż gościowi kod QR paragonu.",
+  "Tahle účtenka se dnes už poslala třikrát. Ukaž hostovi QR kód účtenky.": "Ten paragon wysłano dziś już trzy razy. Pokaż gościowi kod QR paragonu.",
+  "Podnik poslal za poslední hodinu příliš mnoho účtenek. Zkus to později, nebo ukaž hostovi QR kód.": "Lokal wysłał w ostatniej godzinie zbyt wiele paragonów. Spróbuj później albo pokaż gościowi kod QR.",
+  "E-mail se nepodařilo odeslat. Zkus to znovu, nebo ukaž hostovi QR kód účtenky.": "Nie udało się wysłać e-maila. Spróbuj ponownie albo pokaż gościowi kod QR paragonu.",
+  "Neznámá šířka papíru.": "Nieznana szerokość papieru.",
+  "Nastavení tisku se nepodařilo uložit. Zkus to znovu.": "Nie udało się zapisać ustawień druku. Spróbuj ponownie.",
+  "Odebrání už nejde vrátit. Přidej položku znovu.": "Usunięcia nie da się już cofnąć. Dodaj pozycję ponownie.",
+  "Suroviny receptury mají nečekaný tvar.": "Składniki receptury mają nieoczekiwany format.",
+  "Receptura může mít nejvýš 12 surovin.": "Receptura może mieć najwyżej 12 składników.",
+  "U jedné suroviny chybí položka skladu.": "Przy jednym składniku brakuje pozycji magazynu.",
+  "Množství suroviny musí být číslo větší než nula.": "Ilość składnika musi być liczbą większą od zera."
 }

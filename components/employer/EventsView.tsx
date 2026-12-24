@@ -22,11 +22,11 @@
 // nemá zásobník, dvě okna nad sebou si přetahovala fokus (Tab se nedostal na
 // „Smazat") a Escape zavřel obě. Hlášky jdou přes Toast, ne alert().
 
+import { fmtAmount } from '@/lib/packaging';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import {
-  Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, PersonChip, Segmented, Select, Skeleton, Switch, Textarea, Toast, type ChipTone,
-} from '../ui';
+  Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, PersonChip, Segmented, Select, Skeleton, Switch, Textarea, Toast, type ChipTone, PoleCisla } from '../ui';
 import { useMoney, usePrice } from '../CurrencyProvider';
 import { EVENT_KINDS, EVENT_STATUSES, kindSpec, statusLabel } from '@/lib/events';
 import { pragueToday } from '@/lib/pragueTime';
@@ -475,7 +475,7 @@ function EventDetail({ event: e, members, items, menuBoards, money, patch, oznam
           setPackSearch(''); setBaleni(null);
         }}>
           <Field id="akce-baleni-kusy" label={t('Kusů')} hint={t('Skladem {n} {jednotka}.', { n: baleni.item.quantity, jednotka: baleni.item.unit })}>
-            <Input id="akce-baleni-kusy" type="number" inputMode="numeric" min={1} autoFocus className="!w-28" value={baleni.qty} onChange={ev4 => setBaleni({ ...baleni, qty: ev4.target.value })} />
+            <PoleCisla id="akce-baleni-kusy" min={1} autoFocus className="!w-28" value={baleni.qty} onChange={ev4 => setBaleni({ ...baleni, qty: ev4.target.value })} />
           </Field>
         </form>
       )}
@@ -814,7 +814,7 @@ function EventDetail({ event: e, members, items, menuBoards, money, patch, oznam
                         onClick={() => otevriBaleni(i2)}
                         className="w-full text-left px-3 py-2 rounded-xl text-sm text-[#16181A] hover:bg-black/[0.06] transition-colors flex justify-between gap-2">
                         <span className="min-w-0 truncate">{i2.name}</span>
-                        <span className="shrink-0 text-xs text-black/55">{i2.quantity} {i2.unit}</span>
+                        <span className="shrink-0 text-xs text-black/55">{fmtAmount(Number(i2.quantity) || 0)} {i2.unit}</span>
                       </button>
                     ))}
                   </div>
@@ -877,12 +877,12 @@ function EventDetail({ event: e, members, items, menuBoards, money, patch, oznam
                 hint={e.offsite
                   ? t('Nebo na místě udělejte uzávěrku „Za akci" — pozná, že ten den akce je, a tržba se sem propíše sama.')
                   : t('Když obsluha udělá uzávěrku „Za akci", tržba se sem propíše sama.')}>
-                <Input id={`akce-trzba-${e.id}`} type="number" inputMode="numeric" value={revenue} onChange={ev3 => setRevenue(ev3.target.value)}
+                <PoleCisla id={`akce-trzba-${e.id}`} value={revenue} onChange={ev3 => setRevenue(ev3.target.value)}
                   onBlur={() => patch(e.id, { revenue: revenue === '' ? null : Number(revenue) })} placeholder="0" />
               </Field>
             )}
             <Field id={`akce-naklady-${e.id}`} label={t('Náklady')}>
-              <Input id={`akce-naklady-${e.id}`} type="number" inputMode="numeric" value={costs} onChange={ev3 => setCosts(ev3.target.value)}
+              <PoleCisla id={`akce-naklady-${e.id}`} value={costs} onChange={ev3 => setCosts(ev3.target.value)}
                 onBlur={() => patch(e.id, { costs: costs === '' ? null : Number(costs) })} placeholder="0" />
             </Field>
             {result != null && (

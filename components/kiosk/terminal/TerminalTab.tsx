@@ -49,7 +49,9 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
   // Účet, platba, stanice a editor jsou celá obrazovka: hlavička a záložky tabletu zmizí a plocha dostane celou výšku.
   const cela = CELA.includes(pohled.druh);
   // Spodní navigace (plán, účty, historie…): hláška patří nad ni. Účet a platba si místo hlídají samy.
-  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 88);
+  // 96, ne 88: když se plán vejde na obrazovku (nižší dlaždice stolů, kolo 2), navigace nestojí přilepená 12 px
+  // nad hranou, ale na konci obsahu nad okrajem stránky — o 8 px výš.
+  useMistoProListu(cela || pohled.druh === 'uctenka' ? null : 96);
   useEffect(() => {
     onCelaObrazovka(cela);
     return () => onCelaObrazovka(false);
@@ -121,6 +123,9 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
 
   return (
     <div data-terminal className={`flex flex-col gap-3 ${cela ? 'flex-1 min-h-0' : 'flex-1'}`}>
+      {/* N55: pás tabletu „Bez internetu — píchnutí se uloží…“ v Terminálu mluví o něčem jiném než o účtech. Když žádné
+          píchnutí nečeká, Terminál ho schová a o výpadku mluví jen jeho vlastní pruh (StavSite: účty se odešlou po připojení). */}
+      <style>{'[data-offline-pas][data-ceka="0"]{display:none!important}'}</style>
       <StavSite snap={snap} store={store} />
       {pohled.druh === 'plan' && (
         <PlanObrazovka snap={snap} stoly={stoly}
@@ -144,7 +149,7 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
           onZaplaceno={uid => ke({ druh: 'uctenka', uid, zpet: pohled.zpet })} />
       )}
       {pohled.druh === 'uctenka' && (
-        <UctenkaObrazovka snap={snap} uid={pohled.uid} onKeStolum={() => ke({ druh: pohled.zpet })}
+        <UctenkaObrazovka snap={snap} store={store} uid={pohled.uid} onKeStolum={() => ke({ druh: pohled.zpet })}
           onNovy={() => ke({ druh: 'ucet', uid: novyUuid(), tableId: null, name: null, zpet: pohled.zpet })} />
       )}
 

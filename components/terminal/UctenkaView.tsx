@@ -6,25 +6,18 @@ import { useJazyk, useT } from '@/lib/i18n/client';
 import { fmtDatum, fmtCas } from '@/lib/i18n/format';
 import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import { formatPrice } from '@/lib/money';
+import { radkyPlateb, type UctenkaTisk } from '@/lib/terminalTisk';
 
-export interface VerejnaUctenkaData {
-  podnik: { nazev: string; ico: string | null; dic: string | null; adresa: string | null };
-  cislo: number | null;
-  zaplaceno: string | null;
-  mena: string;
-  metoda: string | null;
-  polozky: { nazev: string; mnozstvi: number; cena: number; priplatky: string[]; poznamka: string | null; celkem: number }[];
-  mezisoucet: number; sleva: number; zaokrouhleni: number; spropitne: number; celkem: number;
-  dph: { sazba: number; zaklad: number; dph: number; celkem: number }[] | null;
-  paticka: string | null; vracena: boolean;
-}
+/** Data veřejné účtenky (`GET /api/u/<token>`); stejný tvar tiskne lib/terminalTisk.ts. */
+export type VerejnaUctenkaData = UctenkaTisk;
 
 export function UctenkaView({ u, className = '' }: { u: VerejnaUctenkaData; className?: string }) {
   const t = useT('kiosk');
   const { jazyk } = useJazyk();
   const locale = LOCALE_PRO_JAZYK[jazyk];
   const cena = (n: number) => formatPrice(n, u.mena, locale);
-  const metoda = u.metoda === 'cash' ? t('Hotově') : u.metoda === 'qr' ? t('QR Platba') : u.metoda === 'mixed' ? t('Kombinace') : null;
+  // Jediný způsob platby se píše názvem, kombinace po řádcích s částkami (i stravenky a převod, s názvy podniku).
+  const platby = radkyPlateb(u, t);
   return (
     <article className={`bg-white text-[#16181A] rounded-2xl border border-black/10 p-6 sm:p-8 max-w-md mx-auto print:border-0 print:shadow-none ${className}`} aria-label={t('Účtenka')}>
       <header className="text-center space-y-1">
@@ -57,7 +50,8 @@ export function UctenkaView({ u, className = '' }: { u: VerejnaUctenkaData; clas
         {u.zaokrouhleni !== 0 && <div className="flex justify-between"><dt className="text-black/65">{t('Zaokrouhlení')}</dt><dd>{cena(u.zaokrouhleni)}</dd></div>}
         {u.spropitne > 0 && <div className="flex justify-between"><dt className="text-black/65">{t('Dýško')}</dt><dd>{cena(u.spropitne)}</dd></div>}
         <div className="flex justify-between items-baseline pt-2 text-lg font-bold"><dt>{t('Celkem')}</dt><dd className="text-2xl">{cena(u.celkem)}</dd></div>
-        {metoda && <div className="flex justify-between"><dt className="text-black/65">{t('Způsob platby')}</dt><dd>{metoda}</dd></div>}
+        {platby.length === 1 && <div className="flex justify-between"><dt className="text-black/65">{t('Způsob platby')}</dt><dd>{platby[0].nazev}</dd></div>}
+        {platby.length > 1 && platby.map(x => <div key={x.nazev} className="flex justify-between"><dt className="text-black/65">{x.nazev}</dt><dd>{cena(x.castka)}</dd></div>)}
       </dl>
       {u.dph ? (
         <table className="mt-4 w-full text-sm tabular-nums">
@@ -66,6 +60,12 @@ export function UctenkaView({ u, className = '' }: { u: VerejnaUctenkaData; clas
         </table>
       ) : (
         <p className="mt-4 text-sm text-black/65 text-center">{t('Neplátce DPH')}</p>
+      )}
+      {u.eet?.pok && (
+        <p className="mt-4 text-sm text-black/65 text-center text-pretty">
+          {u.eet.test ? t('EET: zkušební režim, tržba není evidovaná ostře') : t('EET: tržba je evidovaná')}
+          <span className="block font-mono text-xs [overflow-wrap:anywhere]">{u.eet.pok}</span>
+        </p>
       )}
       {u.paticka && <p className="mt-5 text-center text-sm text-black/70 text-pretty">{u.paticka}</p>}
     </article>

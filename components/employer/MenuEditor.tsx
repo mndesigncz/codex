@@ -328,6 +328,11 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
   // Vrací, jestli se uložilo — volající s vlastní hláškou (převzetí cen z kasy) ji bez úspěchu neukáže.
   const ulozit = async (navic?: Record<string, any>): Promise<boolean> => {
     if (!board) return false;
+    // Cena, kterou nejde přečíst, se neuloží potichu jako ta předchozí (N62).
+    if (Object.values(cenaText).some(x => !cenaZFormulare(x).ok)) {
+      setChyba(t('Jednu z cen nejde přečíst. Oprav ji u položky, pak ulož.'));
+      return false;
+    }
     setUkladam(true); setChyba(null);
     try {
       const telo: any = { ...board, ...navic, theme: normalizeMenuTheme(board.theme) };
@@ -1034,8 +1039,15 @@ export default function MenuEditor({ hlavicka = true }: { hlavicka?: boolean } =
                             const c = cenaZFormulare(text);
                             if (c.ok) upravit((b) => { b.sections[si].items[ii].price = c.hodnota ?? 0; });
                           }}
-                          onBlur={() => setCenaText((t) => { const kopie = { ...t }; delete kopie[`${si}-${ii}`]; return kopie; })} />
+                          // Nečitelný text v poli ZŮSTANE (s hláškou pod řádkem): dřív se při opuštění smazal a v poli
+                          // se objevila poslední platná cena — z vloženého „1.250,50" tak zbylo 1,25 (N62).
+                          onBlur={() => setCenaText((t) => { const k = `${si}-${ii}`; if (t[k] === undefined || !cenaZFormulare(t[k]).ok) return t; const kopie = { ...t }; delete kopie[k]; return kopie; })} />
                       </div>
+                      {cenaText[`${si}-${ii}`] !== undefined && !cenaZFormulare(cenaText[`${si}-${ii}`]).ok && (
+                        <p role="alert" data-chyba-ceny className="text-xs text-[var(--bad-ink)] text-pretty">
+                          {t('Cenu „{text}“ nejde přečíst, platí dál {cena}. Napiš ji bez oddělovače tisíců, třeba 1250,50.', { text: cenaText[`${si}-${ii}`], cena: `${cenaDoPole(it.price) || '0'} ${board.currency}` })}
+                        </p>
+                      )}
                       <Input value={it.description ?? ''} maxLength={200} placeholder={t('Popisek (nepovinný)')} aria-label={t('Popisek — {nazev}', { nazev: it.name || t('nová položka') })} disabled={zamceno}
                         onChange={(e) => upravit((b) => { b.sections[si].items[ii].description = e.target.value; })} />
                       <div className="flex items-center gap-2 flex-wrap">

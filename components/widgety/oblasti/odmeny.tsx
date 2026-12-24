@@ -79,8 +79,7 @@ import {
 import { Icon } from '../../Icons';
 import {
   Avatar, BulkBar, Button, Chip, EmptyState, Field, Input, ListRow, Modal, Segmented, Select, SelectBox, Sloupec, Stat, StatRow, Toast, Well,
-  runBulk, useSelection,
-} from '../../ui';
+  runBulk, useSelection, PoleCisla } from '../../ui';
 import { SmenaProClena } from '../../hodnoceni-smeny/SmenaProClena';
 import { BODY_DIKU, MAX_VETA_DIKU, vyberZed } from '@/lib/podekovani';
 import { postupVyzvy, vyberVyzvy, vyzvyKZobrazeni, type MetrikaVyzvy, type Vyzva } from '@/lib/vyzvy';
@@ -107,7 +106,7 @@ import {
   NAVRHU_M, filtrujTresty, lideZTrestu, mesicZNastaveni as mesicTrestu, poctyFiltru, predvolbyZNavrhu, sloucSporne,
   type FiltrTrestu, type PredvolbyTrestu,
 } from '../../tresty-vedeni/logika';
-import { Widget, useWidget, type StavNacteni } from '../Widget';
+import { Widget, useVyrizeno, useWidget, type StavNacteni } from '../Widget';
 import { obnovDataWidgetu, useDataWidgetu } from '../useDataWidgetu';
 import { NavigaceKontext, useNavigace, useSmi } from '../NavigaceKontext';
 
@@ -863,7 +862,7 @@ function NovaOdmena({ onZavrit, onHotovo }: { onZavrit: () => void; onHotovo: ()
           </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field id="odmena-cena" label={t('Cena v bodech')}>
-              <Input id="odmena-cena" type="number" inputMode="numeric" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
+              <PoleCisla id="odmena-cena" min={1} value={cena} onChange={e => setCena(e.target.value)} className="tabular-nums" />
             </Field>
             <Field id="odmena-ikona" label={t('Emoji (nepovinné)')} hint={t('Třeba dárek nebo kávu.')}>
               <Input id="odmena-ikona" value={ikona} onChange={e => setIkona(e.target.value)} maxLength={4} />
@@ -1008,6 +1007,8 @@ function ZadostiOOdmeny({ velikost, nahled }: WidgetProps) {
   const { ok, ceka } = useBranaWidgetu('odmeny.zadosti', ['odmeny.schvalovat']);
   const data = useDataWidgetu(ok ? URL_KATALOG : null, vyberKatalog);
   const fronta = data.data ? cekajiciZadosti(data.data) : [];
+  // Kolo 2 štafety: prázdná fronta je jeden řádek s fajfkou, ne karta nahoře stránky.
+  useVyrizeno(ok && data.data != null && !data.error && fronta.length === 0, t('Žádná žádost nečeká'));
   const vyber = useSelection<number>();
   // Fronta se nesmí useknout: dřív stránka ukazovala všechny žádosti a „Vybrat vše" bralo
   // celou frontu. Velký widget kreslí všechno, střední pět a zbytek rozbalí na klepnutí;
@@ -1221,7 +1222,7 @@ export function PochvalaOkno({ clovek, onClose, onHotovo }: {
             <div className="flex flex-wrap items-center gap-2">
               <Segmented size="sm" ariaLabel={t('Body')} value={RYCHLE_BODY.some(v => v === n) ? String(n) : ''}
                 onChange={v => setBody(v)} options={RYCHLE_BODY.map(v => ({ id: String(v), label: `+${v}` }))} />
-              <Input id="pochvala-body" type="number" inputMode="numeric" min={1} max={500} value={body} onChange={e => setBody(e.target.value)} className="w-24 tabular-nums" />
+              <PoleCisla id="pochvala-body" min={1} max={500} value={body} onChange={e => setBody(e.target.value)} className="w-24 tabular-nums" />
             </div>
           </Field>
           <Field id="pochvala-duvod" label={t('Za co')} hint={t('Uvidí to v oznámení i ve zpětné vazbě.')}>

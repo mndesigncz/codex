@@ -20,13 +20,14 @@
 // — stejné adresy jako widgety oblasti Tým, takže plocha pošle jeden dotaz
 // a po zápisu (obnovTym) se překreslí widgety i nástroj.
 
+import { nazevRoleVJazyce } from '@/lib/roleNazev';
 import { useEffect, useMemo, useState } from 'react';
 import NoisiumConnect from './NoisiumConnect';
 import KioskSettings from './KioskSettings';
 import EmployeeProfile from './employer/EmployeeProfile';
 import ShareSettings from './employer/ShareSettings';
 import { usePersonProfile } from './employer/ProfileLinkProvider';
-import { Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, ObdobiLista, Rada, SearchField, Segmented, Select, Skeleton, SwitchRow, Textarea, Toast, type MenuItem } from './ui';
+import { Avatar, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, ObdobiLista, Rada, SearchField, Segmented, Select, Skeleton, SwitchRow, Textarea, Toast, type MenuItem, PoleCisla } from './ui';
 import { Icon } from './Icons';
 import { PlochaWidgetu } from './widgety/PlochaWidgetu';
 import { obnovDataWidgetu, useDataWidgetu } from './widgety/useDataWidgetu';
@@ -143,7 +144,7 @@ function vyberRole(raw: any): VolbaRole[] {
  * méně přesně než vymyšlený název.
  */
 function nazevRole(t: PrekladFn, m: Member, role: VolbaRole[]): string {
-  if (m.role_nazev) return m.role_nazev;
+  if (m.role_nazev) return nazevRoleVJazyce(t, m.role_nazev, { klic: m.role_klic, id: m.role_id });
   const v = roleClena(m);
   const r = v ? role.find(x => hodnotaRole(x) === v) : null;
   return r?.nazev ?? (m.role === 'employer' ? t('Vedoucí') : t('Zaměstnanec'));
@@ -539,7 +540,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
           <Rada deleni="pruzne" vyska="m">
             {/* Od šesti lidí se v seznamu hledalo Ctrl+F v prohlížeči (dřív až nad osm). */}
             {members.length >= 6
-              ? <SearchField value={hledat} onChange={setHledat} storageKey="tym" placeholder={t('Hledat člena — jméno, pozice…')} ariaLabel={t('Hledat člena týmu')} />
+              ? <SearchField value={hledat} onChange={setHledat} storageKey="tym" placeholder={t('Hledat…')} ariaLabel={t('Hledat člena týmu')} />
               : <span aria-hidden />}
             {/* Podle čeho je na řádku největší číslo, podle toho musí jít řadit (DESIGN „Řazení"). */}
             {hodiny && members.length > 2 && (
@@ -610,7 +611,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
                   lead={<Avatar emoji={m.avatar} size="sm" />}
                   // Klepnutí na jméno otevře profil (řádek nese akce, celý klikací být nemůže).
                   title={smiProfil
-                    ? <button type="button" onClick={() => otevriProfil(m.id)} aria-label={t('Profil: {jmeno}', { jmeno: m.name })} className="max-w-full truncate text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{m.name}</button>
+                    ? <button type="button" onClick={() => otevriProfil(m.id)} aria-label={t('Profil: {jmeno}', { jmeno: m.name })} className="max-w-full break-words text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{m.name}</button>
                     : m.name}
                   meta={meta}
                   // Role (a „v jiném podniku") na ose textu pod meta — ne pod avatarem v druhém řádku.
@@ -741,7 +742,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
             <span className="block text-xs text-black/45 mt-0.5 text-pretty">{t('Kolik hotovosti má v kase zůstat pro další směnu. Uzávěrka pak sama spočítá, kolik odložit ven.')}</span>
           </label>
           <div className="flex items-center gap-2">
-            <Input id="tym-kasa" type="number" inputMode="numeric" min={0} placeholder="nenastaveno" className="!w-32 text-right tabular-nums"
+            <PoleCisla id="tym-kasa" min={0} placeholder="nenastaveno" className="!w-32 text-right tabular-nums"
               value={kasa ?? (team.drawer_float != null ? String(team.drawer_float) : '')} onChange={e => setKasa(e.target.value)} />
             <span className="t-meta">{symbol}</span>
             {kasa !== null && (
@@ -902,9 +903,9 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
             </Field>
             <Field id="clen-sazba" label={t('Hodinová sazba ({mena}/h)', { mena: symbol })} error={chybaClena}
               hint={smiSazbu ? t('Použije se pro mzdy v Docházce, Financích i uzávěrkách.') : t('Na úpravu sazeb nemáš oprávnění.')}>
-              <Input id="clen-sazba" inputMode="numeric" disabled={!smiSazbu} value={uprava.sazba}
+              <PoleCisla id="clen-sazba" min={0} disabled={!smiSazbu} value={uprava.sazba}
                 placeholder={uprava.m.hourly_rate == null && !ma('finance.mzdy') ? t('skrytá') : '0'}
-                onChange={e => setUprava(u => (u ? { ...u, sazba: e.target.value.replace(/\D/g, '') } : u))} />
+                onChange={e => setUprava(u => (u ? { ...u, sazba: e.target.value } : u))} />
             </Field>
             {/* Nárok na dovolenou (kolo 8): dní za kalendářní rok; zaměstnanec vidí zůstatek v žádosti o volno. */}
             {smiNarok && (

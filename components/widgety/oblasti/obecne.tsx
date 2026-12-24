@@ -802,19 +802,30 @@ function NoveOznameni({ nahled, okno }: { nahled: boolean; okno?: { onClose: () 
     }
   };
 
+  // Kolo 2 (vzhled 10): na velké nástěnce je psaní v klidu jeden řádek „Nové oznámení…" — přepínače,
+  // počítadlo a „Připnout" se ukážou, až když do něj někdo klepne nebo má rozepsaný koncept. Dřív stál
+  // celý formulář (pole, dva přepínače, tlačítko) nad oznámeními a ta, kvůli kterým karta je, odsouval dolů.
+  const [zamereno, setZamereno] = useState(false);
+  const sbaleno = !okno && !zamereno && !text.trim() && !doChatu && !potvrzeni && !chyba;
   const pole = (
     <Sloupec mezera={3}>
       <DraftNote koncept={koncept} co="rozepsané oznámení" />
-      <Field id={`${id}-text`} label={t('Nové oznámení')} hint={t('Připnuté oznámení uvidí celý tým a přijde mu upozornění.')}>
-        <Textarea id={`${id}-text`} rows={okno ? 4 : 2} maxLength={MAX_OZNAMENI} value={text}
+      <Field id={`${id}-text`} label={sbaleno ? undefined : t('Nové oznámení')}
+        hint={sbaleno ? undefined : t('Připnuté oznámení uvidí celý tým a přijde mu upozornění.')}>
+        <Textarea id={`${id}-text`} rows={okno ? 4 : sbaleno ? 1 : 2} maxLength={MAX_OZNAMENI} value={text}
+          aria-label={t('Nové oznámení')} placeholder={sbaleno ? t('Nové oznámení…') : undefined}
+          className={sbaleno ? '!min-h-[44px]' : ''}
+          onFocus={() => setZamereno(true)}
           onChange={e => setText(e.target.value)} />
       </Field>
+      {!sbaleno && <>
       {/* v4 (V5): přepínače jako řádky seznamu (název vlevo, přepínač na R), ne volné ovládání pod polem. */}
       <ul className="list">
         <SwitchRow className="list-row" title={t('Poslat i do týmového chatu')} checked={doChatu} onChange={setDoChatu} />
         <SwitchRow className="list-row" title={t('Vyžadovat potvrzení')} hint={t('Každý pod oznámením klepne na „Rozumím" a uvidíš, kdo ještě ne.')} checked={potvrzeni} onChange={setPotvrzeni} />
       </ul>
       {chyba && <p className="note note-danger" role="alert">{chyba}</p>}
+      </>}
     </Sloupec>
   );
 
@@ -830,16 +841,19 @@ function NoveOznameni({ nahled, okno }: { nahled: boolean; okno?: { onClose: () 
     );
   }
   return (
-    <Sloupec mezera={4}>
+    // Opuštění prázdného formuláře (klepnutí jinam) ho zase sbalí; přechod na přepínač uvnitř ne.
+    <Sloupec mezera={4} onBlur={(e: React.FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setZamereno(false); }}>
       {pole}
       {/* v4 (P2, P17): „Připnout" přes celou šířku L→R × 44 jako akce formuláře, počítadlo znaků nad ním
           na pravé hraně (patří k poli) — dřív tlačítko obsahové šířky vpravo, na monitoru osamělé. */}
+      {!sbaleno && (
       <Sloupec mezera={2}>
         <p className="t-meta tabular-nums text-right">{cislo(text.length)}/{cislo(MAX_OZNAMENI)}</p>
         <div className="rada rada-rovne rada-m">
           <Button variant="primary" loading={ukladam} disabled={!text.trim()} onClick={pripnout}>{t('Připnout oznámení')}</Button>
         </div>
       </Sloupec>
+      )}
     </Sloupec>
   );
 }

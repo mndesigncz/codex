@@ -11,7 +11,9 @@ const MAX_CISLIC = 4;
 export function cistiTextBodu(raw: string): string {
   const s = String(raw ?? '').trim().replace(/[−–—]/g, '-');
   const zaporne = s.startsWith('-');
-  const cislice = s.replace(/\D/g, '').slice(0, MAX_CISLIC);
+  // Body jsou celé: desetinná část se zahodí, neslepí se s celou („12,5" je 12, ne 125 — stejná rodina jako N61).
+  const cela = s.replace(/^-/, '').split(/[.,]/)[0];
+  const cislice = cela.replace(/\D/g, '').slice(0, MAX_CISLIC);
   return `${zaporne ? '-' : ''}${cislice}`;
 }
 

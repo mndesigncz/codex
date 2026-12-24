@@ -223,8 +223,10 @@ const SOUHRN = '4 úkoly · 3 volné · 1 vzato · 2 hotovo · až +75 b';
 
   // Běžný „Nový úkol" → volba Volitelný — kdo chce, za body.
   await p.locator('[data-plocha]').getByRole('button', { name: 'Nový úkol', exact: true }).first().click();
-  const formular = widgetLi(p, 'nastroj').locator('form').filter({ hasText: 'Nový úkol' });
-  await formular.locator('input').first().fill('Uklidit terasu');
+  // Kolo 2 štafety: formulář úkolu je okno, ne karta ve widgetu; volba „za body" je mezi Dalšími volbami.
+  const formular = p.getByRole('dialog', { name: 'Nový úkol', exact: true });
+  await formular.getByLabel('Název úkolu').fill('Uklidit terasu');
+  if ((await formular.locator('[data-volba-za-body]').count()) === 0) await formular.getByRole('button', { name: 'Další volby' }).click();
   const volba = formular.locator('[data-volba-za-body]');
   tvrdi('U8: formulář Nový úkol má volbu „Volitelný — kdo chce, za body"', (await volba.getByRole('switch', { name: /Volitelný — kdo chce, za body/ }).count()) === 1);
   await volba.getByRole('switch').click();
@@ -232,7 +234,7 @@ const SOUHRN = '4 úkoly · 3 volné · 1 vzato · 2 hotovo · až +75 b';
   tvrdi('U8: volba otevře okno úkolu za body s názvem z formuláře', await oknoV.waitFor({ timeout: 4000 }).then(() => true, () => false) && (await oknoV.locator('#nabidka-nazev').inputValue()) === 'Uklidit terasu');
   await oknoV.getByRole('button', { name: 'Vypsat úkol' }).click();
   tvrdi('U8: POST s názvem „Uklidit terasu", formulář úkolu zmizí a zůstane část Za body', await dokud(() => (stav.zapisy ?? []).some(z => z.m === 'POST' && z.path === '/api/navic/offers' && z.telo?.title === 'Uklidit terasu'), 4000)
-    && await dokud(async () => (await widgetLi(p, 'nastroj').locator('form').filter({ hasText: 'Název úkolu' }).count()) === 0, 3000)
+    && await dokud(async () => (await p.getByRole('dialog', { name: 'Nový úkol', exact: true }).count()) === 0 && (await p.getByLabel('Název úkolu').count()) === 0, 3000)
     && (await prepinac.getByRole('tab', { name: 'Za body' }).getAttribute('aria-selected')) === 'true');
   tvrdi('U8: běžný úkol se neposlal (POST /api/tasks ne)', !stav.dotazy.some(d => d.m === 'POST' && d.path === '/api/tasks'));
   tvrdi('U: bez chyb v konzoli', skutecneChyby(chyby).length === 0, skutecneChyby(chyby).slice(0, 2).join(' | '));

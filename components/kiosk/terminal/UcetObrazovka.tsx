@@ -13,7 +13,7 @@ import { useT, type PrekladFn } from '@/lib/i18n/client';
 import { useSmi } from '../../widgety/NavigaceKontext';
 import {
   aktivniPolozky, dlazdice, sekceKProdeji, nazevUctu, novyPrazdnyUcet, potrebujeVyber, stavyStolu, otevreneUcty, minutOd, chodyUctu, kOdeslani,
-  cenaDlazdice, polozkyPodleId, najdiPolozku,
+  cenaDlazdice, polozkyPodleId, najdiPolozku, chodyProOdeslani, VRATIT_ZPET_MS,
   type TPolozkaMenu, type TPolozka, type TUcet,
 } from '@/lib/terminalKlient';
 import { radekCelkem } from '@/lib/terminalUcet';
@@ -25,7 +25,9 @@ import { AkceUctuOkno, PresunOkno, KartaHostaOkno, operaceZPresunu, type ZadaniP
 import { SlevaOkno, type ZadaniSlevy } from './SlevaOkno';
 import { VolnaPolozkaOkno, NasobekPanel, type ZadaniVolne } from './OknaProdej';
 import { celeJmeno, useTrvani } from './PlanObrazovka';
-import { InkoustovaLista, ListaTlacitko, PocetOdznak, useNazevChodu } from './spolecne';
+import { InkoustovaLista, ListaTlacitko, PocetOdznak, KratkaNabidka, useNazevChodu } from './spolecne';
+import { useTisk } from './Tisk';
+import type { BonTisk } from '@/lib/terminalTisk';
 import EetZnacka from './EetZnacka';
 
 const OBLIBENE = -1;
@@ -46,7 +48,26 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
   const katalog = snap.katalog;
 
   const koncept = useMemo(() => novyPrazdnyUcet(uid, { tableId, tableName: snap.stav?.tables.find(s => s.id === tableId)?.name ?? null, name }), [uid, tableId, name, snap.stav]);
-  const bill: TUcet = snap.ucty[uid] ?? koncept;
+  const billZeStoru: TUcet = snap.ucty[uid] ?? koncept;
+  // N54, kolo 4: odebrání už odeslané položky jde pár vteřin vrátit. Storno odchází na server HNED (dřív až po
+  // lhůtě — kdo během ní zavřel prohlížeč, tomu položka na účtu zůstala a bar ji dál dělal). „Vrátit zpět“ pošle
+  // opačnou operaci (`void: false`), kterou server u čerstvého odebrání přijme. Pruh po lhůtě jen zmizí.
+  const [odebirano, setOdebirano] = useState<{ uid: string; popis: string } | null>(null);
+  const dokonciOdebrani = useCallback(() => setOdebirano(null), []);
+  useEffect(() => {
+    if (!odebirano) return;
+    const c = setTimeout(dokonciOdebrani, VRATIT_ZPET_MS);
+    return () => clearTimeout(c);
+  }, [odebirano, dokonciOdebrani]);
+  const bill: TUcet = billZeStoru;
+  // Tisk bonu po odeslání (Nastavení › Pokladna): které řádky právě odešly, ať se dá bon vytisknout jedním klepnutím.
+  const tisk = useTisk(snap, store);
+  const [kTisku, setKTisku] = useState<{ uids: string[]; chod: string; v: string } | null>(null);
+  useEffect(() => {
+    if (!kTisku) return;
+    const c = setTimeout(() => setKTisku(null), 12_000);
+    return () => clearTimeout(c);
+  }, [kTisku]);
   const radky = aktivniPolozky(bill);
   const chody = useMemo(() => chodyUctu(bill), [bill]);
   const sekce = useMemo(() => sekceKProdeji(katalog), [katalog]);
@@ -126,7 +147,15 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
   // Odebrání nezaplacené položky je oprava, ne storno: bez důvodu a bez zvláštního oprávnění.
   const odeber = (r: TPolozka) => {
     if (!can.sell) { store.hlaska(t('Na tomhle tabletu nemáš oprávnění prodávat.'), 'bad'); return; }
+    dokonciOdebrani();
+    // Odeslanou položku už dělá bar nebo kuchyň: žádné potvrzení navíc, ale pár vteřin na „Vrátit zpět“.
     store.dispatch('item.update', { billUid: uid, itemUid: r.uid, void: true }, by);
+    if (r.sentAt) setOdebirano({ uid: r.uid, popis: `${r.partCount ? `1/${r.partCount}` : `${Math.round(r.qty * 1000) / 1000}×`} ${r.name}` });
+  };
+  const vratOdebrani = () => {
+    const o = odebirano;
+    setOdebirano(null);
+    if (o) store.dispatch('item.update', { billUid: uid, itemUid: o.uid, void: false }, by);
   };
 
   const pouzijSlevu = (z: ZadaniSlevy) => {
@@ -148,6 +177,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
 
   const potvrdPresun = (z: ZadaniPresunu) => {
     setPresun(null); setRadek(null);
+    dokonciOdebrani();
     // Celý účet na jiný otevřený účet = sloučení (F7), jde přímo na server.
     if (z.rezim === 'presun' && z.celyUcet && z.cil.druh === 'ucet') {
       const cil = z.cil.uid;
@@ -167,10 +197,28 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
   const ceka = kOdeslani(bill);
   // „Odeslat": nejdřív 1. chod (+ s sebou); když je odeslaný, další čekající chod.
   const dalsiChod = chody.find(c => c.kOdeslani > 0)?.chod ?? null;
-  const odeslat = () => {
-    if (!dalsiChod) return;
-    store.odesliNaStanice(by, uid, dalsiChod === '1' || dalsiChod === 'takeaway' ? undefined : dalsiChod);
-    store.hlaska(t('Odesláno: {chod}', { chod: chodNazev(dalsiChod) }), 'ok');
+  const odesliChod = (c: string) => {
+    dokonciOdebrani();
+    const course = c === '1' || c === 'takeaway' ? undefined : c;
+    const posilane = aktivniPolozky(bill).filter(i => i.sentAt == null && chodyProOdeslani(course).includes(i.course ?? '1'));
+    store.odesliNaStanice(by, uid, course);
+    // S nabídkou tisku nese zprávu „Odesláno“ pruh nad lištou (s tlačítkem), jinak běžná hláška.
+    if (snap.stav?.settings.bonPrint && posilane.length) setKTisku({ uids: posilane.map(i => i.uid), chod: c, v: new Date().toISOString() });
+    else store.hlaska(t('Odesláno: {chod}', { chod: chodNazev(c) }), 'ok');
+  };
+  const odeslat = () => { if (dalsiChod) odesliChod(dalsiChod); };
+  // Bony k tisku z právě odeslaných řádků: po potvrzení serverem jeden na stanici, do té doby (bez internetu) jeden společný.
+  const vytiskniBony = () => {
+    if (!kTisku) return;
+    const polozky = bill.items.filter(i => kTisku.uids.includes(i.uid));
+    const poStanici = new Map<string, TPolozka[]>();
+    for (const i of polozky) { const k = i.bon?.stationName ?? ''; poStanici.set(k, [...(poStanici.get(k) ?? []), i]); }
+    const bony: BonTisk[] = [...poStanici.entries()].map(([stanice, radkyBonu]) => ({
+      kde: celeJmeno(titul, t), stanice: stanice || null, chod: chodNazev(kTisku.chod), odeslano: radkyBonu[0]?.sentAt ?? kTisku.v,
+      obsluha: bill.waiterName ?? bill.openedByName ?? null, pasmo: snap.stav?.settings.timeZone ?? null,
+      polozky: radkyBonu.map(i => ({ nazev: i.name, mnozstvi: i.qty, priplatky: i.modifiers.map(m => m.name), poznamka: i.note ?? null, storno: i.status === 'void' })),
+    }));
+    void tisk.bony(bony);
   };
   const titul = nazevUctu(bill, t('Rychlý účet'));
   const pocetHostu = bill.guests ?? null;
@@ -225,7 +273,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
       </header>
       <header className="flex items-center gap-2 flex-wrap max-sm:hidden">
         <Button variant="secondary" icon="chevronLeft" onClick={onZpet}>{t('Plán', undefined, 'stoly')}</Button>
-        <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{titul}</h2>
+        <h2 className="text-[26px] font-bold tracking-tight truncate max-w-[34%] ml-1">{celeJmeno(titul, t)}</h2>
         <button type="button" onClick={() => setHoste(true)} className="chip chip-muted !h-11 !px-3.5 !text-[15px] gap-1.5" aria-label={t('Počet hostů')}>
           <Icon name="users" size={16} />{pocetHostu != null ? t('{n, plural, one {# host} few {# hosté} other {# hostů}}', { n: pocetHostu }) : t('Hosté')}
         </button>
@@ -336,7 +384,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
                   ) : c.kOdeslani < c.polozky.length || c.chod === '1' || c.chod === 'takeaway' ? (
                     <span className="text-sm font-semibold">{t('k odeslání')}</span>
                   ) : (
-                    <button type="button" onClick={() => { store.odesliNaStanice(by, uid, c.chod); store.hlaska(t('Odesláno: {chod}', { chod: chodNazev(c.chod) }), 'ok'); }}
+                    <button type="button" onClick={() => odesliChod(c.chod)}
                       className="h-9 -mr-1.5 rounded-full bg-[var(--surface)] px-3 text-sm font-semibold text-[#16181A] tap-target inline-flex items-center gap-1.5">
                       <Icon name="send" size={14} />{t('Odeslat')}
                     </button>
@@ -381,6 +429,13 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         </aside>
       </div>
 
+      {odebirano ? (
+        <KratkaNabidka icon="trash" text={t('Odebráno: {polozka}', { polozka: odebirano.popis })} akce={t('Vrátit zpět')} akceIcon="undo"
+          onAkce={vratOdebrani} onZavrit={dokonciOdebrani} zavritLabel={t('Zavřít')} />
+      ) : kTisku ? (
+        <KratkaNabidka icon="send" text={t('Odesláno: {chod}', { chod: chodNazev(kTisku.chod) })} akce={t('Vytisknout bon')} akceIcon="print" cekam={tisk.tisknu}
+          onAkce={vytiskniBony} onZavrit={() => setKTisku(null)} zavritLabel={t('Zavřít')} />
+      ) : null}
       <InkoustovaLista label={t('Akce účtu')}>
         {/* Telefon: částka je tlačítko, které přepíná nabídku a účet. */}
         <button type="button" onClick={() => onUcetOtevren(!ucetOtevren)} aria-expanded={ucetOtevren} aria-label={ucetOtevren ? t('Zpět na nabídku') : t('Zobrazit účet')}
@@ -425,7 +480,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
       <PreducetOkno bill={preducet ? bill : null} onClose={() => setPreducet(false)} onZaplatit={() => { setPreducet(false); onPlatba(); }} />
       <AkceUctuOkno bill={akce ? bill : null} can={can} smiKartu={smi('vernost.karta')} onClose={() => setAkce(false)}
         onPrejmenuj={j => store.upravUcet(by, uid, { name: j }, koncept0)}
-        onStornoUctu={d => { store.dispatch('bill.update', { billUid: uid, void: true, ...(d ? { reason: d } : {}) }, by); odchazim.current = true; onZpet(); }}
+        onStornoUctu={d => { dokonciOdebrani(); store.dispatch('bill.update', { billUid: uid, void: true, ...(d ? { reason: d } : {}) }, by); odchazim.current = true; onZpet(); }}
         onKarta={() => setKarta(true)} />
       <KartaHostaOkno open={karta} bill={bill} onClose={() => setKarta(false)} onPrirad={id => store.dispatch('bill.update', { billUid: uid, customerId: id }, by)} />
       <PresunOkno bill={presun ? bill : null} rezim={presun?.rezim ?? 'presun'} predvybrano={presun?.predvybrano ?? null} stoly={stoly} ostatniUcty={ostatni} onClose={() => setPresun(null)} onPotvrdit={potvrdPresun} />

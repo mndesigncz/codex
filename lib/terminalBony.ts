@@ -194,6 +194,21 @@ export async function odesliUcet(teamId: number, userId: number, ref: Ref, v: { 
   return { ok: true, bill: (await nactiUcet(teamId, { id: billId }))!, bons, sent: rows.length };
 }
 
+/**
+ * N18 (rozhodnuto 2026-12-24): zaplacením se neodeslané položky SAMY odešlou na stanice — bon vznikne, bar a kuchyň
+ * se o objednávce dozví, žádné okno ani potvrzení navíc. Volá se těsně před `zaplatUcet` (odeslání potřebuje otevřený
+ * účet a verzi účtu nemění, takže kontrola verze v platbě platí dál). Platbu nikdy neblokuje: podnik bez stanic,
+ * účet bez neodeslaných položek ani výpadek odeslání ji nezastaví — vrací jen počet odeslaných řádků.
+ */
+export async function odesliPredPlatbou(teamId: number, userId: number, ref: Ref): Promise<number> {
+  try {
+    const r = await odesliUcet(teamId, userId, ref, { course: 'all' });
+    return r.ok ? r.sent : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Fronta bonů stanice. `status`: `pending` (výchozí), `done` (hotové za posledních 8 h) nebo `all`; `since` = jen to, co se od té doby změnilo. */
 export async function bonyStanice(teamId: number, stationId: number, o: { status?: string; since?: string | null }): Promise<{ ok: true; station: Stanice; bons: Bon[]; serverTime: string; pending: number } | Chyba> {
   const st = (await stanice(teamId)).find(s => s.id === stationId);

@@ -102,7 +102,9 @@ const podvrh = () => {
       (stav.ctiNavic ??= []).push(url.search);
       const stavF = q.get('status'); const mesic = q.get('month'); const den = q.get('day'); const userId = Number(q.get('userId')) || null;
       const items = data.items.filter(z => (!stavF || z.status === stavF) && (!mesic || z.day.startsWith(mesic)) && (!den || z.day === den) && (!userId || z.userId === userId));
-      return json({ items, nabidka: data.nabidka, smi: data.smi });
+      // `stav.zpozdeniNavic` (ms): odpověď nese stav z okamžiku dotazu, ale dorazí později (pomalé připojení, scéna R).
+      const telo = { items, nabidka: data.nabidka, smi: data.smi };
+      return stav.zpozdeniNavic ? new Promise(r => setTimeout(r, stav.zpozdeniNavic)).then(() => json(telo)) : json(telo);
     }
     if (path === '/api/rewards' && m === 'GET') return json(nacti('k69-b7-rewards'));
     if (path === '/api/rewards/catalog') return json(nacti('k69-b7-catalog'));
@@ -191,7 +193,11 @@ const ODMENY = '/employer/overview?view=rewards';
   await oknoO.getByRole('button', { name: 'Odmítnout', exact: true }).click();
   const patch2 = await dokud(() => (stav.zapisy ?? []).find(z => z.m === 'PATCH' && z.path === '/api/navic/2'), 4000);
   tvrdi('O4: Odmítnout → PATCH /api/navic/2 { status: odmitnuto, note }', !!patch2 && patch2.telo?.status === 'odmitnuto' && patch2.telo?.note === 'Záskok se platí jako směna.', JSON.stringify(patch2?.telo));
-  tvrdi('O4: chip „2 čeká" v hlavičce', await dokud(async () => /2 čeká/.test(await text(w)), 15000), (await text(w)).slice(0, 120));
+  // Ze tří čekajících je Eva uznaná a Jakub odmítnutý: zbývá Tereza. Dřív se tu tvrdilo „2 čeká" — to je
+  // mezistav po uznání Evy, který sonda stihla zahlédnout jen tehdy, když se ptala dřív, než dorazila obnova
+  // po odmítnutí. Na rychlém stroji (CI) už bylo správně „1 čeká" a tvrzení spadlo.
+  tvrdi('O4: chip „1 čeká" v hlavičce a řádek Jakuba už nejde odmítnout', await dokud(async () => /(^|\D)1 čeká/.test(await text(w)), 15000)
+    && (await w.getByRole('button', { name: 'Odmítnout: Jakub Horák' }).count()) === 0, (await text(w)).slice(0, 120));
 
   // Zapsat za člena: chip nabídky předvyplní text a body, POST s userId a uznat.
   await w.getByRole('button', { name: 'Zapsat za člena' }).click();
@@ -258,6 +264,31 @@ const ODMENY = '/employer/overview?view=rewards';
 }
 
 // ---------------------------------------------------------------------------
+// R — dvě rozhodnutí rychle za sebou na pomalém připojení: obnova po druhém zápisu se nesmí přidat
+//     k dotazu, který odešel před ním (useDataWidgetu) — jinak počet v hlavičce zůstane starý.
+// ---------------------------------------------------------------------------
+{
+  const { ctx, p, stav } = await kontext({ viewport: PC, fix: FIX_ODMENY, mineData: VEDENI, dalsi: podvrh() });
+  await otevri(p, ODMENY, 'vedeni.odmeny');
+  const w = widgetLi(p, 'odmeny.navic_tymu');
+  await dokud(async () => /3 čeká/.test(await text(w)), 10000);
+  stav.zpozdeniNavic = 1500;
+  await w.getByRole('button', { name: 'Uznat: Eva Testová' }).click();
+  const okno = p.getByRole('dialog', { name: 'Uznat navíc' });
+  await okno.getByRole('button', { name: 'Uznat', exact: true }).click();
+  await dokud(async () => (await okno.count()) === 0, 3000);
+  // Obnova po uznání Evy je na cestě (1,5 s) — Jakub se odmítne dřív, než dorazí.
+  await w.getByRole('button', { name: 'Odmítnout: Jakub Horák' }).click();
+  const oknoO = p.getByRole('dialog', { name: 'Odmítnout navíc' });
+  await oknoO.getByRole('button', { name: 'Odmítnout', exact: true }).click();
+  const vcas = await dokud(() => (stav.zapisy ?? []).some(z => z.m === 'PATCH' && z.path === '/api/navic/2'), 1200);
+  tvrdi('R1: po uznání a hned dalším odmítnutí skončí hlavička na „1 čeká" a Jakub je vyřízený (ne stará odpověď)', vcas
+    && await dokud(async () => /(^|\D)1 čeká/.test(await text(w)) && (await w.getByRole('button', { name: 'Odmítnout: Jakub Horák' }).count()) === 0, 8000),
+  `PATCH včas: ${!!vcas} · ${(await text(w)).slice(0, 80)}`);
+  await ctx.close();
+}
+
+// ---------------------------------------------------------------------------
 // T — Odměny na telefonu (390×844, dotyk), světle i tmavě
 // ---------------------------------------------------------------------------
 for (const tmavy of [false, true]) {
@@ -285,7 +316,8 @@ for (const tmavy of [false, true]) {
   await dokud(async () => (await okno.count()) === 0, 2000);
   // Profil člena ze žebříčku: sekce Navíc (tento měsíc, poslední zápisy) a Uznat odsud nad profilem.
   const nastroj = widgetLi(p, 'nastroj');
-  await nastroj.getByRole('button', { name: 'Profil: Eva Testová' }).click();
+  await nastroj.getByRole('button', { name: 'Další akce: Eva Testová' }).click(); // telefon: Profil je v „···“ u jména
+  await p.getByRole('menuitem', { name: 'Profil' }).click();
   const profil = p.getByRole('dialog', { name: 'Eva Testová' });
   const navicP = profil.locator('[data-navic-clena]');
   tvrdi(`T4 (390${tmavy ? ' tmavě' : ''}): profil má sekci Navíc s „Tento měsíc: N uznáno", chipy a Zapsat navíc`, await dokud(async () => /Tento měsíc: \d+ uznáno/.test(await text(navicP)), 8000)

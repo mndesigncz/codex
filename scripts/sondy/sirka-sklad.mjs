@@ -10,12 +10,14 @@ const mereni = (p) => p.evaluate(() => {
   const de = document.documentElement, W = innerWidth;
   window.scrollTo(300, 0); const posun = window.scrollX; window.scrollTo(0, 0);
   const popis = (e) => `${e.tagName.toLowerCase()}${typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : ''}`;
+  // Kolo 2 štafety: pás kategorií je i v klidu záměrně posuvný pás (DESIGN.md „Posuvný pás“) — dřív
+  // dlaždice ve dvou řadách. Výjimku má jen on (data-posuvny-pas); co z něj vyčuhuje ven z okna, hlídá dál `ven`.
   const ven = [], posuvne = [];
   for (const e of document.querySelectorAll('body *')) {
     const r = e.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     const cs = getComputedStyle(e);
-    if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.closest('[role=tablist]') && cs.display !== 'none')
+    if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.closest('[role=tablist]') && !e.closest('[data-posuvny-pas]') && cs.display !== 'none')
       posuvne.push(`${popis(e)} scroll=${e.scrollWidth} klient=${e.clientWidth} «${(e.textContent || '').trim().slice(0, 24)}»`);
     if (r.right <= W + 1 && r.left >= -1) continue;
     if (cs.position === 'fixed' && r.left >= -1) continue;
@@ -46,10 +48,10 @@ for (const dlouhe of [false, true]) {
     over(`${jm} seznam`, await mereni(p));
     if (!dlouhe && w === 390) await p.screenshot({ path: OUT + 'sirka-seznam.png' });
 
-    await p.getByRole('tab', { name: 'Karty' }).click().catch(() => {});
+    await p.getByRole('tab', { name: 'Karty' }).click({ timeout: 2000 }).catch(() => {}); // na telefonu přepínač není: bez limitu tu sonda čekala 30 s naprázdno
     await p.waitForTimeout(500);
     over(`${jm} karty`, await mereni(p));
-    await p.getByRole('tab', { name: 'Seznam' }).click().catch(() => {});
+    await p.getByRole('tab', { name: 'Seznam' }).click({ timeout: 2000 }).catch(() => {});
 
     // Okna z nabídky „···" a formulář nové položky; každé na čerstvě načtené stránce, ať zavřené okno nic nerozbije.
     const nazvy = ['Nakoupit', 'Vybrat víc položek', 'Kategorie a balení', 'Dodavatelé', 'Inventura', 'Receptury a prodeje z kasy'];
@@ -59,11 +61,13 @@ for (const dlouhe of [false, true]) {
       await p.waitForTimeout(600);
       // Kolo 6 (B6): na telefonu je hlavní akcí „Nakoupit (N)" a „Přidat položku" ustoupilo do „···";
       // na monitoru naopak. Akce se proto hledá v hlavičce a teprve pak v nabídce.
-      const vHlavicce = p.locator('main').getByRole('button', { name: new RegExp('^' + n) }).first();
+      // Štafeta kolo 3: když je všechno pod limitem objednané, tlačítko se jmenuje „Nákupní seznam“ (bez počtu).
+      const jm2 = n === 'Nakoupit' ? '(Nakoupit|Nákupní seznam)' : n;
+      const vHlavicce = p.locator('main').getByRole('button', { name: new RegExp('^' + jm2) }).first();
       if (await vHlavicce.isVisible().catch(() => false)) await vHlavicce.click();
       else {
         await p.getByRole('button', { name: /^(Další akce|Více)/ }).first().click();
-        await p.getByRole('menuitem', { name: new RegExp('^' + n) }).first().click();
+        await p.getByRole('menuitem', { name: new RegExp('^' + jm2) }).first().click();
       }
       await p.waitForTimeout(800);
       over(`${jm} okno „${n}"`, await mereni(p));

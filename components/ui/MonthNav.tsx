@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../Icons';
 import { useJazyk, useT } from '@/lib/i18n/client';
 import { fmtDatum } from '@/lib/i18n/format';
+import { LOCALE_PRO_JAZYK } from '@/lib/i18n/config';
 import type { Jazyk } from '@/lib/i18n/config';
 
 // Přepínač měsíce: ‹ Září 2026 ›.
@@ -28,6 +29,22 @@ export function nazevMesice(mesic: string, jazyk: Jazyk): string {
   return fmtDatum(`${y}-${String(m).padStart(2, '0')}-01`, { jazyk, styl: 'mesic' });
 }
 
+/** „2026-12" → „pro 2026" / „Dez. 2026" — když se celý název mezi šipky nevejde. */
+export function nazevMesiceKratce(mesic: string, jazyk: Jazyk): string {
+  const [y, m] = mesic.split('-').map(Number);
+  // Měsíc a rok se skládají ručně: `month: 'short'` spolu s rokem dá v češtině celé „prosinec 2026"
+  // a ve slovenštině „12/2026" (zvyklost ICU), samotný měsíc je ale všude zkratka („pro", „Dez", „gru").
+  const zkratka = new Intl.DateTimeFormat(LOCALE_PRO_JAZYK[jazyk], { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+  return `${zkratka.replace(/\.$/, '')} ${y}`;
+}
+/** „2026-12" → „12/2026" — poslední stupeň pro 320 px vedle dalších tlačítek. */
+export function mesicCislem(mesic: string): string {
+  const [y, m] = mesic.split('-').map(Number);
+  return `${m}/${y}`;
+}
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 /**
  * Přepínač měsíce se šipkami. Pro obrazovky, které ukazují jeden měsíc
  * (Finance, Rozvrh, Uzávěrky, přehled organizace). Hodnota je „RRRR-MM";
@@ -51,6 +68,31 @@ export function MonthNav({ value, onChange, min, max, velikost = 'm', className 
   // Šipka na kraji je `aria-disabled`, ne `disabled`: kdo došel šipkou
   // z klávesnice na poslední měsíc, nesmí o fokus přijít (zakázané tlačítko
   // prohlížeč odfokusuje a Tab pak začíná od začátku stránky).
+  // N17: v Rozvrhu na telefonu stojí vedle přepínače „Filtry" a přepínač pohledu, na název zbylo
+  // 60 px a bylo vidět „Prosinec …" (na 320 px „D…") — rok se člověk nedozvěděl. Název se proto
+  // zkracuje po stupních podle skutečného místa: „Prosinec 2026" → „pro 2026" → „12/2026".
+  // Neviditelné měřítko nese všechny tři podoby; odečítač slyší vždy celý název.
+  const plne = nazevMesice(value, jazyk);
+  const kratce = nazevMesiceKratce(value, jazyk);
+  const cislem = mesicCislem(value);
+  const misto = useRef<HTMLSpanElement>(null);
+  const meritko = useRef<HTMLSpanElement>(null);
+  const [stupen, setStupen] = useState<0 | 1 | 2>(0);
+  useIsoLayoutEffect(() => {
+    const el = misto.current, m = meritko.current;
+    if (!el || !m) return;
+    const zmer = () => {
+      const cs = getComputedStyle(el);
+      const volno = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const [a, b] = [...m.children].map(x => (x as HTMLElement).getBoundingClientRect().width);
+      setStupen(a <= volno + 0.5 ? 0 : b <= volno + 0.5 ? 1 : 2);
+    };
+    zmer();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(zmer);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [plne, kratce]);
   const zamcena = 'aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:active:scale-100';
   return (
     <div role="group" aria-label={t('Měsíc')}
@@ -64,9 +106,12 @@ export function MonthNav({ value, onChange, min, max, velikost = 'm', className 
       </button>
       {/* aria-live: po přepnutí odečítač řekne nový měsíc, jinak by po
           stisku šipky bylo ticho a člověk by nevěděl, kde je. */}
-      <span aria-live="polite"
-        className="px-2 min-w-0 sm:min-w-[9rem] flex-1 text-center text-sm font-semibold cz-sentence text-[#16181A] truncate tabular-nums">
-        {nazevMesice(value, jazyk)}
+      <span ref={misto} aria-live="polite" data-mesic-stupen={stupen} title={stupen ? plne : undefined}
+        className="relative px-2 min-w-0 sm:min-w-[9rem] flex-1 text-center text-sm font-semibold cz-sentence text-[#16181A] whitespace-nowrap overflow-hidden tabular-nums">
+        {stupen === 0 ? plne : <><span className="sr-only">{plne}</span><span aria-hidden>{stupen === 1 ? kratce : cislem}</span></>}
+        <span ref={meritko} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex flex-col items-start whitespace-nowrap">
+          <span>{plne}</span><span>{kratce}</span>
+        </span>
       </span>
       <button type="button" onClick={() => { if (!naKonci) onChange(posunMesic(value, 1)); }}
         aria-disabled={naKonci || undefined}

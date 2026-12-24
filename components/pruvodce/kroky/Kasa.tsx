@@ -1,6 +1,6 @@
 'use client';
 
-import { Chip, Field, Input, Segmented, SwitchRow } from '@/components/ui';
+import { Chip, Field, PoleCisla, Segmented, SwitchRow } from '@/components/ui';
 import { useT } from '@/lib/i18n/client';
 import { currencySymbol } from '@/lib/money';
 import { TRIAL_DAYS } from '@/lib/plan';
@@ -22,11 +22,8 @@ export default function Kasa({ odp, zmen, info, chybaPole }: KrokProps) {
       <Field id="pv-kasa" label={t('Hotovost v kase na začátku')} hint={t('Kolik necháváte v kase na drobné. Uzávěrka pak ukáže rozdíl proti očekávané hotovosti.')}
         error={chybaPole?.pole === 'kasa' ? chybaPole.text : undefined}>
         <div className="flex items-center gap-2">
-          <Input id="pv-kasa" inputMode="numeric" autoComplete="off" enterKeyHint="next" placeholder="2000" className="max-w-[10rem]"
-            value={odp.hotovostVKase ?? ''} onChange={e => {
-              const cisla = e.target.value.replace(/\D/g, '').slice(0, 7);
-              zmen({ hotovostVKase: cisla === '' ? undefined : Number(cisla) });
-            }} />
+          <PoleCisla id="pv-kasa" min={0} max={1000000} enterKeyHint="next" placeholder="2000" className="max-w-[10rem]"
+            value={odp.hotovostVKase ?? ''} onChange={e => zmen({ hotovostVKase: e.target.value === '' ? undefined : Number(e.target.value) })} />
           <span className="text-sm text-black/55">{currencySymbol(mena, format)}</span>
         </div>
       </Field>

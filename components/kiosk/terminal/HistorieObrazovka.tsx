@@ -15,6 +15,7 @@ import type { TerminalSnap, terminalStore } from '@/lib/terminalStore';
 import { QrKod } from './QrKod';
 import { IKONA_METODY } from './terminalUi';
 import { Volba } from './spolecne';
+import { PoslatUctenku, useTisk } from './Tisk';
 
 interface Radek extends Omit<TUcet, 'items'> { itemCount?: number }
 
@@ -67,7 +68,7 @@ export default function HistorieObrazovka({ snap, store, onOtevrenUcet }: { snap
                     <span className="block text-sm text-black/60 truncate">{b.paidAt && <span className="sm:hidden tabular-nums">{fmtCas(b.paidAt, { jazyk })} · </span>}{t('{n} ks', { n: b.itemCount ?? 0 })}{b.waiterName ? ` · ${b.waiterName}` : ''}</span>
                   </span>
                   <span className="hidden min-[900px]:inline-flex items-center gap-1.5 text-black/60"><Icon name={IKONA_METODY[b.method ?? ''] ?? 'swap'} size={16} />{nazevMetody(b.method)}</span>
-                  {b.status === 'void' && <Chip tone="bad" size="sm">{t('Vráceno')}</Chip>}
+                  {b.status === 'void' && <Chip tone="bad" size="sm">{t('Vráceno', undefined, 'ucet')}</Chip>}
                   <span className={`sm:w-24 shrink-0 whitespace-nowrap text-right font-bold tabular-nums ${b.status === 'void' ? 'line-through text-black/45' : ''}`}>{b.total != null ? price(b.total) : ''}</span>
                   <Icon name="chevronRight" size={18} className="shrink-0 text-black/40" />
                 </button>
@@ -94,6 +95,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
   const [duvod, setDuvod] = useState('');
   const [cekam, setCekam] = useState(false);
   const can = snap.stav!.can;
+  const tisk = useTisk(snap, store);
   useEffect(() => {
     setBill(null); setOdkaz(null); setChyba(''); setKrok('detail'); setDuvod('');
     if (!radek) return;
@@ -142,9 +144,10 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
   return (
     <Modal open onClose={onClose} className="terminal-okno" size="lg"
       title={radek.number != null ? t('Účtenka č. {n}', { n: radek.number }) : nazevUctu(radek, t('Rychlý účet'))}
-      subtitle={`${nazevUctu(radek, t('Rychlý účet'))}${vracen ? ` · ${t('Vráceno')}` : ''}`}
+      subtitle={`${nazevUctu(radek, t('Rychlý účet'))}${vracen ? ` · ${t('Vráceno', undefined, 'ucet')}` : ''}`}
       footer={<>
         <Button variant="secondary" size="lg" onClick={onClose}>{t('Zavřít')}</Button>
+        <Button variant="secondary" size="lg" icon="print" loading={tisk.tisknu} disabled={!bill} onClick={() => { if (bill) void tisk.uctenka(bill, odkaz); }}>{t('Vytisknout')}</Button>
         {!vracen && <Button variant="secondary" size="lg" icon="undo" disabled={!can.storno || !bill} onClick={() => setKrok('otevrit')}>{t('Znovu otevřít')}</Button>}
         {!vracen && <Button variant="danger" size="lg" icon="trash" disabled={!can.storno || !bill} onClick={() => setKrok('vratit')}>{t('Vrátit')}</Button>}
       </>}>
@@ -167,6 +170,7 @@ function DetailOkno({ radek, snap, store, onClose, nazevMetody, onZmena, onOtevr
               <div className="flex justify-between items-baseline"><dt className="font-semibold">{t('Celkem')}</dt><dd className="text-2xl font-bold">{price(celkem)}</dd></div>
             </dl>
             {!can.storno && !vracen && <p className="t-meta">{t('Vrátit nebo znovu otevřít účet smí obsluha s oprávněním ke stornu.')}</p>}
+            {odkaz && <PoslatUctenku billUid={bill.uid} store={store} offline={snap.offline} className="pt-2 border-t border-[var(--surface-line)]" />}
           </div>
           {odkaz && (
             <div className="w-44 text-center space-y-1 mx-auto">

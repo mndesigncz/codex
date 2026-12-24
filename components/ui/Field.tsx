@@ -10,15 +10,25 @@ export function Label({ htmlFor, children, className = '' }: { htmlFor?: string;
   return <label htmlFor={htmlFor} className={`field-label ${className}`}>{children}</label>;
 }
 
+/**
+ * Pole uvnitř `Field` může samo ohlásit, proč jeho obsah neplatí (PoleCisla:
+ * „1.250" jde číst jako 1250 i 1,25; minus v poli, kam nepatří). Ukáže se na
+ * místě chyby pod polem, když rodič vlastní `error` nemá. Mimo `Field` si
+ * pole hlášku nakreslí samo.
+ */
+export const HlaskaPoleKontext = React.createContext<((text: string) => void) | null>(null);
+
 export function Field({ id, label, hint, error, children, className = '' }: {
   id?: string; label?: React.ReactNode; hint?: React.ReactNode; error?: React.ReactNode;
   children: React.ReactNode; className?: string;
 }) {
+  const [odPole, setOdPole] = React.useState('');
+  const chyba = error || odPole;
   return (
     <div className={`min-w-0 ${className}`}>
       {label && <Label htmlFor={id}>{label}</Label>}
-      {children}
-      {error ? <p role="alert" className="mt-1.5 text-xs text-[var(--bad-ink)]">{error}</p>
+      <HlaskaPoleKontext.Provider value={setOdPole}>{children}</HlaskaPoleKontext.Provider>
+      {chyba ? <p role="alert" className="mt-1.5 text-xs text-[var(--bad-ink)]" data-chyba-pole={error ? undefined : ''}>{chyba}</p>
         : hint ? <p className="mt-1.5 text-xs text-black/50">{hint}</p> : null}
     </div>
   );

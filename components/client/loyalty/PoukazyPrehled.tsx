@@ -10,7 +10,7 @@
 // Čísla počítá server (lib/poukazyPrehledDb.ts); tady se jen ukazují. Komponenta správy: texty česky natvrdo.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, Skeleton, StatRow, Stat, SwitchRow } from '../../ui';
+import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, Skeleton, StatRow, Stat, SwitchRow, PoleCisla } from '../../ui';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { apiMessage, okJson } from '@/lib/api';
 import { czCount, type CzNoun } from '@/lib/czech';
@@ -143,10 +143,10 @@ function Limity({ limity, toast, onUlozeno }: { limity: LimityUplatneni; toast: 
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field id="pk-min" label={`Nejmenší uplatnění (${symbol})`} hint="Prázdné = bez limitu">
-          <Input id="pk-min" type="number" inputMode="numeric" min={0} step={1} value={min} onChange={e => setMin(e.target.value)} placeholder="Bez limitu" />
+          <PoleCisla id="pk-min" min={0} step={1} value={min} onChange={e => setMin(e.target.value)} placeholder="Bez limitu" />
         </Field>
         <Field id="pk-max" label={`Největší uplatnění najednou (${symbol})`} hint="Prázdné = bez limitu">
-          <Input id="pk-max" type="number" inputMode="numeric" min={0} step={1} value={max} onChange={e => setMax(e.target.value)} placeholder="Bez limitu" />
+          <PoleCisla id="pk-max" min={0} step={1} value={max} onChange={e => setMax(e.target.value)} placeholder="Bez limitu" />
         </Field>
       </div>
       {err && <p role="alert" className="note note-danger">{err}</p>}

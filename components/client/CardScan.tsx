@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../Icons';
-import { Button, Chip, Input, ListRow, Segmented, Well } from '../ui';
+import { Button, Chip, Input, ListRow, Segmented, Well, PoleCisla } from '../ui';
 import { useOpravneni } from '../role/useOpravneni';
 import { formatujPriPsani, overKod, STAV_POPISEK, type StavPoukazu } from '@/lib/poukazy';
 import { useMoney, useSymbol } from '../CurrencyProvider';
@@ -223,7 +223,7 @@ export default function CardScan({ onToast, onChange, seznamParovani = true, onP
               {hit.stampedToday ? t('Dnes razítko už má') : t('Razítko za návštěvu')}
             </Button>
             <form onSubmit={e => { e.preventDefault(); act('points'); }} className="rada rada-pruzna rada-m">
-              <Input aria-label={t('Útrata v {mena}', { mena: symbol })} type="number" inputMode="numeric" min={0} step={1} value={amount} onChange={e => setAmount(e.target.value)} placeholder={t('Útrata {mena}', { mena: symbol })} className="text-center min-w-0" />
+              <PoleCisla aria-label={t('Útrata v {mena}', { mena: symbol })} min={0} step={1} value={amount} onChange={e => setAmount(e.target.value)} placeholder={t('Útrata {mena}', { mena: symbol })} className="text-center min-w-0" />
               <Button type="submit" variant="secondary" loading={busy === 'points'} disabled={!(hit.rules?.pointsPer100 || hit.campaigns?.some((cp: any) => cp.ruleType === 'min_value')) || !amount}>{t('Body')}</Button>
             </form>
           </div>
@@ -235,7 +235,7 @@ export default function CardScan({ onToast, onChange, seznamParovani = true, onP
               <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="sc-pred" className="field-label">Z toho zaplaceno kreditem nebo poukazem ({symbol})</label>
-                  <Input id="sc-pred" type="number" inputMode="numeric" min={0} step={1} value={predplaceno} onChange={e => setPredplaceno(e.target.value)} placeholder="0" />
+                  <PoleCisla id="sc-pred" min={0} step={1} value={predplaceno} onChange={e => setPredplaceno(e.target.value)} placeholder="0" />
                   <p className="t-meta mt-1">{hit.rules?.bodyPravidla?.excludePrepaid === false ? t('Podnik počítá body z celého účtu, i z části zaplacené poukazem.') : t('Z téhle části se body a cashback nepočítají.')}</p>
                 </div>
                 <div>
@@ -271,7 +271,7 @@ export default function CardScan({ onToast, onChange, seznamParovani = true, onP
           <StornoRazitek posledni={hit.posledniAkce ?? null} busy={busy === 'undo'} onStorno={() => act('undo')} />
           {hit.credit > 0 && (
             <form onSubmit={e => { e.preventDefault(); act('credit'); }} className="flex gap-2 items-center">
-              <Input aria-label="Kolik kreditu uplatnit" type="number" inputMode="numeric" min={1} max={hit.credit} value={amount} onChange={e => setAmount(e.target.value)} placeholder={`Max ${hit.credit}`} className="!w-32 text-center" />
+              <PoleCisla aria-label="Kolik kreditu uplatnit" min={1} max={hit.credit} value={amount} onChange={e => setAmount(e.target.value)} placeholder={`Max ${hit.credit}`} className="!w-32 text-center" />
               <Button type="submit" variant="secondary" icon="card" loading={busy === 'credit'} disabled={!amount}>Uplatnit kredit</Button>
             </form>
           )}
@@ -434,13 +434,13 @@ function PoukazKasa({ onToast, onChange, nativni, canScan }: { onToast: (m: stri
             <form onSubmit={e => { e.preventDefault(); if (castkaOk) void uplatni(cislo); }} className="sloupec sloupec-2">
               {potrebaUcet && (
                 <div>
-                  <Input aria-label={`Výše účtu v ${symbol}`} type="number" inputMode="numeric" min={0} step={1} value={ucet} onChange={e => { setUcet(e.target.value); ref.current = null; setErr(''); }}
+                  <PoleCisla aria-label={`Výše účtu v ${symbol}`} min={0} step={1} value={ucet} onChange={e => { setUcet(e.target.value); ref.current = null; setErr(''); }}
                     placeholder={`Účet alespoň ${minUtrata}`} className="text-center" />
                   <p className="t-meta mt-1">Poukaz jde uplatnit u účtu od {money(minUtrata)}. Zadej výši účtu.</p>
                 </div>
               )}
               <div className="rada rada-pruzna rada-m">
-                <Input aria-label={t('Částka k uplatnění v {mena}', { mena: symbol })} type="number" inputMode="numeric" min={1} max={p.balance} step={1} value={castka}
+                <PoleCisla aria-label={t('Částka k uplatnění v {mena}', { mena: symbol })} min={1} max={p.balance} step={1} value={castka}
                   onChange={e => { setCastka(e.target.value); ref.current = null; }} placeholder={`Max ${p.balance}`} className="text-center min-w-0" />
                 <Button type="submit" variant="primary" icon="check" loading={busy === 'uplatnit'} disabled={!castkaOk}>{t('Uplatnit')}</Button>
               </div>

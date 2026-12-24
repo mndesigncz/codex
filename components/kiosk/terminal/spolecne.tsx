@@ -74,3 +74,63 @@ export function Volba({ vybrano, onClick, children, className = '', ...rest }: {
     </button>
   );
 }
+
+/**
+ * Krátká nabídka nad spodní lištou: co se právě stalo a jedna akce k tomu („Vrátit zpět“, „Vytisknout bon“).
+ * Sama po chvíli zmizí; křížkem jde zavřít hned. Není to potvrzení — práce pokračuje, i když si jí nikdo nevšimne.
+ */
+export function KratkaNabidka({ icon, text, akce, akceIcon, onAkce, onZavrit, zavritLabel, cekam }: {
+  icon: string; text: React.ReactNode; akce: string; akceIcon?: string; onAkce: () => void; onZavrit: () => void; zavritLabel: string; cekam?: boolean;
+}) {
+  return (
+    <div role="status" data-kratka-nabidka className="rounded-[var(--r-lg)] bg-[var(--surface)] border border-[var(--surface-line)] shadow-[shadow:var(--shadow-card)] pl-4 max-[359px]:pl-3 pr-1.5 py-1.5 flex items-center gap-2">
+      <Icon name={icon} size={18} className="shrink-0 text-black/60 max-[359px]:hidden" />
+      <span className="flex-1 min-w-0 font-semibold leading-tight text-pretty line-clamp-2 max-[359px]:text-[14px]">{text}</span>
+      <button type="button" onClick={onAkce} disabled={cekam}
+        className="h-11 shrink-0 rounded-full bg-[#16181A] text-white px-4 max-[359px]:px-3 inline-flex items-center gap-2 max-[359px]:gap-1.5 font-semibold whitespace-nowrap transition active:scale-[0.97] disabled:opacity-50">
+        {akceIcon && <Icon name={akceIcon} size={17} className="shrink-0" />}{akce}
+      </button>
+      <button type="button" onClick={onZavrit} aria-label={zavritLabel} className="h-11 w-11 shrink-0 rounded-full grid place-items-center text-black/60 hover:bg-black/[0.05]"><Icon name="close" size={18} /></button>
+    </div>
+  );
+}
+
+/**
+ * N53: okno se po potvrzení zavře hned a druhé klepnutí z dvojitého klepnutí by propadlo na tlačítko pod ním
+ * (Předúčet, dlaždice stolu, na telefonu Zaplatit).
+ *
+ * Kolo 4: dřív plocha Terminálu 450 ms nebrala ŽÁDNÉ klepnutí — rychlá obsluha tak ztrácela první klepnutí
+ * po zavření okna, i když mířila jinam. Teď se pohltí jen to jedno klepnutí, které k zavření patří: další
+ * klepnutí prstem do `ms` na stejné místo (do 48 px od tlačítka, které okno zavřelo). Klepnutí jinam, klávesnice
+ * a všechno po lhůtě projde. Okna (portály) dotčená nejsou.
+ */
+let posledniDotyk: { x: number; y: number; t: number } | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerup', e => { posledniDotyk = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+}
+export const DOSAH_DVOJKLEPNUTI = 48;
+/** Patří klepnutí `k` k dvojitému klepnutí, které zavřelo okno v bodě `zdroj`? (čistá funkce pro testy) */
+export function jeDruheKlepnuti(zdroj: { x: number; y: number } | null, k: { x: number; y: number; detail: number }, uplynulo: number, ms = 450): boolean {
+  if (!zdroj || uplynulo > ms) return false;
+  // detail 0 = klávesnice nebo program, ne prst.
+  if (k.detail === 0) return false;
+  return Math.hypot(k.x - zdroj.x, k.y - zdroj.y) <= DOSAH_DVOJKLEPNUTI;
+}
+export function ztlumKlepnuti(ms = 450): void {
+  if (typeof document === 'undefined') return;
+  const ted = performance.now();
+  // Okno zavřela klávesnice (žádný čerstvý dotyk): není co pohlcovat.
+  const zdroj = posledniDotyk && ted - posledniDotyk.t < 1000 ? posledniDotyk : null;
+  if (!zdroj) return;
+  let casovac = 0;
+  const pohlt = (e: MouseEvent) => {
+    document.removeEventListener('click', pohlt, true);
+    window.clearTimeout(casovac);
+    if ((e.target as Element | null)?.closest?.('[role="dialog"]')) return;
+    if (!jeDruheKlepnuti(zdroj, { x: e.clientX, y: e.clientY, detail: e.detail }, performance.now() - ted, ms)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('click', pohlt, true);
+  casovac = window.setTimeout(() => document.removeEventListener('click', pohlt, true), ms);
+}

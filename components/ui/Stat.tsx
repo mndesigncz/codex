@@ -61,8 +61,11 @@ function useSrovnaniCisel(ref: React.RefObject<HTMLDivElement | null>, zavislost
   }, zavislosti);
 }
 
-export function Stat({ label, value, unit, note, icon, tone = 'muted', className = '' }: {
+export function Stat({ label, value, unit, note, noteCela = false, icon, tone = 'muted', className = '' }: {
   label: React.ReactNode; value: React.ReactNode; unit?: React.ReactNode; note?: React.ReactNode;
+  /** Poznámka, která číslo VYSVĚTLUJE (z čeho se skládá), se nezkracuje, ale láme (N70): uříznuté
+   *  „vč. příplatků 3 484 Kč · …" nechalo rozdíl dvou čísel na stránce bez důvodu. */
+  noteCela?: boolean;
   icon?: string; tone?: 'ok' | 'wait' | 'bad' | 'info' | 'muted'; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ export function Stat({ label, value, unit, note, icon, tone = 'muted', className
       <p className="stat-hodnota mt-1 leading-none font-bold tracking-tight tabular-nums text-[#16181A]">
         {value}{unit && <span className="stat-jednotka ml-1 font-medium text-black/45">{unit}</span>}
       </p>
-      {note && <p className="mt-1 text-[13px] text-black/50 truncate">{note}</p>}
+      {note && <p className={`mt-1 text-[13px] text-black/50 ${noteCela ? 'leading-snug text-pretty break-words' : 'truncate'}`}>{note}</p>}
     </div>
   );
 }

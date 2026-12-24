@@ -131,36 +131,45 @@ function Dlazdice({ s, now, price, minuty, onStul }: { s: StavStolu; now: number
   const min = minutOd(s.od, now);
   const dlouho = obsazeny && min >= DLOUHO_SEDI_MIN;
   const stav: 'volny' | 'otevreny' | 'odeslat' | 'platit' = !obsazeny ? 'volny' : s.chcePlatit ? 'platit' : s.kOdeslani > 0 ? 'odeslat' : 'otevreny';
+  // Kolo 2 štafety (vzhled 6): všechny dlaždice mají STEJNOU výšku a tři řádky (jméno + stav, částka, čas
+  // + obsluha) — stavový čip dřív přidával čtvrtý řádek a mřížka se rozjížděla. Méně linek: volný stůl je
+  // tichá jamka bez čárkovaného rámu, obsazený bílá karta se stínem bez silné černé linky; stav nese výplň
+  // (jantarová = čeká na odeslání, limetka = chce platit) a malý odznak vpravo nahoře.
   const plocha = {
-    volny: 'bg-transparent border-2 border-dashed border-[#7B817E]',
-    otevreny: 'bg-[var(--surface)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]',
-    odeslat: 'bg-[var(--wait-bg)] border-[3px] border-[var(--wait-ink)] shadow-[shadow:var(--shadow-card)]',
-    platit: 'bg-[var(--lime)] border-2 border-[#16181A] shadow-[shadow:var(--shadow-card)]',
+    volny: 'well',
+    otevreny: 'bg-[var(--surface)] border border-[var(--surface-line)] shadow-[shadow:var(--shadow-card)]',
+    odeslat: 'bg-[var(--wait-bg)] border border-[var(--wait-ink)]/40 shadow-[shadow:var(--shadow-card)]',
+    // N42: limetka má vždy inkoustový text — v tmavém motivu by zděděná světlá barva na limetce nebyla čitelná.
+    platit: 'bg-[var(--lime)] on-accent shadow-[shadow:var(--shadow-card)]',
   }[stav];
-  const tlumeny = stav === 'platit' ? 'text-black/80' : stav === 'odeslat' ? 'text-[var(--wait-ink)]' : 'text-black/65';
-  const chipTrida = stav === 'platit' ? 'bg-[#16181A] text-[var(--lime)]' : 'chip-wait';
+  const tlumeny = stav === 'platit' ? 'on-accent' : stav === 'odeslat' ? 'text-[var(--wait-ink)]' : 'text-black/65';
   return (
     <button type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
-      className={`w-full min-h-[116px] rounded-[var(--r-lg)] px-3 py-2.5 text-left flex flex-col gap-1 transition active:scale-[0.97] ${plocha}`}>
-      <span className={`text-[24px] leading-tight font-bold tracking-tight truncate ${obsazeny ? '' : 'text-black/70'}`}>{s.stul.name}</span>
+      className={`w-full h-[116px] rounded-[var(--r-lg)] px-3.5 py-3 text-left flex flex-col transition active:scale-[0.97] ${plocha}`}>
+      <span className="flex items-start justify-between gap-2">
+        <span className={`min-w-0 text-[24px] leading-tight font-bold tracking-tight truncate ${obsazeny ? '' : 'text-black/70'}`}>{s.stul.name}</span>
+        {stav === 'odeslat' && (
+          <span aria-hidden className="shrink-0 h-7 px-2 rounded-full bg-[var(--surface)] text-[var(--wait-ink)] text-sm font-bold tabular-nums inline-flex items-center gap-1">
+            <Icon name="send" size={14} />{s.kOdeslani}
+          </span>
+        )}
+        {stav === 'platit' && (
+          <span aria-hidden className="shrink-0 h-7 w-7 rounded-full bg-[#16181A] text-[var(--lime)] grid place-items-center"><Icon name="receipt" size={14} /></span>
+        )}
+      </span>
       {obsazeny ? (
         <>
-          <span className="text-[22px] leading-tight font-bold tabular-nums tracking-tight whitespace-nowrap">{price(s.total)}</span>
-          <span className="flex items-center justify-between gap-2">
+          <span className="mt-0.5 text-[22px] leading-tight font-bold tabular-nums tracking-tight whitespace-nowrap">{price(s.total)}</span>
+          <span className="mt-auto flex items-center justify-between gap-2">
             <span className={`text-sm tabular-nums inline-flex items-center gap-1 whitespace-nowrap ${tlumeny} ${dlouho ? 'font-bold' : ''}`}>
               <Icon name="clock" size={14} />{hodinMinut(min)}
               {s.hoste != null && s.hoste > 0 && <><Icon name="users" size={14} className="ml-1.5" />{s.hoste}</>}
             </span>
-            {s.obsluha && <span aria-hidden className="h-7 w-7 shrink-0 max-[359px]:hidden rounded-full bg-white border border-[#16181A]/40 text-[#16181A] text-sm font-bold grid place-items-center">{inicialy(s.obsluha)}</span>}
+            {s.obsluha && <span aria-hidden className={`shrink-0 max-[359px]:hidden text-sm font-bold ${tlumeny}`}>{inicialy(s.obsluha)}</span>}
           </span>
-          {(stav === 'platit' || stav === 'odeslat') && (
-            <span aria-hidden className={`chip !text-sm !py-0.5 self-start gap-1 max-w-full max-[359px]:!px-2 max-[359px]:!text-[13px] max-[359px]:[&>svg]:hidden ${chipTrida}`}>
-              <Icon name={stav === 'platit' ? 'receipt' : 'send'} size={14} />{stav === 'platit' ? t('Chce platit') : t('Neodesláno: {n}', { n: s.kOdeslani })}
-            </span>
-          )}
         </>
       ) : (
-        <span className="text-[15px] tabular-nums text-black/65">{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.stul.seats })}</span>
+        <span className="mt-auto text-[15px] tabular-nums text-black/65">{t('{n, plural, one {# místo} few {# místa} other {# míst}}', { n: s.stul.seats })}</span>
       )}
     </button>
   );

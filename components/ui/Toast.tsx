@@ -93,6 +93,34 @@ export function Toast({ message, onClose, tone = 'ok', ms, action, id }: {
     return () => { clearTimeout(t); zbyva.current = Math.max(0, zbyva.current - (Date.now() - start)); };
   }, [identita, doba, pozastaveno]);
 
+  // N24: otevřené okno má na telefonu patičku s tlačítky u spodní hrany a toast (vrstva nad oknem)
+  // přes ni ležel — tři vteřiny nešlo ťuknout na „Hotovo" pod ním. Dokud je toast vidět, drží se
+  // nad patičkou nejvyššího otevřeného okna. Měří se z DOM (`.okno-paticka` kreslí Modal i ručně
+  // psaná okna), takže to platí pro všechna okna, ne jen pro to, kde se to našlo.
+  const [nadPatickou, setNadPatickou] = useState<number | null>(null);
+  useEffect(() => {
+    if (identita === null) { setNadPatickou(null); return; }
+    const zmer = () => {
+      if (window.innerWidth >= 768) { setNadPatickou(null); return; }
+      const paticky = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] .okno-paticka')).filter(e => e.offsetParent !== null);
+      const p = paticky[paticky.length - 1];
+      const okno = p?.closest<HTMLElement>('[role="dialog"]');
+      if (!p || !okno) { setNadPatickou(null); return; }
+      const r = p.getBoundingClientRect();
+      // Jen patička, která opravdu sedí u spodní hrany (list zdola); okno uprostřed toast nekryje.
+      if (r.bottom <= window.innerHeight - 120) { setNadPatickou(null); return; }
+      // Nejlíp nad celý list (na ztmavené pozadí, kde nic ke zmáčknutí není). Když list sahá skoro
+      // ke stropu, aspoň nad patičku — hlavní tlačítka zůstanou volná.
+      const vrch = okno.getBoundingClientRect().top;
+      const odSpodu = Math.round(window.innerHeight - (vrch >= 64 ? vrch : r.top) + 8);
+      setNadPatickou(odSpodu > 0 ? odSpodu : null);
+    };
+    zmer();
+    const tik = setInterval(zmer, 300);
+    window.addEventListener('resize', zmer);
+    return () => { clearInterval(tik); window.removeEventListener('resize', zmer); };
+  }, [identita]);
+
   // Zmizelý toast nesmí nechat viset „pod ukazatelem": další by pak stál.
   useEffect(() => { if (identita === null) { setPodUkazatelem(false); setSFokusem(false); odkud.current = null; } }, [identita]);
 
@@ -114,7 +142,9 @@ export function Toast({ message, onClose, tone = 'ok', ms, action, id }: {
   // posunul všechno pod ním o mezeru.
   if (!message) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 toast-misto z-[80] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 toast-misto z-[80] flex justify-center px-4"
+      data-toast-nad-patickou={nadPatickou != null ? '' : undefined}
+      style={nadPatickou != null ? { bottom: `max(${nadPatickou}px, var(--lista-vyska, 0px), var(--dok-vyska, 0px))` } : undefined}>
       <div
         ref={pilulka}
         role="status"

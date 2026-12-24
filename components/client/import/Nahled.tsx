@@ -2,7 +2,7 @@
 
 // Krok 3: co se importuje (souhrn z prevedRadky), co se přeskočí, dotaz na server (nic se nezapisuje) a volby.
 
-import { Button, Chip, ErrorState, Field, Input, Select, Skeleton, Stat, StatRow, SwitchRow, Well } from '../../ui';
+import { Button, Chip, ErrorState, Field, Input, Select, Skeleton, Stat, StatRow, SwitchRow, Well, PoleCisla } from '../../ui';
 import { Icon } from '../../Icons';
 import { useSymbol } from '../../CurrencyProvider';
 import type { ChybaRadku, VysledekRozboru } from '@/lib/importKarticka';
@@ -159,7 +159,7 @@ export default function Nahled({
         {volby.kampan === 'nova' && (
           <Well className="grid gap-3 sm:grid-cols-2">
             <Field id="import-nova-pocet" label="Razítek na kartě" hint="1 až 50.">
-              <Input className="min-h-11" id="import-nova-pocet" type="number" inputMode="numeric" min={1} max={50} value={volby.novaPocet}
+              <PoleCisla className="min-h-11" id="import-nova-pocet" min={1} max={50} value={volby.novaPocet}
                 onChange={e => nastav({ novaPocet: e.target.value })} />
             </Field>
             <Field id="import-nova-odmena" label="Odměna za plnou kartu" hint="Např. káva zdarma.">

@@ -583,7 +583,7 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-4" data-ucet-pole="">
                 <div>
                   <label htmlFor="nast-jmeno" className={labelClass}>{t('Jméno')}</label>
                   <input id="nast-jmeno" value={name} autoComplete="name" onChange={e => setName(e.target.value)} className={inputClass} />
@@ -603,7 +603,8 @@ export default function Settings({ user, initialTab, tabNonce, vOkne = false }: 
                   <input id="nast-pozice" value={jobTitle} autoComplete="organization-title" onChange={e => setJobTitle(e.target.value)} placeholder={t('Barista')} className={inputClass} />
                 </div>
                 {!isEmployer && (
-                  <div className="sm:col-span-2">
+                  // `col-span-full`, ne `col-span-2`: v jednosloupcové mřížce by „2" vynutilo druhý sloupec o šířce zbytku (66 px, N15).
+                  <div className="col-span-full">
                     <label htmlFor="nast-preference" className={labelClass}>{t('Preference směn')}</label>
                     <select id="nast-preference" value={shiftPreference} onChange={e => setShiftPreference(e.target.value)}
                       className={inputClass + ' appearance-none'}>

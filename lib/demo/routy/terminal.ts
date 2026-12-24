@@ -13,6 +13,8 @@ import { sestavSpayd, ibanZVstupu } from '@/lib/spayd';
 import { pragueToday } from '@/lib/pragueTime';
 import { souhrnTerminalu } from '@/lib/uzaverkaTerminal';
 import type { DaySummary } from '@/lib/storyous';
+import { SIRKY_TISKU, sirkaTisku, type SirkaTisku } from '@/lib/terminalTisk';
+import { emailHosta, maskujEmail, LIMIT_NA_UCET } from '@/lib/terminalEmail';
 
 const DEMO_IBAN = 'CZ6508000000192000145399';
 
@@ -165,6 +167,8 @@ const stanicePolozky = (menuItemId: number) => {
 const sekceStanic = () => KATALOG.sections.map(s => ({ id: s.id, title: s.title, boardId: 1, stationId: SEKCE_STANICE[s.id] ?? null, effectiveStationId: (STANICE.find(x => x.id === SEKCE_STANICE[s.id] && x.active) ?? vychoziStanice(s.title)).id }));
 let dalsiBon = 4;
 const BONY: DBon[] = [];
+/** Kolikrát se která účtenka v ukázce „poslala“ e-mailem (limit jako na serveru). */
+const ODESLANE_MAILY = new Map<number, number>();
 const bonPolozky = (id: number) => { for (let i = BONY.length - 1; i >= 0; i--) if (BONY[i].itemIds.includes(id)) return BONY[i]; return null; };
 const tvarBonu = (b: DBon) => {
   const u = UCTY.find(x => x.id === b.billId);
@@ -175,6 +179,19 @@ const tvarBonu = (b: DBon) => {
     sentAt: b.sentAt, doneAt: b.doneAt, doneBy: b.doneAt ? 'Anna Nováková' : null, cancelled: items.length > 0 && items.every(i => i.status === 'void'),
     items: items.map(i => ({ id: i.id, itemId: i.id, name: i.name, qty: i.qty, modifiers: i.modifiers, note: i.note, voided: i.status === 'void' })),
   };
+};
+/** Odešle neodeslané položky daných chodů na stanice: bon na stanici a chod (sdílí „Odeslat“ i platba, N18). */
+const odesliPolozky = (u: DUcet, chody: string[]): { bons: DBon[]; sent: number } => {
+  const kOdeslani = u.items.filter(i => i.status === 'active' && !i.sentAt && chody.includes(i.course ?? '1'));
+  const bons: DBon[] = [];
+  for (const i of kOdeslani) {
+    i.sentAt = new Date().toISOString();
+    const sid = stanicePolozky(i.menuItemId).id; const chod = i.course ?? '1';
+    let b = bons.find(x => x.stationId === sid && x.course === chod);
+    if (!b) { b = { id: dalsiBon++, billId: u.id, stationId: sid, course: chod, sentAt: i.sentAt, doneAt: null, itemIds: [] }; bons.push(b); BONY.push(b); }
+    b.itemIds.push(i.id);
+  }
+  return { bons, sent: kOdeslani.length };
 };
 const tvarPolozky = (p: DPolozka) => ({ ...p, course: p.course ?? null, bon: (() => { const b = p.sentAt ? bonPolozky(p.id) : null; return b ? { id: b.id, stationId: b.stationId, stationName: STANICE.find(s => s.id === b.stationId)?.name ?? null, done: b.doneAt != null } : null; })(), lineAmount: p.lineAmount ?? null, partNo: p.partNo ?? null, partCount: p.partCount ?? null, lineTotal: radekCelkem({ unitPrice: p.unitPrice, qty: p.qty, modifiers: p.modifiers, discountPct: p.discountPct, status: p.status, lineAmount: p.lineAmount }) });
 const souhrn = (u: DUcet) => souhrnUctu({
@@ -266,6 +283,8 @@ function den() {
 const SETTINGS = { posMode: 'terminal', zdroj: 'terminal' as 'terminal' | 'partner' | 'none', partnerConnected: false, payIban: DEMO_IBAN as string | null, payAccountName: 'U Lípy (ukázka)' as string | null, vatPayer: false, cashRounding: 'nearest',
   receiptFooter: 'Děkujeme za návštěvu' as string | null, eetEnabled: false, eetProvozovna: null as string | null, eetPokladna: null as string | null, terminalBoardId: null as number | null,
   effectiveBoard: { id: 1, name: 'Menu', currency: 'CZK' }, ico: null as string | null, dic: null as string | null,
+  // Tisk (kolo štafety 3): v ukázce je nabídka tisku bonu po odeslání zapnutá, ať jde vyzkoušet.
+  receiptWidth: '80' as SirkaTisku, bonPrint: true,
   payMethods: normalizujMetody([{ key: 'cash' }, { key: 'qr' }, { key: 'voucher', label: 'Stravenky', enabled: true }, { key: 'transfer', label: 'Převodem', enabled: true }, { key: 'other', label: 'Jiné', enabled: true }]) as PlatebniMetoda[] };
 
 /** Plátce DPH podle nastavení Terminálu v ukázce (editor menu podle toho nabízí sazbu). */
@@ -393,9 +412,15 @@ export const terminal: Obsluha = (p, k) => {
     const u = UCTY.find(x => x.token === cesta.slice('/api/u/'.length));
     if (!u) return chyba('Účtenka nenalezena.', 404);
     const b = tvar(u);
-    return ok({ receipt: { podnik: { nazev: 'U Lípy (ukázka)', ico: null, dic: null, adresa: null }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
-      polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
-      mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void' } });
+    const nazvy = new Map<string, string>(SETTINGS.payMethods.map(m => [m.key, m.label]));
+    return ok({ receipt: { podnik: { nazev: 'U Lípy (ukázka)', ico: SETTINGS.ico, dic: SETTINGS.dic, adresa: 'Lipová 12, Olomouc' }, cislo: b.number, zaplaceno: b.paidAt, mena: 'CZK', metoda: b.method,
+      polozky: b.items.filter(i => i.status === 'active').map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal,
+        slevaPct: i.discountPct != null && i.discountPct > 0 ? i.discountPct : null, dil: i.partCount ? `1/${i.partCount}` : null })),
+      mezisoucet: b.summary.mezisoucet, sleva: b.summary.sleva, zaokrouhleni: b.rounding, spropitne: b.tip, celkem: b.total ?? b.summary.total, dph: b.summary.dph ?? null, paticka: SETTINGS.receiptFooter, vracena: u.status === 'void',
+      platby: Object.entries(b.payments ?? {}).filter(([, v]) => Number(v) > 0).map(([klic, v]) => ({ klic, nazev: nazvy.get(klic) ?? null, castka: Number(v) })),
+      prijato: b.tendered, vraceno: b.change, stul: b.tableName,
+      eet: u.status === 'paid' && demoEetRozhodnuti().aktivni ? { pok: 'DEMO-0000-0000-ff', test: true, provozovna: SETTINGS.eetProvozovna, pokladna: SETTINGS.eetPokladna } : null,
+      pasmo: 'Europe/Prague', tisk: { sirka: SETTINGS.receiptWidth } } });
   }
   if (!cesta.startsWith('/api/terminal')) return undefined;
   const r = cesta.slice('/api/terminal'.length);
@@ -410,6 +435,7 @@ export const terminal: Obsluha = (p, k) => {
       stations: STANICE.filter(s => s.active).map(s => ({ id: s.id, name: s.name, kind: s.kind })),
       eet: SETTINGS.eetEnabled ? { pending: 0, oldestHours: null, alarm: 'ok', hoursLeft: null, lastError: null, failing: 0, certificate: demoCertifikatNahran() ? 'ok' : 'missing', environment: 'playground', ...demoEetRozhodnuti() } : null,
       settings: { teamName: 'U Lípy (ukázka)', currency: 'CZK', vatPayer: false, cashRounding: 'nearest', qrReady: true, receiptFooter: SETTINGS.receiptFooter,
+        receiptWidth: SETTINGS.receiptWidth, bonPrint: SETTINGS.bonPrint, timeZone: 'Europe/Prague',
         payMethods: SETTINGS.payMethods.filter(m => m.enabled).map(m => ({ key: m.key, label: m.label })) },
       can: { sell: true, storno: true, discount: true, move: true, cash: true, settings: true, prices: true, soldOut: true, editMenu: true, station: true, floorplan: true },
     });
@@ -592,9 +618,11 @@ export const terminal: Obsluha = (p, k) => {
     const d = den();
     const m = rozpisMetod(d.qr, d.methods);
     const vratene = UCTY.filter(u => u.status === 'void' && u.paidAt && u.number != null && (!zPo || String(u.paidAt) > zPo));
+    // D9: `den()` vrácený účet do tržby nepočítá (bere jen zaplacené), takže se tu už neodečítá.
+    // Dřív se odečetl podruhé a po vratce 138 Kč klesla Tržba o 276 Kč, Hotově jen o 138.
     const vratkaKc = naKoruny(vratene.reduce((a, u) => a + naHalere(u.total ?? 0), 0));
     return {
-      day: d.day, from: zPo, to: new Date().toISOString(), bills: d.bills, total: naKoruny(naHalere(d.total) - naHalere(vratkaKc)), average: d.bills ? naKoruny(Math.round((naHalere(d.total) - naHalere(vratkaKc)) / d.bills)) : 0,
+      day: d.day, from: zPo, to: new Date().toISOString(), bills: d.bills, total: d.total, average: d.bills ? naKoruny(Math.round(naHalere(d.total) / d.bills)) : 0,
       cash: d.cash, nonCash: d.qr, methods: m, tips: d.tips, tipsCash: Math.round(d.tips * 0.6 * 100) / 100, tipsNonCash: Math.round(d.tips * 0.4 * 100) / 100,
       discounts: d.discounts, rounding: d.rounding, refunds: { count: vratene.length, total: vratkaKc },
       voids: { items: { count: zPo ? 0 : 3, total: zPo ? 0 : 165 }, bills: zPo ? 0 : 1 }, moves: { in: d.cashIn, out: d.cashOut }, expectedCash: d.expectedCash, open: { count: d.openBills, total: d.openTotal },
@@ -654,6 +682,11 @@ export const terminal: Obsluha = (p, k) => {
         if (!['nearest', 'up', 'down', 'none'].includes(t.cashRounding)) return chyba('Neznámé zaokrouhlování.');
         SETTINGS.cashRounding = t.cashRounding;
       }
+      if ('receiptWidth' in t) {
+        if (!(SIRKY_TISKU as readonly string[]).includes(String(t.receiptWidth))) return chyba('Neznámá šířka papíru.');
+        SETTINGS.receiptWidth = sirkaTisku(t.receiptWidth);
+      }
+      if ('bonPrint' in t) SETTINGS.bonPrint = t.bonPrint === true;
       if ('terminalBoardId' in t) SETTINGS.terminalBoardId = t.terminalBoardId == null || t.terminalBoardId === '' ? null : Number(t.terminalBoardId);
       if ('payMethods' in t) {
         if (!Array.isArray(t.payMethods)) return chyba('Způsoby platby musí být seznam.');
@@ -761,6 +794,17 @@ export const terminal: Obsluha = (p, k) => {
     if (!u) return chyba('Účet nenalezen.', 404);
     const akce = m[2], dalsi = m[3];
     if (!akce && metoda === 'GET') return ok({ bill: tvar(u), receiptUrl: u.token && u.status !== 'open' ? `/u/${u.token}` : null });
+    // Účtenka e-mailem: ukázka nic neposílá (příznak `demo`), ale ověří adresu a hlídá limit tří odeslání na účtenku jako server.
+    if (akce === 'email' && metoda === 'POST') {
+      const komu = emailHosta(p.telo?.email);
+      if (!komu) return chyba('Zadej platnou e-mailovou adresu.');
+      if (u.status === 'open' || !u.token) return chyba('Účtenku jde poslat až po zaplacení účtu.', 409);
+      const n = (ODESLANE_MAILY.get(u.id) ?? 0) + 1;
+      if (n > LIMIT_NA_UCET.max) return chyba('Tahle účtenka se dnes už poslala třikrát. Ukaž hostovi QR kód účtenky.', 429, { code: 'limit' });
+      ODESLANE_MAILY.set(u.id, n);
+      k.hlas('terminal-uctenka-email', { ucet: u.id });
+      return ok({ sent: true, to: maskujEmail(komu), demo: true });
+    }
     if (!akce && metoda === 'PATCH') {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const t = p.telo ?? {};
@@ -806,6 +850,9 @@ export const terminal: Obsluha = (p, k) => {
         // Jako server: odebrání nezaplacené položky stačí prodávat, důvod je volitelný.
         const reason = String(p.q.get('reason') ?? p.telo?.reason ?? '').trim() || 'Odebráno obsluhou';
         it.status = 'void'; it.voidReason = reason;
+      } else if (metoda === 'PATCH' && p.telo?.void === false) {
+        // „Vrátit zpět“ po odebrání (jako server): položka je zase na účtu.
+        it.status = 'active'; it.voidReason = null;
       } else if (metoda === 'PATCH') {
         if (zadaSchvaleni(p.telo ?? {}, 'sleva', p.telo?.discountPct)) return schvaleniChyba('sleva');
         if (p.telo?.qty !== undefined) {
@@ -856,17 +903,9 @@ export const terminal: Obsluha = (p, k) => {
       if (u.status !== 'open') return chyba('Účet už není otevřený.', 409);
       const ch = chodyKOdeslani(p.telo?.course);
       if (!ch.ok) return chyba(ch.error);
-      const k_odeslani = u.items.filter(i => i.status === 'active' && !i.sentAt && ch.chody.includes((i.course ?? '1') as any));
-      const bons: DBon[] = [];
-      for (const i of k_odeslani) {
-        i.sentAt = new Date().toISOString();
-        const sid = stanicePolozky(i.menuItemId).id; const chod = i.course ?? '1';
-        let b = bons.find(x => x.stationId === sid && x.course === chod);
-        if (!b) { b = { id: dalsiBon++, billId: u.id, stationId: sid, course: chod, sentAt: i.sentAt, doneAt: null, itemIds: [] }; bons.push(b); BONY.push(b); }
-        b.itemIds.push(i.id);
-      }
+      const { bons, sent } = odesliPolozky(u, ch.chody as string[]);
       if (bons.length) k.hlas('terminal-bon', { bill: u.id });
-      return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent: k_odeslani.length });
+      return ok({ bill: tvar(u), bons: bons.map(tvarBonu), sent });
     }
     // F7: znovu otevřít zaplacený účet = vrácení + nový otevřený účet s kopií položek; sloučení dvou otevřených účtů.
     if (akce === 'reopen' && metoda === 'POST') {
@@ -893,6 +932,11 @@ export const terminal: Obsluha = (p, k) => {
     }
     if (akce === 'pay' && metoda === 'POST') {
       if (u.status !== 'open' && u.status !== 'paid') return chyba('Účet už není otevřený.', 409);
+      // N18: neodeslané položky jdou s platbou samy na stanice (bon vznikne), stejně jako na serveru.
+      if (u.status === 'open') {
+        const vse = chodyKOdeslani('all');
+        if (vse.ok && odesliPolozky(u, vse.chody as string[]).bons.length) k.hlas('terminal-bon', { bill: u.id });
+      }
       const z = zaplat(u, p.telo);
       if ('status' in z && 'telo' in z) return z as any;
       k.hlas('terminal-zaplaceno', { bill: u.id });

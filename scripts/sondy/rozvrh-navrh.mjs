@@ -242,7 +242,7 @@ async function otevriDen(p, d) {
   await p.getByRole('button', { name: 'Zahodit náhled' }).click();
   tvrdi('Z3: „Zahodit náhled" u upraveného návrhu se taky zeptá', await dokud(() => okno(p).getByText('Návrh má tvoje úpravy').isVisible(), 1500));
   await okno(p).getByRole('button', { name: 'Nechat' }).click();
-  await p.getByRole('switch', { name: 'Nahradit uložené směny měsíce' }).click();
+  await p.getByRole('switch', { name: 'Nahradit uložené směny od zítřka' }).click();
   tvrdi('Z4: přepnutí „Nahradit uložené směny" u upraveného návrhu se zeptá', await dokud(() => okno(p).getByText('Návrh má tvoje úpravy').isVisible(), 1500));
   await okno(p).getByRole('button', { name: 'Zahodit a vygenerovat znovu' }).click();
   tvrdi('Z4: …po potvrzení se generuje bez přepisu (nahradit: false)', await dokud(() => generovani().length === 3, 2000) && JSON.parse(generovani()[2].body).nahradit === false, generovani()[2]?.body);

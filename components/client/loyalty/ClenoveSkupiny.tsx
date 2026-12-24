@@ -9,7 +9,7 @@
 // políčkem pro název.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, Segmented, Skeleton, Textarea, useLoad } from '../../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Modal, Segmented, Skeleton, Textarea, useLoad, PoleCisla } from '../../ui';
 import { useOpravneni } from '../../role/useOpravneni';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
 import { czCount, type CzNoun } from '@/lib/czech';
@@ -106,7 +106,7 @@ export default function ClenoveSkupiny({ toast }: { toast: (m: string, ton?: 'ok
                   {meni && (
                     <>
                       <label htmlFor={`sk-${g.id}`} className="inline-flex items-center gap-1.5 text-xs text-black/60">Sleva v %
-                        <Input id={`sk-${g.id}`} key={`${g.id}:${g.discount_pct}`} type="number" min={0} max={100} className="!w-20" aria-label={`Sleva v % pro skupinu ${g.name}`}
+                        <PoleCisla id={`sk-${g.id}`} key={`${g.id}:${g.discount_pct}`} min={0} max={100} className="!w-20" aria-label={`Sleva v % pro skupinu ${g.name}`}
                           defaultValue={Number(g.discount_pct) || 0} disabled={busy === 'sleva:' + g.id}
                           onBlur={e => { void ulozSlevu(g, e.target.value); }} />
                       </label>
@@ -191,7 +191,7 @@ function SkupinaOkno({ vychozi, toast, onZavrit, onHotovo }: { vychozi: Formular
           </div>
         </div>
         <Field id="sk-sleva" label="Sleva skupiny (%)" hint="0 = skupina je jen štítek. Člen bere nejvyšší z úrovně a skupin.">
-          <Input id="sk-sleva" type="number" min={0} max={100} className="!w-28" value={f.discount} onChange={e => setF({ ...f, discount: e.target.value })} />
+          <PoleCisla id="sk-sleva" min={0} max={100} className="!w-28" value={f.discount} onChange={e => setF({ ...f, discount: e.target.value })} />
         </Field>
         <div className="space-y-2">
           <p className="field-label">Kdo do skupiny patří</p>
@@ -201,10 +201,10 @@ function SkupinaOkno({ vychozi, toast, onZavrit, onHotovo }: { vychozi: Formular
             <div className="space-y-3 pt-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field id="sk-quiet" label="Nepřišli aspoň (dní)" hint="Bez návštěvy se počítá od přidání do klubu.">
-                  <Input id="sk-quiet" type="number" inputMode="numeric" min={1} max={MAX_NEAKTIVNI_DNI} placeholder="třeba 60" value={f.quietDays} onChange={e => setF({ ...f, quietDays: e.target.value })} />
+                  <PoleCisla id="sk-quiet" min={1} max={MAX_NEAKTIVNI_DNI} placeholder="třeba 60" value={f.quietDays} onChange={e => setF({ ...f, quietDays: e.target.value })} />
                 </Field>
                 <Field id="sk-spend" label={`Útrata od (${symbol})`} hint="Celková útrata za celou dobu.">
-                  <Input id="sk-spend" type="number" inputMode="numeric" min={1} placeholder="třeba 2000" value={f.spendOver} onChange={e => setF({ ...f, spendOver: e.target.value })} />
+                  <PoleCisla id="sk-spend" min={1} placeholder="třeba 2000" value={f.spendOver} onChange={e => setF({ ...f, spendOver: e.target.value })} />
                 </Field>
               </div>
               <button type="button" aria-pressed={f.birthdayMonth} onClick={() => setF({ ...f, birthdayMonth: !f.birthdayMonth })}

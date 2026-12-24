@@ -11,6 +11,7 @@ import { normalizeCurrency } from './money';
 import { normalizePhotos } from './closing';
 import { pragueDaySafe } from './pragueTime';
 import { fotkyObjednavky } from './ucetniExport';
+import { polozkyUctenek } from './uctenkyPolozkyDb';
 import type { DataExportu, PosUctenkaVstup, PrijemkaVstup, UctenkaVstup, UzaverkaVstup, VyplataVstup } from './ucetniExport';
 
 const sql = neon(process.env.DATABASE_URL!);
@@ -64,10 +65,12 @@ export async function nactiDataExportu(teamId: number, od: string, doD: string, 
         AND COALESCE(purchase_date, to_char((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/Prague', 'YYYY-MM-DD')) <= ${doD}
       ORDER BY id` as any[];
   } catch { /* před migrací */ }
+  const polozky = await polozkyUctenek(teamId, uctRows.map(r => Number(r.id)));
   const uctenky: UctenkaVstup[] = uctRows.map(r => ({
     id: Number(r.id), datum: r.purchase_date ? String(r.purchase_date) : den(r.created_at),
     dodavatel: r.supplier ?? null, castka: cisloNebo(r.amount), kategorie: r.category ?? null, poznamka: r.note ?? null,
     foto: typeof r.photo_url === 'string' && ADRESA.test(r.photo_url) ? r.photo_url : null,
+    polozky: (polozky.get(Number(r.id)) ?? []).map(p => ({ nazev: p.name, mnozstvi: p.qty, jednotka: p.unit, cena: p.price })),
   }));
 
   // Příjemky: přijaté objednávky podle dne příjmu.

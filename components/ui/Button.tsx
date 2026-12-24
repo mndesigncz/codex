@@ -85,7 +85,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       ) : icon ? (
         <Icon name={icon} size={iconSize} className="shrink-0" />
       ) : null}
-      {!iconOnly && children}
+      {/* iconOnly bez `icon`: obsah je ikona předaná jako dítě. Dřív se zahodil a tlačítko
+          bylo prázdné (N6, Zpět v chatu na telefonu). */}
+      {(!iconOnly || (!icon && !loading)) && children}
       {!loading && iconAfter && <Icon name={iconAfter} size={iconSize} className="shrink-0" />}
     </button>
   );

@@ -16,7 +16,7 @@
 import React from 'react';
 import { useT } from '@/lib/i18n/client';
 import { MAX_SPLATEK, potrebujeSouhlas, vetaSouhlasu, type DruhSkody } from '@/lib/trestyPenize';
-import { Field, Input, Segmented, Select, Switch } from '../ui';
+import { Field, Input, Segmented, Select, Switch, PoleCisla } from '../ui';
 import { VolbaDil } from '../ui/Volby';
 import type { VyberLidi as DataVyberu } from '../tresty-penize/data';
 import { prelozHlaskuTrestu } from './hlasky';
@@ -31,8 +31,8 @@ function PoleCastky({ id, value, onChange, symbol, disabled, max, ariaLabel, pla
 }) {
   return (
     <div className="relative min-w-0">
-      <Input id={id} type="number" inputMode="numeric" min={0} max={max} step={1} value={value} disabled={disabled} aria-label={ariaLabel} placeholder={placeholder}
-        onChange={e => onChange(e.target.value.replace(/\D/g, ''))} className="tabular-nums pr-12" />
+      <PoleCisla id={id} min={0} max={max} step={1} value={value} disabled={disabled} aria-label={ariaLabel} placeholder={placeholder}
+        onChange={e => onChange(e.target.value)} className="tabular-nums pr-12" />
       <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-black/45">{symbol}</span>
     </div>
   );

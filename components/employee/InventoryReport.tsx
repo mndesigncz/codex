@@ -32,7 +32,7 @@ import { Icon } from '../Icons';
 import CategoryStockView from '../inventory/CategoryStockView';
 import { Poznamky } from '../Poznamky';
 import PoleMnozstvi from '../inventory/PoleMnozstvi';
-import { normalizeCategoryPackaging } from '@/lib/packaging';
+import { normalizeCategoryPackaging, fmtAmount } from '@/lib/packaging';
 import { pocetDoPole, pocetZPole } from '@/lib/inventura';
 import { jednotkaSnesDesetiny } from '@/lib/jednotky';
 import { packagingSourceOf, branchTracksOpen, findById, matcher } from '@/lib/categoryTree';
@@ -290,7 +290,10 @@ export default function InventoryReport({ initialCategory, predani = 0 }: Props)
             {item.approved === false && <span className="font-medium text-wait-ink">{st !== 'ok' ? ' · ' : ''}{t('čeká na potvrzení')}</span>}
             {(item.description || item.category) && <>{st !== 'ok' || item.approved === false ? ' · ' : ''}{item.description || item.category}</>}
           </> : undefined}
-          actions={smiZapsat ? <>
+          // Na telefonu: „···“ u názvu, pod ním krokovač na ose textu a Uložit vpravo.
+          akceVRadku={smiZapsat}
+          value={smiZapsat ? undefined : <span className="tabular-nums">{fmtAmount(Number(item.quantity) || 0)} {item.unit}</span>}
+          right={smiZapsat ? <span className="list-ovladani flex flex-wrap items-center gap-2">
             {/* Jednotka je přímo v poli (dřív šedý text vedle, u „balení" useknutý) a ± kolem něj. */}
             <PoleMnozstvi id={`sklad-mnozstvi-${item.id}`}
               value={textOf(item)} onChange={v => setQty(item.id, v)}
@@ -298,23 +301,19 @@ export default function InventoryReport({ initialCategory, predani = 0 }: Props)
               desetinne={sloupce.data?.mnozstvi === true && jednotkaSnesDesetiny(item.unit)}
               // Bez popisku odečítač přečte jen „číslo" a člověk neví, čeho.
               ariaLabel={item.unit ? t('Množství — {nazev} ({jednotka})', { nazev: item.name, jednotka: item.unit }) : t('Množství — {nazev}', { nazev: item.name })}
-              // 160 na telefonu: ocas začíná na ose textu (za tečkou stavu) — krokovač 176 + Uložit + „···"
-              // by se do něj nevešly a „···" by spadlo na vlastní řádek.
-              className="!w-40 sm:!w-44 max-w-full"
+              // Pod 200 px se „1 250" vedle jednotky do pole nevejde: na 320 px jde radši pod krokovač Uložit.
+              className="flex-1 min-w-[12.5rem] max-w-[15rem] sm:flex-none sm:w-56"
             />
             {/* Uložit je `primary` jen s rozepsanou změnou — limetka na obrazovce
                 je jedna a v řádku nikdy (DP §3.1). v3: bez změny je neviditelné (místo
                 drží, ať „···" neuskakuje) — šedé „Uložit" u každé z šestnácti položek
                 bylo nejhlasitější šum seznamu a nic nedělalo. */}
             <Button variant={dirty ? 'primary' : 'secondary'} size="sm" disabled={!dirty} loading={savingId === item.id}
-              className={dirty || savingId === item.id ? undefined : 'invisible'}
+              className={`ml-auto ${dirty || savingId === item.id ? '' : 'invisible max-[359px]:hidden'}`}
               onClick={() => save(item)}>{t('Uložit')}</Button>
-            <Menu size="sm" label={t('Další akce: {nazev}', { nazev: item.name })} items={menu} />
-          </> : (<>
-            <span className="text-sm font-medium tabular-nums">{item.quantity} {item.unit}</span>
-            {/* I kdo jen čte, má k položce poznámky („···"). */}
-            <Menu size="sm" label={t('Další akce: {nazev}', { nazev: item.name })} items={menu} />
-          </>)}
+          </span> : undefined}
+          // I kdo jen čte, má k položce poznámky („···").
+          actions={<Menu size="sm" label={t('Další akce: {nazev}', { nazev: item.name })} items={menu} />}
         />
       </li>
     );
@@ -414,6 +413,8 @@ export default function InventoryReport({ initialCategory, predani = 0 }: Props)
         nastroj={nastroj}
       />
       {/* Jediná limetka obrazovky (řádkové Uložit je tmavé): uloží všechny rozepsané řádky naráz. */}
+      {/* N60: místo pod seznamem, ať jde poslední řádek (a jeho Uložit) vysunout nad plovoucí lištu. */}
+      {hromadnaLista && <div aria-hidden className="h-14" data-misto-pod-listou />}
       {hromadnaLista && (
         <PlovouciLista label={t('Rozepsané změny skladu')}>
           <span className="text-sm font-semibold whitespace-nowrap px-1 tabular-nums">

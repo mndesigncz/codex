@@ -28,7 +28,7 @@ Nová scéna tedy zdarma přibude i tam, když ji někdo přiřadí cíli v `lib
 - `components/demo/DemoRoot.tsx`: kořen. Izolaci a interceptor instaluje **idempotentně před prvním vykreslením** (initializer `useState`, plus rychlá cesta na úrovni modulu při plném načtení a efekt); nezávisí na adrese při vyhodnocení modulu. Po klientské navigaci na `/demo` (Link, `router.push`) vynutí plné načtení (moduly a mezipaměti widgetů by nesly data skutečné aplikace), při odchodu klientskou navigací vše odinstaluje a načte cílovou stránku. Podle role namontuje rozhraní (bez `MigrationOnLoad` a `PosTick`), vynutí světlý motiv, řeší zprávy s rodičem.
 - `app/providers.tsx`: v ukázce nemontuje service worker ani push.
 - `lib/demo/mockApi.ts`: interceptor (instalace vrací funkci pro návrat), směrování na handlery, `window.__demoReset`, `__demoStav()`, `__demoNezname`, přenos stavu mezi rolemi přes `window.name`.
-- `lib/demo/routy/*.ts`: handlery po oblastech (`zaklad`, `lide`, `rozvrh`, `ukoly`, `uzaverky`, `sklad`, `komunikace`, `ostatni`, `finance`, `klient`) a `prazdne` (prázdný tvar pro neznámý endpoint).
+- `lib/demo/routy/*.ts`: handlery po oblastech (`zaklad`, `lide`, `rozvrh`, `ukoly`, `uzaverky`, `sklad`, `komunikace`, `ostatni`, `uctenky`, `finance`, `klient`) a `prazdne` (prázdný tvar pro neznámý endpoint).
 - `lib/demo/stav.ts`: stav v paměti a jeho výchozí data. Dny se počítají od dneška v Praze (`cas.ts`), žádné pevné datum.
 - `lib/demo/data/`: vymyšlený podnik „Kavárna U Lípy (ukázka)" (`lide.ts`), role a oprávnění (`role.json`, z fixtur sond), rozložení ploch (`rozlozeni.ts`).
 - `lib/demo/prostredi.ts`: `localStorage`, `sessionStorage` **i `document.cookie`** jen v paměti (ukázka nesdílí úložiště ani cookies s aplikací; kiosk jinak píše skutečnou `managero-kiosk-acting`), zákaz vkládání cizích skriptů, potlačení dialogu `beforeunload`. Vše vratné.
@@ -45,6 +45,7 @@ Ven (z iframe): `{ typ: 'demo-pripraveno', scena, role, okno }` (aplikace se usa
 `hlaseni-skladu`, `oznameni-pridano`, `zprava-odeslana`, `prichod-zapsan`,
 `odchod-zapsan`, `ukol-pridan`, `navod-precten`, `uzaverka-schvalena`, `postup-spusten`,
 `postup-dokoncen`, `objednavka-hosta-prijata`, `pozvanka-odeslana`, `smena-ohodnocena`, `receptura-ulozena`,
+`uctenka-pridana`, `uctenka-naskladnena` (položky z účtenky přibyly ve skladu),
 `terminal-zdroj` (přepnutí zdroje tržeb v Nastavení → Pokladna), `menu-ulozeno` (uložení v editoru menu).
 Události se navíc ukládají do `window.__demoUdalosti` (sondy, ladění).
 

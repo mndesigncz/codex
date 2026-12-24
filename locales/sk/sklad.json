@@ -327,5 +327,14 @@
   "Zobrazit": "Zobraziť",
   "Vrátit na tuto verzi": "Vrátiť na túto verziu",
   "{n, plural, one {# poznámka} few {# poznámky} other {# poznámek}}": "{n, plural, one {# poznámka} few {# poznámky} other {# poznámok}}",
-  "nová": "nová"
+  "nová": "nová",
+  "Receptura se neuložila. Oprav označené množství, nebo surovinu odeber.": "Receptúra sa neuložila. Oprav označené množstvo alebo surovinu odober.",
+  "Receptura by zůstala bez surovin. Doplň aspoň jednu, nebo ji smaž tlačítkem Smazat recepturu.": "Receptúra by zostala bez surovín. Doplň aspoň jednu, alebo ju zmaž tlačidlom Zmazať receptúru.",
+  "Přidej aspoň jednu surovinu s množstvím.": "Pridaj aspoň jednu surovinu s množstvom.",
+  "Doplň množství.": "Doplň množstvo.",
+  "Vyber surovinu, nebo řádek odeber.": "Vyber surovinu alebo riadok odober.",
+  "Nejvýš {n}.": "Najviac {n}.",
+  "Množství musí být číslo větší než nula.": "Množstvo musí byť číslo väčšie ako nula.",
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Doplň množstvo pri surovine {nazev} (číslo väčšie ako nula), alebo ju odober. Dovtedy sa receptúra neukladá.",
+  "Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.": "Chýba veľkosť balenia — koľko porcií z neho vyjde, nespočítam."
 }

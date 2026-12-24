@@ -4,7 +4,7 @@
 // pohledem hosta, zkoušku sobě a deník odeslání. Texty jde psát se značkami {jmeno} a {podnik}.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Select, Skeleton, SwitchRow, Textarea, useLoad } from '../../ui';
+import { Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Select, Skeleton, SwitchRow, Textarea, useLoad, PoleCisla } from '../../ui';
 import { czCount, type CzNoun } from '@/lib/czech';
 import {
   DEFINICE, ZASTUPNE_ZNACKY, ZNACKY_PRAVIDLA, STAVY_LOGU, MAX_KROKU_UVITANI, MAX_NADPIS, MAX_TEXT, MAX_DEN_UVITANI,
@@ -181,25 +181,25 @@ function PravidloKarta({ pravidlo, pocty, kupony, muzePravidla, oznam, podnik, o
         <div className="grid gap-4">
           {druh === 'uvitani' && (
             <Field id={`${idp}-dny`} label="Za kolik dní po přidání" hint="0 = hned po vstupu do klubu. Další zprávy se posílají jednou denně ráno, takže přijdou do dne po termínu.">
-              <Input id={`${idp}-dny`} type="number" inputMode="numeric" min={0} max={MAX_DEN_UVITANI} className="!w-28" value={zdroj.dny}
+              <PoleCisla id={`${idp}-dny`} min={0} max={MAX_DEN_UVITANI} className="!w-28" value={zdroj.dny}
                 onChange={e => nastavZdroj({ dny: Math.max(0, Math.min(MAX_DEN_UVITANI, Math.round(Number(e.target.value)) || 0)) })} />
             </Field>
           )}
           {druh === 'chybis_nam' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field id={`${idp}-dny`} label="Po kolika dnech bez návštěvy" hint={muzePravidla ? 'Od 1 do 365. Člen dostane zprávu jednou za každou odmlku.' : 'Dny nastavuje ten, kdo spravuje pravidla věrnosti.'}>
-                <Input id={`${idp}-dny`} type="number" inputMode="numeric" min={1} max={365} disabled={!muzePravidla} value={cfg.dny}
+                <PoleCisla id={`${idp}-dny`} min={1} max={365} disabled={!muzePravidla} value={cfg.dny}
                   onChange={e => setCfg({ ...cfg, dny: Math.max(1, Math.min(365, Math.round(Number(e.target.value)) || 1)) })} />
               </Field>
               <Field id={`${idp}-body`} label="Dárkových bodů navíc" hint="0 = jen zpráva bez bodů.">
-                <Input id={`${idp}-body`} type="number" inputMode="numeric" min={0} max={1000} disabled={!muzePravidla} value={cfg.body_bodu}
+                <PoleCisla id={`${idp}-body`} min={0} max={1000} disabled={!muzePravidla} value={cfg.body_bodu}
                   onChange={e => setCfg({ ...cfg, body_bodu: Math.max(0, Math.min(1000, Math.round(Number(e.target.value)) || 0)) })} />
               </Field>
             </div>
           )}
           {druh === 'narozeniny_kupon' && (
             <Field id={`${idp}-body`} label="Dárkových bodů k narozeninám" hint={muzePravidla ? '0 = jen kupon bez bodů. Body se připíšou i při vypnuté zprávě.' : 'Body nastavuje ten, kdo spravuje pravidla věrnosti.'}>
-              <Input id={`${idp}-body`} type="number" inputMode="numeric" min={0} max={1000} className="!w-32" disabled={!muzePravidla} value={cfg.body_bodu}
+              <PoleCisla id={`${idp}-body`} min={0} max={1000} className="!w-32" disabled={!muzePravidla} value={cfg.body_bodu}
                 onChange={e => setCfg({ ...cfg, body_bodu: Math.max(0, Math.min(1000, Math.round(Number(e.target.value)) || 0)) })} />
             </Field>
           )}

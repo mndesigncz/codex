@@ -88,7 +88,7 @@ export default function ({ eq, ok }: Testy) {
   eq('poslední průběhy: běžící nemá délku, hotový ano', [pp[0].hotovo, pp[0].sekund, pp[1].sekund], [false, null, 1200]);
   eq('poslední průběhy: strop 0 = nic', posledniPrubehy(behy, 0), []);
   eq('poslední dokončení: podle ID postupu, ne podle názvu; běžící se nepočítá', [posledniDokonceni(behy, 2)?.id, posledniDokonceni(behy, 1)], [11, null]);
-  eq('délka: m:ss, nic pro null', [delka(1200), delka(570), delka(65), delka(null)], ['20:00', '9:30', '1:05', '']);
+  eq('délka: slovy s jednotkou (N20: „17:00" vypadalo jako čas), nic pro null', [delka(1200), delka(1020), delka(570), delka(65), delka(45), delka(3900), delka(7200), delka(629), delka(null)], ['20 min', '17 min', '9 min 30 s', '1 min 5 s', '45 s', '1 h 5 min', '2 h', '10 min', '']);
 
   // ---- přeskočené kroky ----
   const pk = preskoceneKroky(behy, d.postupy, 7, '2026-09-26');

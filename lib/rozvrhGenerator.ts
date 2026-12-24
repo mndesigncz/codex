@@ -102,6 +102,14 @@ export interface VstupGeneratoru {
    */
   ulozene?: readonly UlozenaSmena[];
   /**
+   * První den, od kterého se navrhuje (`RRRR-MM-DD`, viz `prvniDenGenerovani`).
+   * Dřívější dny měsíce generátor nenavrhuje ani nekontroluje: co se už
+   * odpracovalo (nebo dnes běží), se generováním nemění. Uložené směny těch
+   * dnů ale patří do `ulozene`, ať se lidem počítají do směn, hodin a dnů
+   * v řadě. Chybí = od prvního dne měsíce.
+   */
+  od?: string | null;
+  /**
    * Odpočinek mezi směnami, nejdelší směna a hodiny za týden (kolo 8, lib/rozvrhLimity).
    * Generátor je dodrží — kandidát, kterému by směna limit porušila, ji nedostane.
    * Chybí nebo null = nehlídá se.
@@ -162,6 +170,22 @@ export interface VystupGeneratoru {
 }
 
 // ---- Pomocníci času ----------------------------------------------------------
+
+/**
+ * Od kterého dne smí generátor měsíc navrhovat a uložení návrhu nahrazovat:
+ * od ZÍTŘKA (pražského), nejdřív od prvního dne měsíce. Dnešní a minulé směny
+ * jsou odpracované nebo rozběhlé — docházka, výplaty i hodnocení na ně
+ * navazují, takže je generátor nesmí smazat ani přepsat jinými lidmi
+ * (nález N1, 2026-12-24). U minulého měsíce vyjde den za jeho koncem, tedy
+ * „nic". Jedno místo pro server, ukázku i plánovač.
+ */
+export function prvniDenGenerovani(month: string, dnes: string): string {
+  const d = new Date(dnes.slice(0, 10) + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1);
+  const zitra = d.toISOString().slice(0, 10);
+  const prvni = `${month}-01`;
+  return zitra > prvni ? zitra : prvni;
+}
 
 /** Den v týdnu 0 = pondělí … 6 = neděle z YYYY-MM-DD. */
 export function denTydne(date: string): number {
@@ -407,6 +431,18 @@ export function navrhniRozvrh(vstup: VstupGeneratoru): VystupGeneratoru {
     pevnePoDnech.set(f.weekday, arr);
   }
 
+  // Měsíc, který už celý proběhl (nebo dnes končí): není co navrhovat.
+  if (vstup.od && vstup.od > `${month}-31`) {
+    // N73: poslední den měsíce je `od` (zítřek) prvního dne dalšího měsíce — měsíc ještě běží, „už proběhl" by lhalo.
+    const [r, m] = month.split('-').map(Number);
+    const prvniDalsiho = `${m === 12 ? r + 1 : r}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`;
+    return {
+      proposed: [], gaps: [], understaffed: [], hodiny: { celkem: 0, usporaDoporucenim: 0 },
+      warnings: [vstup.od === prvniDalsiho
+        ? 'Dnes je poslední den měsíce — generátor navrhuje směny až od zítřka, takže v tomhle měsíci už není co navrhnout.'
+        : 'Tenhle měsíc už proběhl — generátor navrhuje směny až od zítřka a odpracované dny nemění.'],
+    };
+  }
   const warnings: string[] = [];
   const proposed: NavrzenaSmena[] = [];
   const gaps: DiraGeneratoru[] = [];
@@ -494,6 +530,8 @@ export function navrhniRozvrh(vstup: VstupGeneratoru): VystupGeneratoru {
     const wd = denTydne(date);
     const oh = vstup.openingHours[String(wd)] ?? { open: '08:00', close: '20:00', closed: false };
     if (oh.closed) continue;
+    // Dny před `od` (dnešek a minulost) se nenavrhují ani nekontrolují.
+    if (vstup.od && date < vstup.od) continue;
     const den = kratceDen(date);
     const open = openSpan(oh);
     const ulozeneDne = ulozenePoDnech.get(date) ?? [];

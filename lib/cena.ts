@@ -7,8 +7,10 @@
 // rozšiřují na NUMERIC(…, 2) (viz app/api/init) a všechno, co cenu čte nebo
 // zapisuje, jde přes tyhle dvě funkce.
 //
-// Čistý modul bez závislostí — používá ho server i formuláře a `npm test`
+// Čistý modul (jen lib/cisloZPole) — používá ho server i formuláře a `npm test`
 // ho načítá přímo Nodem, proto žádné aliasy `@/`.
+
+import { rozeberPsaneCislo } from './cisloZPole.ts';
 
 /** Strop ceny; ať překlep („1e9") neprojde do databáze ani do součtů. */
 export const MAX_CENA = 1_000_000;
@@ -25,7 +27,8 @@ export type Cena =
 /**
  * Cena z textu pole nebo z těla požadavku. Bere českou čárku i tečku a
  * mezery jako oddělovač tisíců („1 234,50"). Prázdné = `null`; záporné,
- * písmena a víc oddělovačů = `ok: false`. Víc než dvě desetinná místa se
+ * písmena a zápis, který jde číst dvojím způsobem („1.250"), = `ok: false`;
+ * oddělovače tisíců v jednoznačném zápisu („1.250,50") se poznají. Víc než dvě desetinná místa se
  * zaokrouhlí na haléře.
  */
 export function cenaZFormulare(raw: unknown): Cena {
@@ -35,12 +38,16 @@ export function cenaZFormulare(raw: unknown): Cena {
       ? { ok: true, hodnota: Math.min(naHalere(raw), MAX_CENA) }
       : { ok: false };
   }
-  // Pevná mezera a úzká mezera (Intl v cs-CZ) jako oddělovač tisíců.
-  const text = String(raw).replace(/[\s  ]/g, '').replace(',', '.');
+  // Mezery (i pevná a úzká z Intl v cs-CZ) dělí tisíce. Čárky a tečky čte
+  // společný rozbor (lib/cisloZPole): „1.250,50" i „1,250.50" je 1250,5 a
+  // „1.250", které může být 1250 i 1,25, cenou NENÍ — dřív se z něj stalo
+  // 1,25 a v menu se uložila tisícina ceny (N62).
+  const text = String(raw).replace(/[\s\u00a0\u202f\u2009]/g, '');
   if (text === '') return { ok: true, hodnota: null };
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) return { ok: false };
-  const n = Number(text);
-  return Number.isFinite(n) ? { ok: true, hodnota: Math.min(naHalere(n), MAX_CENA) } : { ok: false };
+  if (!/^[\d.,]+$/.test(text)) return { ok: false };
+  const r = rozeberPsaneCislo(text, { desetinna: 2 });
+  if (r.stav !== 'ok') return { ok: false };
+  return { ok: true, hodnota: Math.min(naHalere(r.cislo), MAX_CENA) };
 }
 
 /**

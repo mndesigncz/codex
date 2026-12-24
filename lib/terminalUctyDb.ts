@@ -11,6 +11,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { cenaZDb } from './cena';
+import { sirkaTisku, type SirkaTisku } from './terminalTisk';
 import { audit } from './audit';
 import { businessDayOf, pragueToday } from './pragueTime';
 import { vyresPolozku, zrcadliPoZmeneMenu, menuProTerminal, type VyresenaPolozka } from './terminalKatalog';
@@ -57,6 +58,10 @@ export interface NastaveniTerminalu {
   posMode: string;
   /** Způsoby platby podniku (F7): všech pět v pořadí, `enabled` = nabízí se na tabletu. */
   payMethods: PlatebniMetoda[];
+  /** Tisk (kolo štafety 3): šířka papíru účtenek a bonů, nabídka tisku bonu po odeslání a časová zóna podniku. */
+  receiptWidth: SirkaTisku;
+  bonPrint: boolean;
+  timeZone: string;
 }
 
 export async function nastaveniTerminalu(teamId: number): Promise<NastaveniTerminalu> {
@@ -64,7 +69,11 @@ export async function nastaveniTerminalu(teamId: number): Promise<NastaveniTermi
     SELECT name, currency, vat_payer, cash_rounding, pay_iban, pay_account_name, receipt_footer, ico, dic, address,
            eet_enabled, eet_provozovna, eet_pokladna, pos_mode, terminal_pay_methods
     FROM teams WHERE id = ${teamId}` as any[];
+  // Sloupce tisku čteme zvlášť: před migrací (`/api/init`) ještě nejsou a Terminál kvůli nim nesmí spadnout.
+  let tisk: any = null;
+  try { [tisk] = await sql`SELECT receipt_width, terminal_bon_print, timezone FROM teams WHERE id = ${teamId}` as any[]; } catch { tisk = null; }
   return {
+    receiptWidth: sirkaTisku(tisk?.receipt_width), bonPrint: tisk?.terminal_bon_print === true, timeZone: String(tisk?.timezone || 'Europe/Prague'),
     teamId, nazev: String(t?.name ?? ''), mena: String(t?.currency || 'CZK'),
     vatPayer: t?.vat_payer === true, cashRounding: normalizujZaokrouhleni(t?.cash_rounding),
     payIban: t?.pay_iban ? String(t.pay_iban) : null, payAccountName: t?.pay_account_name ? String(t.pay_account_name) : null,
@@ -540,6 +549,28 @@ export async function upravPolozku(teamId: number, userId: number | null, ref: R
     if (!rows.length) return prohra(pol => pol.status === 'void');
     await audit(teamId, userId, 'terminal.storno', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}: ${reason}`);
     if (r.sent_at) await sql`UPDATE terminal_bon_items SET voided = TRUE WHERE team_id = ${teamId} AND item_id = ${itemId}`.catch(() => undefined);
+    return hotovo();
+  }
+  if (v.void === false) {
+    // „Vrátit zpět“ po odebrání (kolo 4): storno odchází na server hned (dřív až po 6 s — kdo mezitím zavřel
+    // prohlížeč, tomu položka na účtu zůstala), takže omyl se vrací tady. Jde jen ČERSTVÉ odebrání obsluhou
+    // (do 2 minut) na otevřeném účtu: staré storno se neoživuje, to je nová položka.
+    if (r.status !== 'void') return hotovo();
+    const rows = await sql`
+      WITH b AS (UPDATE terminal_bills SET version = version + 1 WHERE id = ${billId} AND team_id = ${teamId} AND status = 'open' RETURNING id)
+      UPDATE terminal_bill_items SET status = 'active', void_reason = NULL, void_by = NULL, void_at = NULL
+      WHERE id = ${itemId} AND team_id = ${teamId} AND bill_id = ${billId} AND status = 'void'
+        AND void_at > NOW() - INTERVAL '2 minutes' AND EXISTS (SELECT 1 FROM b)
+      RETURNING id` as any[];
+    if (!rows.length) {
+      const cur = await radekUctu(teamId, { id: billId });
+      if (!cur || cur.status !== 'open') return UCET_NEOTEVREN;
+      const [pol] = await sql`SELECT status FROM terminal_bill_items WHERE id = ${itemId} AND team_id = ${teamId}` as any[];
+      if (pol?.status === 'active') return hotovo();
+      return { ok: false, status: 409, error: 'Odebrání už nejde vrátit. Přidej položku znovu.' };
+    }
+    await audit(teamId, userId, 'terminal.storno_zpet', 'terminal_bill', billId, `${String(r.name)} ×${Number(r.qty)}`);
+    if (r.sent_at) await sql`UPDATE terminal_bon_items SET voided = FALSE WHERE team_id = ${teamId} AND item_id = ${itemId}`.catch(() => undefined);
     return hotovo();
   }
   if (r.status === 'void') return { ok: false, status: 409, error: 'Položka je stornovaná.' };
@@ -1320,26 +1351,66 @@ export async function otevreneUcty(teamId: number): Promise<{ pocet: number; cas
 export interface VerejnaUctenka {
   podnik: { nazev: string; ico: string | null; dic: string | null; adresa: string | null };
   cislo: number | null; zaplaceno: string | null; mena: string; metoda: string | null;
-  polozky: { nazev: string; mnozstvi: number; cena: number; priplatky: string[]; poznamka: string | null; celkem: number }[];
+  polozky: { nazev: string; mnozstvi: number; cena: number; priplatky: string[]; poznamka: string | null; celkem: number; slevaPct: number | null; dil: string | null }[];
   mezisoucet: number; sleva: number; zaokrouhleni: number; spropitne: number; celkem: number;
   dph: { sazba: number; zaklad: number; dph: number; celkem: number }[] | null;
   paticka: string | null; vracena: boolean;
+  /** Tisk (kolo štafety 3): rozpis plateb s názvy způsobů podniku, přijatá a vrácená hotovost, stůl, EET, pásmo a šířka papíru. */
+  platby: { klic: string; nazev: string | null; castka: number }[];
+  prijato: number | null; vraceno: number | null; stul: string | null;
+  eet: { pok: string; test: boolean; provozovna: string | null; pokladna: string | null } | null;
+  pasmo: string; tisk: { sirka: SirkaTisku };
 }
 
-/** Účtenka podle tokenu (24+ náhodných znaků). Jen to, co patří na papír: žádná jména obsluhy ani hosta, ani poznámky k položkám (jména, alergie). */
-export async function verejnaUctenka(token: string): Promise<VerejnaUctenka | null> {
-  if (!/^[A-Za-z0-9_-]{24,64}$/.test(token)) return null;
-  const [b] = await sql`SELECT * FROM terminal_bills WHERE receipt_token = ${token} AND status IN ('paid', 'void') AND paid_at IS NOT NULL` as any[];
-  if (!b) return null;
+/** Zaplacený nebo vrácený účet → data účtenky. Jen to, co patří na papír: žádná jména obsluhy ani hosta, ani poznámky k položkám (jména, alergie). */
+async function uctenkaZRadku(b: any): Promise<VerejnaUctenka> {
   const teamId = Number(b.team_id);
   const n = await nastaveniTerminalu(teamId);
   const bill = tvarUctu(b, await polozkyUctu(teamId, Number(b.id)), n);
   const aktivni = bill.items.filter(i => i.status === 'active');
+  const nazvy = new Map<string, string>(n.payMethods.map(m => [m.key, m.label]));
+  // Stůl a potvrzení EET jsou navíc: když se nenačtou (starší schéma), účtenka se vytiskne bez nich.
+  let stul: string | null = null;
+  let eet: VerejnaUctenka['eet'] = null;
+  try {
+    if (b.table_id != null) { const [t] = await sql`SELECT name FROM client_tables WHERE id = ${Number(b.table_id)} AND team_id = ${teamId}` as any[]; stul = t?.name ? String(t.name) : null; }
+  } catch { stul = null; }
+  try {
+    if (b.status === 'paid') {
+      const [r] = await sql`SELECT pok, provozovna, pokladna FROM eet_records WHERE team_id = ${teamId} AND bill_ref = ${`pay:${b.uid}`} AND state = 'sent' AND pok IS NOT NULL` as any[];
+      if (r?.pok) eet = { pok: String(r.pok), test: /-ff$/i.test(String(r.pok)), provozovna: r.provozovna ? String(r.provozovna) : null, pokladna: r.pokladna ? String(r.pokladna) : null };
+    }
+  } catch { eet = null; }
   return {
     podnik: { nazev: n.nazev, ico: n.ico, dic: n.dic, adresa: n.adresa },
     cislo: bill.number, zaplaceno: bill.paidAt, mena: n.mena, metoda: bill.method,
-    polozky: aktivni.map(i => ({ nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal })),
+    polozky: aktivni.map(i => ({
+      nazev: i.name, mnozstvi: i.qty, cena: i.unitPrice, priplatky: i.modifiers.map(m => m.name), poznamka: null, celkem: i.lineTotal,
+      slevaPct: i.discountPct != null && i.discountPct > 0 ? i.discountPct : null, dil: i.partCount ? `1/${i.partCount}` : null,
+    })),
     mezisoucet: bill.summary.mezisoucet, sleva: bill.summary.sleva, zaokrouhleni: bill.rounding, spropitne: bill.tip,
     celkem: bill.total ?? bill.summary.total, dph: bill.summary.dph, paticka: n.receiptFooter, vracena: b.status === 'void',
+    platby: Object.entries(bill.payments ?? {}).filter(([, v]) => Number(v) > 0).map(([klic, v]) => ({ klic, nazev: nazvy.get(klic) ?? null, castka: Number(v) })),
+    prijato: bill.tendered, vraceno: bill.change, stul, eet, pasmo: n.timeZone, tisk: { sirka: n.receiptWidth },
   };
+}
+
+/** Účtenka podle tokenu (24+ náhodných znaků). */
+export async function verejnaUctenka(token: string): Promise<VerejnaUctenka | null> {
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(token)) return null;
+  const [b] = await sql`SELECT * FROM terminal_bills WHERE receipt_token = ${token} AND status IN ('paid', 'void') AND paid_at IS NOT NULL` as any[];
+  return b ? uctenkaZRadku(b) : null;
+}
+
+/**
+ * Účtenka zaplaceného účtu podniku pro e-mail hostovi: data a cesta `/u/<token>`.
+ * `'nenalezen'` = účet neexistuje nebo podniku nepatří; `null` = není zaplacený, nebo ještě nemá odkaz.
+ */
+export async function uctenkaProEmail(teamId: number, ref: Ref): Promise<{ id: number; uid: string; cesta: string; uctenka: VerejnaUctenka } | 'nenalezen' | null> {
+  const b = await radekUctu(teamId, ref);
+  // N83: účet cizího podniku a neexistující účet je „nenalezen" (routa dá 404, pro obojí stejně —
+  // nic se neprozradí); dřív obojí spadlo do 409 „až po zaplacení", což mátlo.
+  if (!b) return 'nenalezen';
+  if (!['paid', 'void'].includes(String(b.status)) || !b.receipt_token || !b.paid_at) return null;
+  return { id: Number(b.id), uid: String(b.uid), cesta: `/u/${b.receipt_token}`, uctenka: await uctenkaZRadku(b) };
 }

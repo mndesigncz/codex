@@ -17,6 +17,7 @@
 import { vytvorStav, type DemoStav } from './stav';
 import { dnes } from './cas';
 import type { RoleDema } from './sceny';
+import { KDO_JSEM } from './data/lide';
 import type { Kontext, Obsluha, Odpoved, Pozadavek, HlaseniAkce } from './typy';
 import { zaklad } from './routy/zaklad';
 import { lide } from './routy/lide';
@@ -26,6 +27,7 @@ import { uzaverky } from './routy/uzaverky';
 import { sklad } from './routy/sklad';
 import { komunikace } from './routy/komunikace';
 import { ostatni } from './routy/ostatni';
+import { uctenky } from './routy/uctenky';
 import { finance } from './routy/finance';
 import { klient } from './routy/klient';
 import { navic } from './routy/navic';
@@ -36,6 +38,7 @@ import { trestyPenize } from './routy/trestyPenize';
 import { ucet } from './routy/ucet';
 import { vedeni } from './routy/vedeni';
 import { hodnoceniSmeny } from './routy/hodnoceniSmeny';
+import { doplnky } from './routy/doplnky';
 import { prazdne } from './routy/prazdne';
 
 declare global {
@@ -48,7 +51,7 @@ declare global {
 }
 
 // Pořadí je důležité: konkrétní handlery před obecným zbytkem.
-const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni];
+const OBSLUHY: Obsluha[] = [zaklad, lide, rozvrh, ukoly, uzaverky, sklad, komunikace, hodnoceniSmeny, ostatni, uctenky, finance, klient, navic, terminal, eet, trestyPenize, tresty, ucet, vedeni, doplnky];
 
 let stav: DemoStav | null = null;
 let hlasitel: HlaseniAkce = () => {};
@@ -103,6 +106,18 @@ export function ulozStavProPrenos(): void {
 /** Přepne, za koho je ukázka přihlášená (session, oprávnění, rozložení). */
 export function nastavRoli(role: RoleDema): void {
   stavDema().role = role;
+}
+
+/**
+ * Terminál z telefonu (?mobil=1) skutečná stránka pustí jen člověka na směně. Eliška má ale směnu od
+ * 14:00, takže by ukázka otevřená dopoledne nebo v noci místo stolů říkala „Nejsi na směně". Když ještě
+ * nepřišla, dostane příchod před hodinou; vlastní příchod ze směny se nemění.
+ */
+export function zajistiSmenuNaMobilu(): void {
+  const s = stavDema();
+  const kdo = KDO_JSEM.zamestnanec;
+  if (s.pichacky.some(x => x.employeeId === kdo && x.clockOut == null)) return;
+  s.pichacky.push({ id: ++s.dalsiId, employeeId: kdo, clockIn: new Date(Date.now() - 3_600_000).toISOString(), clockOut: null, source: 'app', note: null });
 }
 
 function zapisNezname(p: Pozadavek): void {

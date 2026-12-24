@@ -147,7 +147,8 @@ for (const v of VELIKOSTI) {
     const { ctx, p, chyby } = await kontext({ role: 'employee', fix: nacti('k69-b1-rozlozeni-moje-zamestnanec'), mineData: BARISTA, viewport: v.viewport, mobil: v.mobil, dalsi: podvrh() });
     await otevri(p, MOJE, 'zamestnanec.moje_smeny');
     const nastroj = p.locator('[data-plocha] li[data-widget="nastroj"]');
-    const pozn = nastroj.locator('[data-poznamka-smeny]');
+    // Kolo 3 štafety (N57): poznámka je v řádku dvakrát (telefon: vlastní řádek, počítač: pod názvem), vidět je vždy jen jedna.
+    const pozn = nastroj.locator('[data-poznamka-smeny]:visible');
     tvrdi(`V${v.jmeno}-4: Moje směny ukazují poznámku vedení u směny`, await dokud(() => pozn.first().isVisible(), 3000) && /klíče u Petry/.test(await pozn.first().innerText()));
     const r = await pozn.first().evaluate(el => ({ pres: el.scrollWidth - el.clientWidth, radku: Math.round(el.getBoundingClientRect().height / 18) }));
     tvrdi(`V${v.jmeno}-4: …zalamuje se, nepřetéká`, r.pres <= 1, JSON.stringify(r));

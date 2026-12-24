@@ -282,7 +282,7 @@ export function hodinyMinuty(ms: number): string {
 // ---------------------------------------------------------------------------
 
 export interface MzdyObdobi {
-  /** Mzdy (hodiny × sazba) + prémie − srážky. */
+  /** Mzdy (hodiny × sazba) + příplatky + prémie − srážky. */
   celkem: number;
   /** Lidé s odpracovaným časem, ale bez sazby — jejich mzda v součtu chybí. */
   bezSazby: number;
@@ -290,18 +290,40 @@ export interface MzdyObdobi {
   vynechano: number;
   /** Prémie a srážky v součtu (součást `celkem`). */
   upravy: number;
+  /** Příplatky za víkend, noc a svátek v součtu (součást `celkem`); 0 bez pravidel příplatků. */
+  priplatky: number;
 }
 
-export function mzdyZaObdobi(entries: readonly ZaznamDochazky[], ted: number, sazby: ReadonlyMap<string, number>, upravy: readonly UpravaMzdy[] = []): MzdyObdobi {
-  const radky = souhrnHodin(entries, ted, sazby);
-  let celkem = 0, bezSazby = 0, vynechano = 0;
+/**
+ * Mzdy za období z řádků souhrnu hodin — JEDINÉ místo, kde se sčítá „kolik stály mzdy".
+ * Čtou ho oba widgety Docházky (Mzdy za období i Souhrn hodin): dřív měl každý vlastní
+ * součet, jeden bez příplatků, a za stejných 30 dní ukazovaly 10 827 a 12 389 Kč
+ * (nález N3, 2026-12-24). Celkem = součet `vyplata` řádků = mzda + příplatky + úpravy.
+ */
+export function mzdyZRadku(radky: readonly RadekSouhrnu[]): MzdyObdobi {
+  let celkem = 0, bezSazby = 0, vynechano = 0, upravy = 0, priplatky = 0;
   for (const r of radky) {
     vynechano += r.vynechano;
-    if (r.mzda == null) { if (r.ms > 0) bezSazby += 1; continue; }
-    celkem += r.mzda;
+    if (r.mzda == null && r.ms > 0) bezSazby += 1;
+    celkem += r.vyplata ?? 0;
+    upravy += r.upravy;
+    priplatky += r.mzda == null ? 0 : r.priplatky;
   }
-  const u = upravy.reduce((a, x) => a + (Number(x.amount) || 0), 0);
-  return { celkem: celkem + u, bezSazby, vynechano, upravy: u };
+  return { celkem, bezSazby, vynechano, upravy, priplatky };
+}
+
+/**
+ * Mzdy za období ze záznamů docházky: `mzdyZRadku(souhrnHodin(…))`. `doplnky.priplatky` =
+ * pravidla příplatků podniku (z /api/payroll); `doplnky.lide` = roster (kdo má úpravu bez
+ * odpíchnuté směny, dostane řádek). Bez `lide` se počítají úpravy všech.
+ */
+export function mzdyZaObdobi(
+  entries: readonly ZaznamDochazky[], ted: number, sazby: ReadonlyMap<string, number>, upravy: readonly UpravaMzdy[] = [],
+  doplnky: Pick<DoplnkySouhrnu, 'priplatky' | 'lide'> = {},
+): MzdyObdobi {
+  const poLidech = upravyPoLidech(upravy);
+  const lide = doplnky.lide ?? new Map([...poLidech.keys()].map(id => [id, { jmeno: '', avatar: null }]));
+  return mzdyZRadku(souhrnHodin(entries, ted, sazby, { upravy: poLidech, lide, priplatky: doplnky.priplatky ?? null }));
 }
 
 /** Uzávěrka, jak ji vrací GET /api/closings (jen pole, která tržby potřebují). */

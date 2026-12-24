@@ -6,7 +6,7 @@
 // Srážky a tresty platí vždy mimo strop.
 
 import { useId } from 'react';
-import { Field, Input, SwitchRow } from '../ui';
+import { Field, PoleCisla, SwitchRow } from '../ui';
 import { Icon } from '../Icons';
 import { useJazyk, useT } from '@/lib/i18n/client';
 import { fmtDatum } from '@/lib/i18n/format';
@@ -47,8 +47,8 @@ export function NastaveniStropu({ zap, onZap, hodnota, onHodnota, zdroje, onZdro
       {zap && (
         <>
           <Field id={`${uid}-hodnota`} label={t('Strop na člověka a den (b)')}>
-            <Input id={`${uid}-hodnota`} type="text" inputMode="numeric" value={hodnota} className="!w-24 tabular-nums"
-              onChange={e => onHodnota(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+            <PoleCisla id={`${uid}-hodnota`} min={0} max={999} value={hodnota} className="!w-24 tabular-nums"
+              onChange={e => onHodnota(e.target.value)} />
           </Field>
           <fieldset className="min-w-0">
             <legend className="field-label">{t('Do stropu se počítá')}</legend>

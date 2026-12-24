@@ -175,6 +175,8 @@ export const ZELENE = [
   'k84-uzaverky',
   'k84-tym',
   'k84-finance',
+  // účtenky s položkami: našeptávač, součet, zdražení, sklad jen jednou, úprava, smazání
+  'uctenky-polozky',
   'k85-navic-z',
   'k85-navic-ved',
   'k86-tresty-z',
@@ -182,6 +184,11 @@ export const ZELENE = [
   'k87-za-body-z',
   'k87-za-body-ved',
   'k88-souhlas',
+  's2-opravy',
+  's3-opravy',
+  // Kolo 4 štafety: N61 odeslaná částka, N62/N69 hlášky pole, N67 uzávěrky na telefonu, N66 navigace tabletu de,
+  // N68 řádek skladu, N25 filtr bez posuvu, Terminál storno hned a Vrátit zpět na serveru.
+  's4-opravy',
   // právní stránky 2026-10-21: provozovatel, obchodní podmínky, DPA, subzpracovatelé (cs + en)
   'pravni',
   // spuštění, balík C: fyzické kartičky (správa, přiřazení u kasy, Moje)
@@ -241,6 +248,25 @@ const jmena = argDil ? dil(vybrane, cislo, celkem) : vybrane;
 if (args.includes('--seznam')) { console.log(jmena.join('\n')); process.exit(0); }
 const nezname = jmena.filter(n => !vsechny.includes(n));
 if (nezname.length) { console.error(`Neznámé sondy: ${nezname.join(', ')}`); process.exit(2); }
+
+// Štafeta kolo 4 (k77-obchody): odhlášení přesměruje na adresu, kterou má SERVER v NEXTAUTH_URL. Když ji
+// vezme z vývojářova .env (produkční doména) nebo ji nemá vůbec (NextAuth pak míří na localhost:3000),
+// sonda po odhlášení skončí na ERR_CONNECTION_REFUSED a vypadá to jako vada aplikace. Zeptat se serveru
+// předem a říct to rovnou — CI má NEXTAUTH_URL nastavenou na adresu serveru, lokálně se zapomínala.
+{
+  const zaklad = (process.env.SONDY_ZAKLAD ?? 'http://localhost:3000').replace(/\/$/, '');
+  try {
+    const r = await fetch(`${zaklad}/api/auth/providers`, { signal: AbortSignal.timeout(8000) });
+    const prvni = r.ok ? Object.values(await r.json())[0] : null;
+    const adresa = prvni?.signinUrl ? new URL(prvni.signinUrl).origin : null;
+    if (adresa && adresa !== new URL(zaklad).origin) {
+      console.error(`Server na ${zaklad} má NEXTAUTH_URL = ${adresa} (z .env, nebo vůbec nenastavenou).\n`
+        + `Sondy s odhlášením by přesměroval jinam. Spusť ho takhle:\n`
+        + `  NEXTAUTH_URL=${zaklad} NEXTAUTH_SECRET=… npx next start -p ${new URL(zaklad).port || 80}`);
+      process.exit(2);
+    }
+  } catch { /* server neběží nebo neodpovídá — řeknou to sondy samy */ }
+}
 
 // Chromium: v CI ho stáhne `playwright-core install`, v cloudové session je
 // předinstalovaný v /opt/pw-browsers — tam se vezme natvrdo, jinak by

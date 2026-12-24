@@ -6,7 +6,7 @@
 // zápis tarif Pro), ne s menu.
 
 import { useState } from 'react';
-import { Button, Field, Input, Modal, EmptyState } from '../ui';
+import { Button, Field, Input, Modal, EmptyState, PoleCisla } from '../ui';
 import { useT } from '@/lib/i18n/client';
 import { apiMessage, okJson } from '@/lib/api';
 import { cenaDoPole, cenaZFormulare } from '@/lib/cena';
@@ -106,10 +106,10 @@ export default function SkupinyPriplatku({ open, onClose, skupiny, boardId, smiC
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field id="sp-min" label={t('Nejméně vybrat')} hint={t('0 = příplatek je nepovinný.')}>
-              <Input id="sp-min" value={uprava.min} inputMode="numeric" onChange={e => nastav(u => { u.min = e.target.value.replace(/\D/g, '').slice(0, 2); })} />
+              <PoleCisla id="sp-min" min={0} max={99} value={uprava.min} onChange={e => nastav(u => { u.min = e.target.value; })} />
             </Field>
             <Field id="sp-max" label={t('Nejvíc vybrat')}>
-              <Input id="sp-max" value={uprava.max} inputMode="numeric" onChange={e => nastav(u => { u.max = e.target.value.replace(/\D/g, '').slice(0, 2); })} />
+              <PoleCisla id="sp-max" min={0} max={99} value={uprava.max} onChange={e => nastav(u => { u.max = e.target.value; })} />
             </Field>
           </div>
           <div>

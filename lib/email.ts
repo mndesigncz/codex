@@ -80,6 +80,14 @@ export function sPatickouProvozovatele(html: string): string {
   return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${p}</body>`) : html + p;
 }
 
+/** Příjemce pro log: schránka skrytá, doména zůstává („•••@seznam.cz") — stačí k dohledání výpadku u poskytovatele. */
+export function bezSchranky(adresa: string): string {
+  const at = String(adresa ?? '').lastIndexOf('@');
+  return at < 0 ? '•••' : `•••${String(adresa).slice(at).replace(/[^\p{L}\p{N}.@-]/gu, '')}`;
+}
+/** Hláška odesílací služby bez adresy příjemce (Resend ji do chyby rád zopakuje). */
+const bezAdres = (zprava: string, to: string) => (to ? zprava.split(to).join(bezSchranky(to)) : zprava);
+
 /**
  * Jedno místo, kde se e-mail opravdu odešle — a jediné, kde se čte
  * `error`. Nikdy nevyhazuje: volající dostane `{ sent, error }`
@@ -92,6 +100,10 @@ async function send({ label, to, subject, html, replyTo, attachments, headers }:
     return { sent: false, error: 'RESEND_API_KEY není nastavený' };
   }
   html = sPatickouProvozovatele(html);
+  // N84: předmět je jeden řádek — konec řádku z názvu podniku do hlavičky nepatří.
+  subject = subject.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 200);
+  // N85: do logu serveru jde jen doména příjemce (adresa hosta se nikam neukládá, ani sem).
+  const komuDoLogu = bezSchranky(to);
   try {
     const { error } = await new Resend(key).emails.send({
       from: sender(label),
@@ -104,13 +116,13 @@ async function send({ label, to, subject, html, replyTo, attachments, headers }:
       ...(headers ? { headers } : {}),
     });
     if (error) {
-      console.error(`[email] ${subject} → ${to}: ${error.message ?? String(error)}`);
+      console.error(`[email] ${subject} → ${komuDoLogu}: ${bezAdres(error.message ?? String(error), to)}`);
       return { sent: false, error: error.message ?? 'Odeslání odmítnuto' };
     }
     return { sent: true, error: null };
   } catch (e: any) {
     // Výjimka znamená, že spojení vůbec nevzniklo.
-    console.error(`[email] ${subject} → ${to}: ${e?.message ?? e}`);
+    console.error(`[email] ${subject} → ${komuDoLogu}: ${bezAdres(String(e?.message ?? e), to)}`);
     return { sent: false, error: e?.message ?? 'Odeslání se nepovedlo' };
   }
 }
@@ -352,6 +364,15 @@ export async function sendVoucherEmail(to: string, businessName: string, obsah: 
   // Jméno podniku jde do hlavičky „Od“: úhlové závorky a uvozovky by ji rozbily.
   const jmeno = businessName.replace(/[<>"\r\n]/g, '').trim().slice(0, 60) || 'podnik';
   return send({ label: `Managero — ${jmeno}`, to, replyTo: replyTo ?? null, subject: obsah.subject, html: obsah.html });
+}
+
+/**
+ * Účtenka z Terminálu hostovi (app/api/terminal/bills/[id]/email). Obsah skládá lib/terminalEmail.ts
+ * v jazyce podniku; odesílatelem je podnik, stejně jako u poukazu.
+ */
+export async function sendUctenkaEmail(to: string, businessName: string, obsah: { subject: string; html: string }): Promise<SendResult> {
+  const jmeno = businessName.replace(/[<>"\r\n]/g, '').trim().slice(0, 60) || 'podnik';
+  return send({ label: `Managero — ${jmeno}`, to, subject: obsah.subject, html: obsah.html });
 }
 
 /**

@@ -327,5 +327,14 @@
   "Zobrazit": "View",
   "Vrátit na tuto verzi": "Restore this version",
   "{n, plural, one {# poznámka} few {# poznámky} other {# poznámek}}": "{n, plural, one {# note} other {# notes}}",
-  "nová": "new"
+  "nová": "new",
+  "Receptura se neuložila. Oprav označené množství, nebo surovinu odeber.": "The recipe was not saved. Fix the marked amount or remove the ingredient.",
+  "Receptura by zůstala bez surovin. Doplň aspoň jednu, nebo ji smaž tlačítkem Smazat recepturu.": "The recipe would be left without ingredients. Add at least one, or delete it with the Delete recipe button.",
+  "Přidej aspoň jednu surovinu s množstvím.": "Add at least one ingredient with an amount.",
+  "Doplň množství.": "Enter the amount.",
+  "Vyber surovinu, nebo řádek odeber.": "Choose an ingredient or remove the row.",
+  "Nejvýš {n}.": "At most {n}.",
+  "Množství musí být číslo větší než nula.": "The amount must be a number greater than zero.",
+  "Doplň množství u suroviny {nazev} (číslo větší než nula), nebo ji odeber. Do té doby se receptura neukládá.": "Enter the amount for {nazev} (a number greater than zero) or remove it. Until then the recipe is not saved.",
+  "Chybí velikost balení — kolik porcí z něj vyjde, nespočítám.": "Package size is missing — I can't work out how many portions it yields."
 }

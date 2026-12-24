@@ -116,9 +116,39 @@ export const ostatni: Obsluha = (p, k) => {
 
   // ---- Pochvaly s body (kolo 5) ----
   if (cesta === '/api/rewards/awards') {
-    if (!opr.has('hodnoceni.zobrazit')) return chyba('Na tohle nemáš v tomto podniku oprávnění.', 403);
     const jmeno = (id: number) => LIDE.find(l => l.id === id);
-    const tvar = (a: DemoStav['pochvaly'][number]) => ({ id: a.id, userId: a.userId, name: jmeno(a.userId)?.name ?? '', avatar: jmeno(a.userId)?.avatar ?? null, points: a.points, reason: a.reason, givenBy: jmeno(a.givenBy)?.name ?? null, createdAt: a.createdAt });
+    const tvar = (a: DemoStav['pochvaly'][number]) => ({ id: a.id, userId: a.userId, name: jmeno(a.userId)?.name ?? '', avatar: jmeno(a.userId)?.avatar ?? null, points: a.points, reason: a.reason, givenBy: jmeno(a.givenBy)?.name ?? null, createdAt: a.createdAt, kind: a.kind ?? 'vedeni', valueTag: a.valueTag ?? null });
+    // Zeď díků (D6): na skutečném serveru ji vidí každý člen i tablet. Ukázka ji dřív vracela jen
+    // s `hodnoceni.zobrazit` a bez tvaru zdi — zaměstnanci se widget nenačetl.
+    const PRISPEVEK = 50;
+    const mesic = s.dnes.slice(0, 7);
+    const rozdano = () => s.pochvaly.filter(a => a.kind === 'kolega' && a.givenBy === meId && a.createdAt.startsWith(mesic)).reduce((n, a) => n + a.points, 0);
+    if (metoda === 'GET' && q.get('zed') === '1') {
+      const osobni = s.role !== 'kiosk';
+      const ukazkaZdi: DemoStav['pochvaly'] = [
+        { id: 11, userId: 5, points: 10, reason: 'Podržela mi bar, když se sešly tři objednávky najednou', givenBy: 3, createdAt: `${posunDen(s.dnes, -1)}T16:20:00Z`, kind: 'kolega', valueTag: 'tým' },
+        { id: 12, userId: 3, points: 5, reason: 'Vždycky po sobě nechá čistý mlýnek', givenBy: 2, createdAt: `${posunDen(s.dnes, -3)}T18:05:00Z`, kind: 'kolega', valueTag: 'čistota' },
+        { id: 13, userId: 6, points: 20, reason: 'Vzal za mě sobotní ranní', givenBy: 4, createdAt: `${posunDen(s.dnes, -5)}T09:40:00Z`, kind: 'kolega', valueTag: 'ochota' },
+      ];
+      return ok({
+        awards: [...s.pochvaly.filter(a => a.kind === 'kolega'), ...ukazkaZdi].map(tvar),
+        prispevek: osobni ? { mesicni: PRISPEVEK, zbyva: Math.max(0, PRISPEVEK - rozdano()) } : null,
+        hodnoty: ['ochota', 'čistota', 'tým', 'host'],
+        kolegove: osobni ? LIDE.filter(l => l.role !== 'kiosk' && l.id !== meId).map(l => ({ id: l.id, name: l.name, avatar: l.avatar })) : [],
+      });
+    }
+    if (metoda === 'POST' && p.telo?.kind === 'kolega') {
+      if (s.role === 'kiosk') return chyba('Z tabletu poděkovat nejde — přihlas se vlastním účtem.', 403);
+      const b = p.telo ?? {};
+      const body = Number(b.points);
+      if (![5, 10, 20].includes(body)) return chyba('Poděkování může nést 5, 10 nebo 20 bodů.', 400);
+      if (Number(b.userId) === meId) return chyba('Sám sobě poděkovat nejde.', 400);
+      if (rozdano() + body > PRISPEVEK) return chyba('Tenhle měsíc už ti tolik bodů k rozdání nezbývá.', 400);
+      const a = { id: Date.now(), userId: Number(b.userId), points: body, reason: b.reason ? String(b.reason).slice(0, 200) : null, givenBy: meId, createdAt: new Date().toISOString(), kind: 'kolega' as const, valueTag: b.valueTag ? String(b.valueTag) : null };
+      s.pochvaly.unshift(a);
+      return ok({ award: tvar(a), zbyva: Math.max(0, PRISPEVEK - rozdano()) });
+    }
+    if (!opr.has('hodnoceni.zobrazit')) return chyba('Na tohle nemáš v tomto podniku oprávnění.', 403);
     if (metoda === 'POST') {
       if (!opr.has('hodnoceni.hodnotit')) return chyba('Na tohle nemáš v tomto podniku oprávnění.', 403);
       const b = p.telo ?? {};

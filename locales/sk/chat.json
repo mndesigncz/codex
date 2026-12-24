@@ -7,7 +7,6 @@
   "Dnes": "Dnes",
   "Hledat kolegu": "Hľadať kolegu",
   "Hledat v konverzacích": "Hľadať v konverzáciách",
-  "Hledat v konverzacích…": "Hľadať v konverzáciách…",
   "Hledat v týmu…": "Hľadať v tíme…",
   "Jen vy dva": "Len vy dvaja",
   "Kolegy se nepodařilo načíst.": "Kolegov sa nepodarilo načítať.",
@@ -99,5 +98,6 @@
   "Kdo zprávu viděl": "Kto správu videl",
   "{n} z {celkem} lidí ve vlákně": "{n} z {celkem} ľudí vo vlákne",
   "Ještě neviděli": "Ešte nevideli",
-  "Viděli": "Videli"
+  "Viděli": "Videli",
+  "Hledat…": "Hľadať…"
 }

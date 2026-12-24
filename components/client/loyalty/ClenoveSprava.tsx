@@ -13,8 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BulkBar, Button, Card, Chip, EmptyState, ErrorBoundary, ErrorState, Field, Input, ListRow, Modal, SearchField, SelectBox, Select, Skeleton,
-  useLoad, useSelection, type BulkAction,
-} from '../../ui';
+  useLoad, useSelection, type BulkAction, PoleCisla } from '../../ui';
 import { cislo } from '@/lib/klientSprava/format';
 import { SEGMENTY_HOSTU, prumernyUcet, predKolika, stitkyHosta, type SegmentHostu } from '@/lib/klientSprava/segmentyHostu';
 import { useOpravneni } from '../../role/useOpravneni';
@@ -289,11 +288,11 @@ export default function ClenoveSprava({ oznam, hledat = '', dalsiAkce, otevritPr
               </Select>
             </Field>
             <Field id="cf-quiet" label={t('Nepřišli aspoň (dní)')} hint={t('Bez návštěvy se počítá od přidání do klubu.')}>
-              <Input id="cf-quiet" type="number" inputMode="numeric" min={1} max={3650} placeholder={t('třeba {n}', { n: 60 })} value={navrh.quietDays || ''}
+              <PoleCisla id="cf-quiet" min={1} max={3650} placeholder={t('třeba {n}', { n: 60 })} value={navrh.quietDays || ''}
                 onChange={e => nastavFiltr({ quietDays: Math.max(0, Math.min(3650, Math.floor(Number(e.target.value)) || 0)) })} />
             </Field>
             <Field id="cf-spend" label={t('Útrata od ({mena})', { mena: symbol })} hint={t('Celková útrata za celou dobu.')}>
-              <Input id="cf-spend" type="number" inputMode="numeric" min={1} placeholder={t('třeba {n}', { n: 2000 })} value={navrh.spendOver || ''}
+              <PoleCisla id="cf-spend" min={1} placeholder={t('třeba {n}', { n: 2000 })} value={navrh.spendOver || ''}
                 onChange={e => nastavFiltr({ spendOver: Math.max(0, Math.floor(Number(e.target.value)) || 0) })} />
             </Field>
           </div>

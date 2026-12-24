@@ -23,8 +23,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BarSpark, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Skeleton, Stat, StatRow, Switch, SwitchRow, Well,
-} from '../ui';
+  BarSpark, Button, Card, Chip, EmptyState, ErrorState, Field, Input, ListRow, Menu, Modal, Segmented, Skeleton, Stat, StatRow, Switch, SwitchRow, Well, PoleCisla } from '../ui';
 import { dbTimeDayHM } from '@/lib/pragueTime';
 import { useJazyk, useT, type PrekladFn } from '@/lib/i18n/client';
 import type { Jazyk } from '@/lib/i18n/config';
@@ -259,7 +258,7 @@ function BodyAUrovne({ toast, setUkladam }: { toast: (m: string) => void; setUkl
   };
   const cislo = (id: string, lb: string, hint: string, key: string, max: number, min = 0) => (
     <Field id={id} label={lb} hint={hint} error={chyby[key]}>
-      <Input id={id} type="number" min={min} max={max} disabled={!meni} className="!w-28" value={p[key] ?? 0} onChange={e => upravP({ ...p, [key]: e.target.value })} />
+      <PoleCisla id={id} min={min} max={max} disabled={!meni} className="!w-28" value={p[key] ?? 0} onChange={e => upravP({ ...p, [key]: e.target.value })} />
     </Field>
   );
   // Režim úrovní: z návštěv (výchozí), nebo z kumulované útraty. Prahy obou režimů
@@ -361,11 +360,11 @@ function BodyAUrovne({ toast, setUkladam }: { toast: (m: string) => void; setUkl
                 </div>
                 {t.atKey ? (
                   <Field id={`t-${t.id}`} label={podleUtraty ? `Útrata (${symbol})` : 'Návštěv'} error={chyby[t.atKey]}>
-                    <Input id={`t-${t.id}`} type="number" min={t.id === 'platinum' ? 0 : 1} max={podleUtraty ? MAX_PRAH_UTRATY : MAX_PRAH_NAVSTEV} disabled={!meni} className={podleUtraty ? '!w-32' : '!w-24'} value={p[t.atKey] ?? 0} onChange={e => upravP({ ...p, [t.atKey!]: e.target.value })} />
+                    <PoleCisla id={`t-${t.id}`} min={t.id === 'platinum' ? 0 : 1} max={podleUtraty ? MAX_PRAH_UTRATY : MAX_PRAH_NAVSTEV} disabled={!meni} className={podleUtraty ? '!w-32' : '!w-24'} value={p[t.atKey] ?? 0} onChange={e => upravP({ ...p, [t.atKey!]: e.target.value })} />
                   </Field>
                 ) : <span className="hidden sm:block" />}
                 <Field id={`d-${t.id}`} label="Sleva %" error={chyby[t.discKey]}>
-                  <Input id={`d-${t.id}`} type="number" min={0} max={90} disabled={!meni} className="!w-24" value={p[t.discKey] ?? 0} onChange={e => upravP({ ...p, [t.discKey]: e.target.value })} />
+                  <PoleCisla id={`d-${t.id}`} min={0} max={90} disabled={!meni} className="!w-24" value={p[t.discKey] ?? 0} onChange={e => upravP({ ...p, [t.discKey]: e.target.value })} />
                 </Field>
               </Well>
             ))}
@@ -580,7 +579,7 @@ function BonusAkce({ toast }: { toast: (m: string) => void }) {
                 {['1.5', '2', '3'].map(m => <Volba key={m} on={Number(f.multiplier) === Number(m)} onClick={() => { if (meni) set({ multiplier: m }); }}>{m.replace('.', ',')}×</Volba>)}
               </div>
               <Field id="ba-stamp" label={t('Razítek navíc')} hint={t('0 až 10. 0 = žádné.')}>
-                <Input id="ba-stamp" type="number" inputMode="numeric" min={0} max={10} className="!w-28 text-center" value={f.stampBonus} onChange={e => set({ stampBonus: e.target.value })} disabled={!meni} />
+                <PoleCisla id="ba-stamp" min={0} max={10} className="!w-28 text-center" value={f.stampBonus} onChange={e => set({ stampBonus: e.target.value })} disabled={!meni} />
               </Field>
             </div>
           </div>
@@ -590,8 +589,8 @@ function BonusAkce({ toast }: { toast: (m: string) => void }) {
               {DOW.map(d => <Volba key={d.d} on={f.days.includes(d.d)} onClick={() => { if (meni) flip(d.d); }}>{d.l}</Volba>)}
             </div>
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-4">
-              <Field id="ba-hf" label={t('Od hodiny')}><Input id="ba-hf" type="number" inputMode="numeric" min={0} max={23} className="sm:!w-24 text-center" value={f.hourFrom} onChange={e => set({ hourFrom: e.target.value })} disabled={!meni} /></Field>
-              <Field id="ba-ht" label={t('Do hodiny')}><Input id="ba-ht" type="number" inputMode="numeric" min={1} max={24} className="sm:!w-24 text-center" value={f.hourTill} onChange={e => set({ hourTill: e.target.value })} disabled={!meni} /></Field>
+              <Field id="ba-hf" label={t('Od hodiny')}><PoleCisla id="ba-hf" min={0} max={23} className="sm:!w-24 text-center" value={f.hourFrom} onChange={e => set({ hourFrom: e.target.value })} disabled={!meni} /></Field>
+              <Field id="ba-ht" label={t('Do hodiny')}><PoleCisla id="ba-ht" min={1} max={24} className="sm:!w-24 text-center" value={f.hourTill} onChange={e => set({ hourTill: e.target.value })} disabled={!meni} /></Field>
               <Field id="ba-vs" label={t('Platí od')}><Input id="ba-vs" type="date" value={f.validSince} onChange={e => set({ validSince: e.target.value })} disabled={!meni} /></Field>
               <Field id="ba-vt" label={t('Platí do')}><Input id="ba-vt" type="date" value={f.validTill} onChange={e => set({ validTill: e.target.value })} disabled={!meni} /></Field>
             </div>

@@ -36,7 +36,8 @@ function CenaPole({ hodnota, popis, onChange, disabled }: { hodnota: number; pop
     <Input value={text ?? cenaDoPole(hodnota)} inputMode="decimal" aria-label={popis} aria-invalid={platne ? undefined : true}
       className="text-right tabular-nums" disabled={disabled}
       onChange={e => { setText(e.target.value); const c = cenaZFormulare(e.target.value); if (c.ok) onChange(c.hodnota ?? 0); }}
-      onBlur={() => setText(null)} />
+      // Nečitelná cena v poli zůstane (červeně), ať ji jde opravit; dřív se potichu vrátila předchozí (N62).
+      onBlur={() => { if (platne) setText(null); }} />
   );
 }
 

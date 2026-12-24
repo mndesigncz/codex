@@ -303,7 +303,7 @@ function MinuleSmeny({ velikost, nahled }: WidgetProps) {
                 {s.rating ? <Chip tone="ok" size="sm" icon="star">{s.rating}/5</Chip> : <Chip tone="muted" size="sm">{t('Bez hodnocení')}</Chip>}
               </>}
               actions={navic.smi ? (
-                <Button variant="ghost" size="sm" iconOnly icon="sparkle" aria-label={t('Zapsat navíc ke směně {den}', { den: denKratceRadek(denZ(s.date), dnes, t) })}
+                <Button variant="ghost" size="sm" iconOnly icon="sparkle" className="tap-target" aria-label={t('Zapsat navíc ke směně {den}', { den: denKratceRadek(denZ(s.date), dnes, t) })}
                   title={t('Zapsat navíc')} onClick={() => setOknoNavic({ day: denZ(s.date), shiftId: typeof s.id === 'number' && s.id > 0 ? s.id : null })} />
               ) : undefined}
             />
