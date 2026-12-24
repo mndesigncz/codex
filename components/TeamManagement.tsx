@@ -539,7 +539,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
           <Rada deleni="pruzne" vyska="m">
             {/* Od šesti lidí se v seznamu hledalo Ctrl+F v prohlížeči (dřív až nad osm). */}
             {members.length >= 6
-              ? <SearchField value={hledat} onChange={setHledat} storageKey="tym" placeholder={t('Hledat člena — jméno, pozice…')} ariaLabel={t('Hledat člena týmu')} />
+              ? <SearchField value={hledat} onChange={setHledat} storageKey="tym" placeholder={t('Hledat…')} ariaLabel={t('Hledat člena týmu')} />
               : <span aria-hidden />}
             {/* Podle čeho je na řádku největší číslo, podle toho musí jít řadit (DESIGN „Řazení"). */}
             {hodiny && members.length > 2 && (
@@ -610,7 +610,7 @@ export default function TeamManagement({ user }: { user: { id: number; name: str
                   lead={<Avatar emoji={m.avatar} size="sm" />}
                   // Klepnutí na jméno otevře profil (řádek nese akce, celý klikací být nemůže).
                   title={smiProfil
-                    ? <button type="button" onClick={() => otevriProfil(m.id)} aria-label={t('Profil: {jmeno}', { jmeno: m.name })} className="max-w-full truncate text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{m.name}</button>
+                    ? <button type="button" onClick={() => otevriProfil(m.id)} aria-label={t('Profil: {jmeno}', { jmeno: m.name })} className="max-w-full break-words text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{m.name}</button>
                     : m.name}
                   meta={meta}
                   // Role (a „v jiném podniku") na ose textu pod meta — ne pod avatarem v druhém řádku.

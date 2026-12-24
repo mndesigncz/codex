@@ -573,23 +573,34 @@ function PraveNaSmene({ velikost, nahled }: WidgetProps) {
     telo = (
       <ul className="list">
         {lide.map(({ r, od }) => {
+          const prichodText = (x: typeof r, sm: string) => t('příchod {cas} · {smena}', { cas: odKdy(x.shiftSince ?? x.openSince), smena: sm });
+          const ukoncitTlacitko = (x: typeof r) => (smiUkoncit && x.openEntryId ? (
+            <Button variant="secondary" size="sm" onClick={() => setUkoncit(x)}
+              aria-label={t('Ukončit směnu: {jmeno}', { jmeno: x.name ?? t('bez jména') })}>
+              {t('Ukončit')}
+            </Button>
+          ) : null);
           const zapomenuty = ted - od.getTime() > ZAPOMENUTY_MS;
           const smena = r.shiftStart ? t('směna {cas}', { cas: `${fmtHM(r.shiftStart)}–${fmtHM(r.shiftEnd)}` }) : t('bez plánované směny');
           return (
             <ListRow key={r.id}
               lead={<Avatar emoji={r.avatar} size="sm" />}
               title={r.name ?? t('Bez jména')}
+              // N22: na telefonu stály v prvním řádku jméno, příchod, délka i „Ukončit" — na jméno
+              // zbylo 64 px (na 320 px 31) a z příchodu „příchod 07:32…". Telefon má proto druhý řádek
+              // na ose textu: příchod a směna vlevo (zalomí se), „Ukončit" vpravo. Počítač beze změny.
+              // Se „Zapomenutý odchod?" má řádek druhý řádek už z ocasu (chip + Ukončit) — tam se příchod zalomí pod jménem.
+              className={!zapomenuty && ukoncitTlacitko(r) ? 'max-sm:[&>.list-tail-akce]:!hidden' : ''}
               // Po pauze příchod směny (první), ne konec pauzy; délka je odpracovaná bez pauz.
-              // `detail`, ne `meta`: meta se zkracuje a na 390 px z ní zbylo „příchod 07:32…" (N22).
-              detail={t('příchod {cas} · {smena}', { cas: odKdy(r.shiftSince ?? r.openSince), smena })}
+              meta={zapomenuty ? undefined : <span className="max-sm:hidden">{prichodText(r, smena)}</span>}
+              detail={zapomenuty ? prichodText(r, smena) : undefined}
               value={zapomenuty ? undefined : delkaSlovy(t, odpracovanoVeSmene(r, ted))}
               right={zapomenuty ? <Chip tone="wait" size="sm">{t('Zapomenutý odchod?')}</Chip> : undefined}
-              actions={smiUkoncit && r.openEntryId ? (
-                <Button variant="secondary" size="sm" onClick={() => setUkoncit(r)}
-                  aria-label={t('Ukončit směnu: {jmeno}', { jmeno: r.name ?? t('bez jména') })}>
-                  {t('Ukončit')}
-                </Button>
-              ) : undefined}
+              actions={ukoncitTlacitko(r) ?? undefined}
+              telefon={zapomenuty ? undefined : <>
+                <span className="min-w-0 flex-1 text-[13px] leading-snug text-black/55 text-pretty" data-prichod-telefon>{prichodText(r, smena)}</span>
+                {ukoncitTlacitko(r)}
+              </>}
             />
           );
         })}
@@ -1254,7 +1265,7 @@ function SouhrnHodin({ velikost, nastaveni, nahled }: WidgetProps<{ obdobi?: str
             return (
               <ListRow key={r.id} {...radek}
                 title={profil && otevriProfil
-                  ? <button type="button" onClick={() => otevriProfil(Number(r.id))} aria-label={`Profil: ${r.jmeno}`} className="max-w-full truncate text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{r.jmeno}</button>
+                  ? <button type="button" onClick={() => otevriProfil(Number(r.id))} aria-label={`Profil: ${r.jmeno}`} className="max-w-full break-words text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">{r.jmeno}</button>
                   : r.jmeno}
                 actions={<Menu size="sm" label={smiPremie ? t('Prémie a srážky: {jmeno}', { jmeno: r.jmeno }) : t('Akce: {jmeno}', { jmeno: r.jmeno })} items={polozky} />} />
             );

@@ -12,6 +12,7 @@ import { mzdyZaObdobi, mzdyZRadku, souhrnHodin, upravyPoLidech, obdobiDni, zazna
 import { obdobiZPresetu } from '../../lib/obdobi.ts';
 import { kObjednani, objednanePolozky } from '../../lib/nakupSeznam.ts';
 import { formatMoney } from '../../lib/money.ts';
+import { delka } from '../../lib/postupyPrehled.ts';
 
 const cti = (cesta: string) => readFileSync(new URL(`../../${cesta}`, import.meta.url), 'utf8');
 
@@ -178,5 +179,19 @@ export default function ({ eq, ok }: Testy) {
     ok('D5: sklad ukázky unese desetinná množství', /'\/api\/inventory\/format'\) return ok\(\{ mnozstvi: true, prahy: true \}\)/.test(cti('lib/demo/routy/sklad.ts')));
     ok('D6: Zeď díků má v ukázce vlastní tvar pro každého člena a uložené rozložení nese den uložení',
       /metoda === 'GET' && q\.get\('zed'\) === '1'/.test(cti('lib/demo/routy/ostatni.ts')) && /upraveno: new Date\(\)\.toISOString\(\) \};/.test(cti('lib/demo/routy/zaklad.ts')));
+  }
+
+  // ---- N13–N34: úzké obrazovky a drobnosti ----
+  {
+    eq('N20: délka průběhu je slovy s jednotkou, ne „17:00"', [delka(1020), delka(75)], ['17 min', '1 min 15 s']);
+    ok('N13: dok s pěti položkami má pod 360 px užší okraje', /'px-3 max-\[359px\]:px-1\.5 max-\[359px\]:min-w-\[44px\]/.test(cti('components/ui/Dock.tsx')));
+    ok('N14: nadpis stránky se pod 360 px zmenší a dlouhé slovo zalomí', /t-page text-balance \[overflow-wrap:anywhere\] max-\[359px\]:!text-\[26px\]/.test(cti('components/ui/PageHeader.tsx')));
+    ok('N15: pás zaměstnance startuje do 1024 px zúžený', /if \(window\.innerWidth < 1024\) setSidebarOpen\(false\)/.test(cti('components/employee/EmployeeLayout.tsx')));
+    const mn = cti('components/ui/MonthNav.tsx');
+    ok('N17: MonthNav zkracuje název měsíce podle místa a rok skládá sám', /data-mesic-stupen=\{stupen\}/.test(mn) && /return `\$\{zkratka\.replace\(\/\\\.\$\/, ''\)\} \$\{y\}`;/.test(mn));
+    ok('N24: toast se drží nad patičkou otevřeného okna', /\[role="dialog"\] \.okno-paticka/.test(cti('components/ui/Toast.tsx')));
+    ok('N25: pás Segmented přichytává s vnitřním odsazením', / p-1 scroll-px-1 /.test(cti('components/ui/Segmented.tsx')));
+    const css = cti('app/globals.css');
+    ok('N23: odkaz v hlavičce widgetu a počty v pilulkách mají dost kontrastu', /\.w-ovladani \{ color: rgba\(22,24,26,0\.66\); \}/.test(css) && /\.filter-pill\.seg-off > span\.opacity-60, \.filter-pill\.seg-off > span\.opacity-70 \{ opacity: 1; \}/.test(css));
   }
 }

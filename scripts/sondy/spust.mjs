@@ -184,6 +184,7 @@ export const ZELENE = [
   'k87-za-body-z',
   'k87-za-body-ved',
   'k88-souhlas',
+  's2-opravy',
   // právní stránky 2026-10-21: provozovatel, obchodní podmínky, DPA, subzpracovatelé (cs + en)
   'pravni',
   // spuštění, balík C: fyzické kartičky (správa, přiřazení u kasy, Moje)

@@ -16,7 +16,6 @@
   "Formát času": "Time format",
   "Formát čísel a měny": "Number and currency format",
   "Hledat člena týmu": "Search team members",
-  "Hledat člena — jméno, pozice…": "Search members — name, position…",
   "Hodinová sazba ({mena}/h)": "Hourly rate ({mena}/h)",
   "Hotovo": "Done",
   "Integrace": "Integrations",
@@ -199,5 +198,6 @@
   "Token se smaže a tlačítko Publikovat z Plánování zmizí. Co už v Noisium je, tam zůstane.": "The token is deleted and the Publish button disappears from Planning. Whatever is already in Noisium stays there.",
   "Zpět": "Back",
   "Odpojit": "Disconnect",
-  "Propojit znovu jde kdykoli novým tokenem.": "You can reconnect any time with a new token."
+  "Propojit znovu jde kdykoli novým tokenem.": "You can reconnect any time with a new token.",
+  "Hledat…": "Search…"
 }

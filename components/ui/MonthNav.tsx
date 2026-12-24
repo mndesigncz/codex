@@ -32,7 +32,10 @@ export function nazevMesice(mesic: string, jazyk: Jazyk): string {
 /** „2026-12" → „pro 2026" / „Dez. 2026" — když se celý název mezi šipky nevejde. */
 export function nazevMesiceKratce(mesic: string, jazyk: Jazyk): string {
   const [y, m] = mesic.split('-').map(Number);
-  return new Intl.DateTimeFormat(LOCALE_PRO_JAZYK[jazyk], { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+  // Měsíc a rok se skládají ručně: `month: 'short'` spolu s rokem dá v češtině celé „prosinec 2026"
+  // a ve slovenštině „12/2026" (zvyklost ICU), samotný měsíc je ale všude zkratka („pro", „Dez", „gru").
+  const zkratka = new Intl.DateTimeFormat(LOCALE_PRO_JAZYK[jazyk], { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+  return `${zkratka.replace(/\.$/, '')} ${y}`;
 }
 /** „2026-12" → „12/2026" — poslední stupeň pro 320 px vedle dalších tlačítek. */
 export function mesicCislem(mesic: string): string {

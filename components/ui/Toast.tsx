@@ -101,13 +101,19 @@ export function Toast({ message, onClose, tone = 'ok', ms, action, id }: {
   useEffect(() => {
     if (identita === null) { setNadPatickou(null); return; }
     const zmer = () => {
+      if (window.innerWidth >= 768) { setNadPatickou(null); return; }
       const paticky = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] .okno-paticka')).filter(e => e.offsetParent !== null);
       const p = paticky[paticky.length - 1];
-      if (!p || window.innerWidth >= 768) { setNadPatickou(null); return; }
+      const okno = p?.closest<HTMLElement>('[role="dialog"]');
+      if (!p || !okno) { setNadPatickou(null); return; }
       const r = p.getBoundingClientRect();
       // Jen patička, která opravdu sedí u spodní hrany (list zdola); okno uprostřed toast nekryje.
-      const odSpodu = Math.round(window.innerHeight - r.top + 8);
-      setNadPatickou(r.bottom > window.innerHeight - 120 && odSpodu > 0 ? odSpodu : null);
+      if (r.bottom <= window.innerHeight - 120) { setNadPatickou(null); return; }
+      // Nejlíp nad celý list (na ztmavené pozadí, kde nic ke zmáčknutí není). Když list sahá skoro
+      // ke stropu, aspoň nad patičku — hlavní tlačítka zůstanou volná.
+      const vrch = okno.getBoundingClientRect().top;
+      const odSpodu = Math.round(window.innerHeight - (vrch >= 64 ? vrch : r.top) + 8);
+      setNadPatickou(odSpodu > 0 ? odSpodu : null);
     };
     zmer();
     const tik = setInterval(zmer, 300);

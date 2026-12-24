@@ -632,7 +632,7 @@ export default function Attendance({ user: _user }: { user: { id?: string | numb
                     // Celý řádek klikací být nemůže — uvnitř jsou Upravit a Smazat.
                     title={smiProfil && otevriProfil ? (
                       <button type="button" onClick={() => otevriProfil(Number(e.employeeId))} aria-label={`Profil: ${e.employeeName ?? t('Neznámý')}`}
-                        className="max-w-full truncate text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">
+                        className="max-w-full break-words text-left rounded-sm hover:underline decoration-black/25 underline-offset-2">
                         {e.employeeName ?? t('Neznámý')}
                       </button>
                     ) : (e.employeeName ?? t('Neznámý'))}

@@ -1680,8 +1680,10 @@ export default function ScheduleBuilder({ onNavigate, user }: Props & { onNaviga
         {/* Na telefonu měsíc ukazuje už MonthNav pod ním; nadpis tam jen opakuje totéž (zůstává pro odečítač). */}
         <h2 id="planovac-nadpis" className="t-card cz-sentence max-sm:sr-only">{monthLabel(month, jazyk)}</h2>
         {/* Šipky pro libovolný měsíc, pilulky pro dva obvyklé (tento slouží i jako „zpět na dnešek"). */}
-        <div className="flex max-sm:flex-nowrap flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
-          <MonthNav value={month} onChange={(m) => { zmenMesic(m); }} className="max-sm:flex-1 max-sm:w-auto" />
+        {/* N17: pod 360 px se vedle „Filtry" a přepínače pohledu na název měsíce nedostalo (29 px, „D…") —
+            přepínač měsíce tam má vlastní řádek, od 360 px se zkrátí podle místa (MonthNav). */}
+        <div className="flex max-sm:flex-nowrap max-[359px]:!flex-wrap flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+          <MonthNav value={month} onChange={(m) => { zmenMesic(m); }} className="max-sm:flex-1 max-sm:w-auto max-[359px]:!basis-full" />
           <div className="flex gap-1.5 shrink-0 max-sm:hidden" role="group" aria-label={t('Rychlý výběr měsíce')}>
             {rychleMesice.map(m => (
               <button key={m.id} type="button" aria-pressed={month === m.id} onClick={() => zmenMesic(m.id)}
