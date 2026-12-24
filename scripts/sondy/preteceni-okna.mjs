@@ -96,6 +96,14 @@ for (const [w, jazyk] of [[320, 'cs'], [320, 'de'], [390, 'cs']]) {
     await otevriStranku(p, url('employer', 'tasks'));
     if (await klikni(p, t.novyUkol, popis, t.dalsiAkce)) await prover(p, `${popis} Nový úkol`);
 
+    // Úkoly: detail úkolu — text tlačítek v patičce se do nich vejde (na 320 px byl oříznutý z obou stran)
+    await otevriStranku(p, url('employer', 'tasks'));
+    await p.getByText('Vyčistit lednici a mrazák u baru').first().click();
+    const paticka = dialog(p).locator('.okno-paticka');
+    tvrdi(`${popis}: detail úkolu má patičku s akcemi`, await dokud(() => paticka.isVisible().catch(() => false), 4000));
+    const orez = await paticka.locator('button').evaluateAll(els => els.filter(b => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || b.getBoundingClientRect().left < 0 || b.getBoundingClientRect().right > innerWidth).map(b => b.innerText));
+    tvrdi(`${popis}: tlačítka patičky nejsou oříznutá`, orez.length === 0, orez.join(' | '));
+
     // Sklad: Přidat položku
     await otevriStranku(p, url('employer', 'inventory'));
     if (await klikni(p, t.pridatPolozku, popis, t.dalsiAkce)) {
