@@ -243,8 +243,9 @@ for (const w of [390, 320]) {
 // N58) Počítač: pod stránkou je místo, aby šel poslední řádek vysunout nad plovoucí chat.
 {
   const { ctx, p } = await finance(1280, 900);
-  await p.evaluate(() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; });
-  await p.waitForTimeout(400);
+  // Na zatíženém stroji karty dorůstají i po prvním sjetí dolů (data přijdou později): sjíždět, dokud výška roste.
+  const vyska = () => p.evaluate(() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; return m.scrollHeight; });
+  for (let v = 0, n = await vyska(), i = 0; v !== n && i < 20; i++) { v = n; await p.waitForTimeout(400); n = await vyska(); }
   const m = await p.evaluate(() => {
     const chat = [...document.querySelectorAll('div.fixed')].map(e => e.getBoundingClientRect()).find(r => r.width > 40 && r.width < 80 && r.right > innerWidth - 40 && r.bottom > innerHeight - 40);
     const radky = [...document.querySelectorAll('section[aria-labelledby="finance-vydaje"] li')].filter(e => e.offsetParent);
@@ -272,6 +273,13 @@ for (const w of [390, 320]) {
   const dnes = await p.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague' }).format(new Date()));
   const smeny = async () => { const d = (await api(p, `/api/schedule?month=${mesic}`)).data; return (d.shifts ?? d.schedule ?? d).map(x => x.date); };
   const pred = await smeny();
+  // Na konci měsíce plánovač otevírá rovnou příští měsíc (mesicPlanovace) — tahle kontrola je o tom dnešním.
+  const nazevDnes = new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric', timeZone: 'Europe/Prague' }).format(new Date());
+  const vidiDnes = async () => (await p.locator('main').innerText()).toLowerCase().includes(nazevDnes.toLowerCase());
+  if (!(await vidiDnes())) {
+    await p.locator('main').getByRole('button', { name: 'Předchozí měsíc' }).first().click();
+    await p.waitForTimeout(800);
+  }
   await p.locator('main').getByRole('button', { name: 'Další akce', exact: true }).first().click();
   const polozka = p.getByRole('menuitem', { name: /Vymazat/ });
   const popis = (await polozka.innerText()).replace(/\s+/g, ' ');

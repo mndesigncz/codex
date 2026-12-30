@@ -12,9 +12,11 @@ import { poctySegmentu } from '@/lib/klientSprava/segmentyHostu';
 import { benefitLabel, conditionBadges } from '@/lib/kuponyPopisky';
 import { kusyZbyva, stavKuponu } from '@/lib/kuponyPravidla';
 import { odhadSlevy, souhrnKuponu } from '@/lib/kuponyPrehled';
+import { kodKuponu, duvodNeKupon } from '@/lib/kuponQr';
+import { normalizujPravidlo, platiTed, prazskeTed } from '@/lib/bonusAkce';
 import {
   HOSTE, SKUPINY, STOLY, UROVNE, SLUG, NAZEV, KAMPANE_RAZITEK, STATISTIKA_RAZITEK, KUPONY_RADKY, PROMO_KODY,
-  automatizace, hodnoceni, kampane, menuEditor, ulozMenuEditor, plastoveKarty, poukazy, profil, rezervaceDne,
+  automatizace, hodnoceni, kampane, menuEditor, ulozMenuEditor, ulozProfil, bonusoveAkce, ulozBonusovouAkci, smazBonusovouAkci, KODY_KUPONU, plastoveKarty, poukazy, profil, rezervaceDne,
 } from '../data/klient';
 
 /** Dny posunu → časové razítko „YYYY-MM-DD HH:MM:SS" (ukázka nepotřebuje zónu). */
@@ -155,6 +157,7 @@ export const klient: Obsluha = (p, k) => {
     const h = HOSTE.find(x => x.id === Number(q.get('customerId')));
     return ok({ notes: h?.poznamka ? [{ id: h.id, body: h.poznamka, created_at: kdy(dnes, -40, '11:00'), autor: 'Marta' }] : [] });
   }
+  if (cesta === '/api/client/admin/profile' && p.metoda === 'PUT') return ok({ ok: true, profile: ulozProfil(p.telo) });
   if (cesta === '/api/client/admin/profile') return ok({ profile: profil(), url: `https://www.managero.app/client/${SLUG}`, boards: [{ slug: 'denni', name: 'Denní menu', items: 8, linked: 8 }] });
   if (cesta === '/api/client/admin/broadcast') {
     const dosah = q.get('dosah');
@@ -217,10 +220,18 @@ export const klient: Obsluha = (p, k) => {
   }
   if (cesta === '/api/client/cards') return ok(plastoveKarty(dnes));
   if (cesta === '/api/client/admin/bonus-rules') {
-    return ok({ rules: [
-      { id: 1, name: 'Dvojitá razítka v úterý', multiplier: 1, stampBonus: 1, days: [2], hourFrom: 14, hourTill: 17, validSince: null, validTill: null, active: false },
-      { id: 2, name: 'Šťastná hodina', multiplier: 2, stampBonus: 0, days: [1, 2, 3, 4, 5], hourFrom: 14, hourTill: 16, validSince: null, validTill: null, active: false },
-    ], bezi: [] });
+    const b = p.telo ?? {};
+    if (p.metoda === 'DELETE') return smazBonusovouAkci(Number(q.get('id'))) ? ok() : chyba('Akce nenalezena.', 404);
+    if (p.metoda === 'POST' || p.metoda === 'PATCH') {
+      const id = p.metoda === 'PATCH' ? Number(b.id) : null;
+      if (id != null && b.name === undefined && typeof b.active === 'boolean') return ulozBonusovouAkci(id, { active: b.active }) ? ok() : chyba('Akce nenalezena.', 404);
+      const v = normalizujPravidlo(b);
+      if (!v.ok) return chyba(v.error);
+      return ulozBonusovouAkci(id, v.value) ? ok() : chyba('Akce nenalezena.', 404);
+    }
+    const rules = bonusoveAkce();
+    const ted = prazskeTed();
+    return ok({ rules, nowActive: rules.filter(r => platiTed(r, ted)).map(r => r.id) });
   }
   if (cesta === '/api/menu' && p.metoda === 'GET') return ok({ boards: menuEditor(), vatPayer: demoPlatceDph() });
   if (cesta === '/api/menu' && p.metoda === 'PUT') {
@@ -229,7 +240,20 @@ export const klient: Obsluha = (p, k) => {
     k.hlas('menu-ulozeno', { menu: board.id });
     return ok({ board });
   }
-  if (cesta === '/api/client/admin/redeem' && p.metoda === 'POST') { k.hlas('kupon-uplatnen', { kod: String(p.telo?.code ?? '') }); return ok({ ok: true, title: String(p.telo?.code) === 'KV4-821' ? 'Sirup do kávy' : 'Káva podle výběru', benefit: 'zdarma', badges: [] }); }
+  if (cesta === '/api/client/admin/redeem' && p.metoda === 'POST') {
+    // N92: ukázka zná jen vydané kódy a chová se jako server — náhled nic neuplatní, podruhé kupon neprojde.
+    const kod = kodKuponu(p.telo?.payload ?? p.telo?.code);
+    if (!kod) return chyba(duvodNeKupon(p.telo?.payload ?? p.telo?.code));
+    const kupon = KODY_KUPONU[kod];
+    if (!kupon) return chyba('Takový kupon tu není.', 404);
+    const problem = kupon.uplatneno ? 'Už uplatněno dnes.' : null;
+    const { title, description, benefit, customer } = kupon;
+    if (p.telo?.preview === true) return ok({ preview: true, code: kod, title, description, customer, benefit, badges: [], redeemed: kupon.uplatneno, problem, usable: !problem, minOrderValue: null, warnings: [], needsConfirm: false });
+    if (problem) return chyba(problem, 409, { title });
+    kupon.uplatneno = true;
+    k.hlas('kupon-uplatnen', { kod });
+    return ok({ ok: true, title, customer, benefit, badges: [], warnings: [] });
+  }
   if (cesta === '/api/client/admin/loyalty/prehled') return ok({ dny: radaPoDnech(dnes).map(d => ({ den: d.day, rozdano: d.points_given, utraceno: d.points_spent })), souhrn: {} });
   if (cesta === '/api/client/admin/orders') return ok({ orders: [], souhrn: { pocet: 9, soucet: 2140, hotovych: 8, prumer: 238, neprijato: 0 }, celkem: 0 });
   if (cesta === '/api/client/admin/banners') return ok({ banners: [] });

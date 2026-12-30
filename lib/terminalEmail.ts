@@ -8,7 +8,7 @@
 // Jméno podniku, položky i patička jdou do HTML jen přes escHtml.
 //
 // Co se děje s adresou hosta: přijde v těle požadavku, předá se odesílací službě a zahodí se. K účtu
-// se neukládá. V auditu zůstane jen zamaskovaná („j•••@seznam.cz“), aby šlo dohledat, že se účtenka
+// se neukládá. V auditu zůstane jen zamaskovaná („j•••@s•••.cz“), aby šlo dohledat, že se účtenka
 // posílala, ale ne komu přesně.
 
 import { escHtml, normalizujEmail, vypadaJakoEmail } from './emailAdresa.ts';
@@ -33,11 +33,16 @@ export function emailHosta(raw: unknown): string | null {
   return e;
 }
 
-/** Adresa do auditu a do hlášky: první znak a doména („j•••@seznam.cz“). Celá adresa se nikam neukládá. */
+/**
+ * Adresa do auditu a do hlášky: první znak schránky, první znak domény a koncovka („j•••@s•••.cz“). Celá adresa
+ * se nikam neukládá. N85: celá doména u vlastní domény („jan@novak.cz“) říkala, komu přesně e-mail šel.
+ */
 export function maskujEmail(email: string): string {
   const at = email.lastIndexOf('@');
   if (at < 1) return '•••';
-  return `${email[0]}•••${email.slice(at)}`;
+  const domena = email.slice(at + 1);
+  const tecka = domena.lastIndexOf('.');
+  return `${email[0]}•••@${domena.slice(0, 1)}•••${tecka > 0 ? domena.slice(tecka) : ''}`;
 }
 
 const OBAL = 'font-family:-apple-system,system-ui,sans-serif;max-width:520px;margin:0 auto;padding:28px;background:#F1F4EC;color:#16181A;border-radius:20px;';
@@ -80,7 +85,7 @@ export function emailUctenky(u: UctenkaTisk, v: { odkaz: string; t: Preklad; jaz
         </p>
         <p style="margin:14px 0 0;font-size:13px;${TLUMENE}">${escHtml(t('Na odkazu je účtenka včetně údajů podniku a rozpisu DPH; dá se vytisknout nebo uložit jako PDF.'))}</p>
         ${u.paticka ? `<p style="margin:14px 0 0;font-size:13px;white-space:pre-line;${TLUMENE}">${escHtml(u.paticka)}</p>` : ''}
-        <p style="margin:16px 0 0;font-size:12px;color:#8a917f;">${escHtml(t('Tenhle e-mail ti na tvoje přání poslala obsluha podniku {podnik}. Adresu si podnik neukládá a nic dalšího ti na ni nepřijde.', { podnik: u.podnik.nazev }))}</p>
+        <p style="margin:16px 0 0;font-size:12px;color:#8a917f;">${escHtml(t('Tenhle e-mail ti na tvoje přání poslala obsluha podniku {podnik}. Adresu si podnik neukládá a nic dalšího ti na ni nepřijde.', { podnik: u.podnik.nazev }))} ${escHtml(t('Na tenhle e-mail neodpovídej, odpověď se k podniku nedostane.'))}</p>
       </div>`,
   };
 }

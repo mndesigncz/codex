@@ -135,6 +135,10 @@ function Dlazdice({ s, now, price, minuty, onStul }: { s: StavStolu; now: number
   // + obsluha) — stavový čip dřív přidával čtvrtý řádek a mřížka se rozjížděla. Méně linek: volný stůl je
   // tichá jamka bez čárkovaného rámu, obsazený bílá karta se stínem bez silné černé linky; stav nese výplň
   // (jantarová = čeká na odeslání, limetka = chce platit) a malý odznak vpravo nahoře.
+  // N75: s odznakem zbyde na jméno míň místa („Loung…“) — delší jméno se napíše menším písmem na dva řádky, výška dlaždice se nemění.
+  const odznak = stav === 'odeslat' || stav === 'platit';
+  const pismo = s.stul.name.length > (odznak ? 9 : 10) ? 'text-[17px] leading-[1.15] line-clamp-2 [overflow-wrap:anywhere]'
+    : odznak && s.stul.name.length > 6 ? 'text-[20px] max-[359px]:text-[16px] leading-[1.15] line-clamp-2' : 'text-[24px] leading-tight truncate';
   const plocha = {
     volny: 'well',
     otevreny: 'bg-[var(--surface)] border border-[var(--surface-line)] shadow-[shadow:var(--shadow-card)]',
@@ -147,14 +151,14 @@ function Dlazdice({ s, now, price, minuty, onStul }: { s: StavStolu; now: number
     <button type="button" onClick={() => onStul(s)} aria-label={popisStolu(s, t, price, minuty, now)}
       className={`w-full h-[116px] rounded-[var(--r-lg)] px-3.5 py-3 text-left flex flex-col transition active:scale-[0.97] ${plocha}`}>
       <span className="flex items-start justify-between gap-2">
-        <span className={`min-w-0 text-[24px] leading-tight font-bold tracking-tight truncate ${obsazeny ? '' : 'text-black/70'}`}>{s.stul.name}</span>
+        <span className={`min-w-0 font-bold tracking-tight ${pismo} ${obsazeny ? '' : 'text-black/70'}`}>{s.stul.name}</span>
         {stav === 'odeslat' && (
           <span aria-hidden className="shrink-0 h-7 px-2 rounded-full bg-[var(--surface)] text-[var(--wait-ink)] text-sm font-bold tabular-nums inline-flex items-center gap-1">
             <Icon name="send" size={14} />{s.kOdeslani}
           </span>
         )}
         {stav === 'platit' && (
-          <span aria-hidden className="shrink-0 h-7 w-7 rounded-full bg-[#16181A] text-[var(--lime)] grid place-items-center"><Icon name="receipt" size={14} /></span>
+          <span aria-hidden className="shrink-0 h-8 w-8 rounded-full bg-[#16181A] text-white grid place-items-center"><Icon name="receipt" size={18} strokeWidth={2.2} /></span>
         )}
       </span>
       {obsazeny ? (

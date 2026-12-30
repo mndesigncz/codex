@@ -167,11 +167,11 @@ export function PresunOkno({ bill, rezim, predvybrano, stoly, ostatniUcty, onClo
             <div className="space-y-3">
               <Button variant={cil?.druh === 'novy' ? 'primary' : 'secondary'} icon="plus" className="w-full" onClick={() => setCil({ druh: 'novy' })}>{t('Nový účet bez stolu')}</Button>
               <ul className="grid grid-cols-2 gap-2">
-                {stoly.map(s => {
-                  const jeTenHle = s.ucty.length === 0 && s.stul.id === bill.tableId;
+                {/* N96: vlastní stůl účtu není cíl přesunu (nový účet u téhož stolu dělá Rozdělit). */}
+                {stoly.filter(s => s.stul.id !== bill.tableId).map(s => {
                   return (
                     <li key={s.stul.id}>
-                      <button type="button" aria-pressed={cilJeStul(s.stul.id)} disabled={jeTenHle && celyUcet} onClick={() => setCil({ druh: 'stul', tableId: s.stul.id })}
+                      <button type="button" aria-pressed={cilJeStul(s.stul.id)} onClick={() => setCil({ druh: 'stul', tableId: s.stul.id })}
                         className={`w-full min-h-14 rounded-2xl px-3 py-1.5 text-left transition active:scale-[0.97] disabled:opacity-40 ${cilJeStul(s.stul.id) ? 'seg-on' : 'bg-black/[0.05] hover:bg-black/[0.08]'}`}>
                         <span className="block font-semibold truncate">{s.stul.name}</span>
                         <span className="block t-meta !text-current opacity-70 tabular-nums">{s.ucty.length ? `${price(s.total)}` : t('Volný')}</span>

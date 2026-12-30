@@ -271,10 +271,10 @@ export function HosteOkno({ open, hodnota, onClose, onVyber }: { open: boolean; 
 }
 
 // ---------------------------------------------------------------------------
-// Předúčet: co host zaplatí, ukázané na tabletu (tisk není)
+// Předúčet: co host zaplatí, ukázané na tabletu nebo vytištěné (N96)
 // ---------------------------------------------------------------------------
 
-export function PreducetOkno({ bill, onClose, onZaplatit }: { bill: TUcet | null; onClose: () => void; onZaplatit: () => void }) {
+export function PreducetOkno({ bill, onClose, onZaplatit, onTisk, tisknu = false }: { bill: TUcet | null; onClose: () => void; onZaplatit: () => void; onTisk: (b: TUcet) => void; tisknu?: boolean }) {
   const t = useT('kiosk');
   const price = usePrice();
   const chodNazev = useNazevChodu();
@@ -282,7 +282,7 @@ export function PreducetOkno({ bill, onClose, onZaplatit }: { bill: TUcet | null
   const chody = chodyUctu(bill);
   return (
     <Modal open onClose={onClose} className="terminal-okno" size="md" title={t('Předúčet')} subtitle={nazevUctu(bill, t('Rychlý účet'))}
-      footer={<><Button variant="secondary" size="lg" onClick={onClose}>{t('Zavřít')}</Button><Button variant="primary" size="lg" icon="coins" onClick={onZaplatit}>{t('Zaplatit')}</Button></>}>
+      footer={<><Button variant="secondary" size="lg" onClick={onClose}>{t('Zavřít')}</Button><Button variant="secondary" size="lg" icon="print" loading={tisknu} onClick={() => onTisk(bill)}>{t('Vytisknout')}</Button><Button variant="primary" size="lg" icon="coins" onClick={onZaplatit}>{t('Zaplatit')}</Button></>}>
       <div className="space-y-4">
         {chody.map(c => (
           <section key={c.chod}>

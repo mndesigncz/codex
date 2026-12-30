@@ -9,7 +9,7 @@
 // „Celkový čas" verzálkami ručně → t-label. „Dokončit" je primary vždy: běžec visí nad
 // stránkou, která svou limetku už má (DP: jedna limetka na obrazovce).
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import React, { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useProcedures } from './ProcedureProvider';
 import { parseSteps, cisloZTextu, mimoRozsah, rozsahKroku } from '@/lib/steps';
 import { SKIP_REASONS } from '@/lib/procedureScoring';
@@ -71,6 +71,27 @@ function useOdsazeniZaPasem(aktivni: boolean) {
   return left;
 }
 
+/** Jak dlouho visí shrnutí hotového postupu, než zmizí samo (N94). */
+const OSLAVA_MS = 8000;
+
+/** N94: běžec leží nad stránkou — dokud je otevřený, dostane stránka dole tolik místa, aby šly zakryté řádky odrolovat nad něj.
+ *  Terminál má vlastní rozvržení na výšku okna, tam se nic nepřidává. */
+function useMistoPodBezcem(ref: React.RefObject<HTMLDivElement | null>, klic: string) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined' || document.querySelector('[data-terminal]')) return;
+    // Roluje <main> (rozhraní jsou na výšku okna), ne dokument — místo dostane on, přes proměnnou v app/globals.css.
+    const koren = document.documentElement;
+    const zmer = () => koren.style.setProperty('--bezec-dole', `${Math.round(window.innerHeight - el.getBoundingClientRect().top + 16)}px`);
+    zmer();
+    koren.dataset.bezecOtevren = '';
+    const ro = new ResizeObserver(zmer);
+    ro.observe(el);
+    window.addEventListener('resize', zmer);
+    return () => { ro.disconnect(); window.removeEventListener('resize', zmer); delete koren.dataset.bezecOtevren; koren.style.removeProperty('--bezec-dole'); };
+  }, [ref, klic]);
+}
+
 export default function FloatingRunner() {
   const t = useT('postupy');
   const { active, justCompleted, syncFailed, toggleItem, toggleSkip, setSkipReason, setValue, complete, cancel, dismissCelebration } = useProcedures();
@@ -101,13 +122,22 @@ export default function FloatingRunner() {
   // Reset transient UI when a new run starts / celebration appears.
   useEffect(() => { if (active) { setMinimized(false); setConfirmClose(false); setConfirmFinish(false); setTexty({}); setChybiHodnota(null); } }, [active?.id]);
 
+  const obal = useRef<HTMLDivElement>(null);
+  useMistoPodBezcem(obal, active && !minimized ? `beh-${active.id}` : '');
+  const oslava = !active && justCompleted ? justCompleted : null;
+  useEffect(() => {
+    if (!oslava) return;
+    const c = setTimeout(dismissCelebration, OSLAVA_MS);
+    return () => clearTimeout(c);
+  }, [oslava, dismissCelebration]);
+
   if (!active && !justCompleted) return null;
 
   // ---- Celebration ----
   if (!active && justCompleted) {
     return (
       <div className={POZICE} style={stylPozice}>
-        <div className={PANEL} role="status">
+        <div className={PANEL} role="status" data-bezec-hotovo>
           <div className="px-6 py-6 text-center">
             <span aria-hidden className="chip-ok mx-auto grid h-11 w-11 place-items-center rounded-full"><Icon name="check" size={20} strokeWidth={2.2} /></span>
             <h3 className="t-section mt-3">{t('Postup je hotový')}</h3>
@@ -178,7 +208,7 @@ export default function FloatingRunner() {
 
   // ---- Full floating window ----
   return (
-    <div className={POZICE} style={stylPozice}>
+    <div ref={obal} className={POZICE} style={stylPozice} data-bezec>
       <div className={PANEL}>
         {/* Průběh: inkoust, ne limetka — limetka je akce. */}
         <div className="h-1 w-full bg-black/[0.06]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t('Hotové kroky')}>

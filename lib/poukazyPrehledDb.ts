@@ -16,6 +16,7 @@ import { sendVoucherEmail, odkazovyZaklad } from './email';
 import { czCount, czVerb, type CzNoun } from './czech';
 import { formatMoney } from './money';
 import { menaPodniku } from './menaPodniku';
+import { maskujEmail } from './terminalEmail';
 import { emailPoukazu, emailPripominky } from './poukazyEmail';
 import { zajistiTabulkyPoukazu, poukazPodleId, nactiLimity } from './poukazyDb';
 import {
@@ -123,12 +124,6 @@ export async function nahledProdlouzeni(teamId: number, dnes: string, novy: stri
 export { posudProdlouzeni };
 
 // ---- Odeslání e-mailem -------------------------------------------------------------------------
-
-/** E-mail do protokolu bez celé adresy: „j***@seznam.cz“. */
-export function maskujEmail(e: string): string {
-  const [u, d] = e.split('@');
-  return d ? `${u.slice(0, 1)}***@${d}` : '***';
-}
 
 async function podnikProPoukaz(teamId: number): Promise<{ nazev: string; slug: string | null }> {
   try {

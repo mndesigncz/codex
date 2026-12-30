@@ -11,7 +11,7 @@ import { okJson } from '@/lib/api';
 import { radekCelkem } from '@/lib/terminalUcet';
 import type { TUcet } from '@/lib/terminalKlient';
 import type { TerminalSnap, terminalStore } from '@/lib/terminalStore';
-import { bonyDokument, sirkaTisku, uctenkaDokument, uctenkaZUctu, type BonTisk, type UctenkaTisk } from '@/lib/terminalTisk';
+import { bonyDokument, predUcetDokument, sirkaTisku, uctenkaDokument, uctenkaZUctu, type BonTisk, type UctenkaTisk } from '@/lib/terminalTisk';
 import { uklidTisk, vytiskni } from '@/lib/terminalTiskOkno';
 
 /**
@@ -51,7 +51,17 @@ export function useTisk(snap: TerminalSnap, store: typeof terminalStore) {
     try { await posli(bonyDokument(seznam, { sirka: sirkaTisku(n?.receiptWidth), t, jazyk })); } finally { setTisknu(false); }
   }, [tisknu, n, posli, t, jazyk]);
 
-  return { uctenka, bony, tisknu };
+  /** Předúčet z účtu na tabletu: čas je teď, platba ještě neproběhla. */
+  const predUcet = useCallback(async (bill: TUcet) => {
+    if (tisknu || !n) return;
+    setTisknu(true);
+    try {
+      const u = { ...uctenkaZUctu(bill, n, radekCelkem), zaplaceno: new Date().toISOString(), celkem: bill.summary.total, stul: bill.tableName ?? bill.name };
+      await posli(predUcetDokument(u, { sirka: sirkaTisku(n.receiptWidth), t, jazyk }));
+    } finally { setTisknu(false); }
+  }, [tisknu, n, posli, t, jazyk]);
+
+  return { uctenka, bony, predUcet, tisknu };
 }
 
 /**

@@ -407,7 +407,7 @@ export default function StocktakeModal({ smiZahajit, smiDokoncit, smiZtraty, onC
                             value={texty['c' + r.itemId] ?? pocetDoPole(r.counted)}
                             onChange={v => setCount(r.itemId, v)}
                             onBlur={() => opustPole('c' + r.itemId)}
-                            jednotka={r.unit} desetinne={desetinne} krok={1} velikost="lg" nazev={r.name}
+                            jednotka={r.unit} desetinne={desetinne} krok={1} vychozi={Number(r.expected) || 0} velikost="lg" nazev={r.name}
                             ariaLabel={t('Spočítáno — {nazev} ({jednotka})', { nazev: r.name, jednotka: r.unit })}
                             invalid={!!chybaPocet} placeholder="—" className="flex-1 min-w-0"
                           />

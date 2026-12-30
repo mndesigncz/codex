@@ -7,6 +7,16 @@
 // roce (dny mimo rok se nepočítají), zůstatek = nárok − čerpáno. Nemoc a jiné volno se
 // neodečítají. Bez nároku (NULL) se nic nekreslí — nula by lhala.
 
+/** Jak dlouho zpětně jde ještě požádat o dovolenou (zapomenutá žádost za minulý týden). */
+export const DOVOLENA_ZPET_DNI = 31;
+
+/** N93: dovolená, která začala před víc než měsícem, je překlep v roce. Nemoc a jiné volno se zpětně hlásí běžně. */
+export function dovolenaPrilisZpet(typ: string, od: string, dnes: string): boolean {
+  if (typ !== 'vacation') return false;
+  const dni = (Date.parse(`${dnes}T00:00:00Z`) - Date.parse(`${od}T00:00:00Z`)) / 86_400_000;
+  return dni > DOVOLENA_ZPET_DNI;
+}
+
 export interface ZadostDovolene {
   fromDate: string;
   toDate: string;

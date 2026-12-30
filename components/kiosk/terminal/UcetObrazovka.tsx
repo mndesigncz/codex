@@ -477,7 +477,7 @@ export default function UcetObrazovka({ snap, by, store, uid, tableId, name, uce
         onPresun: () => { if (radekAktualni) { setPresun({ rezim: 'presun', predvybrano: radekAktualni.uid }); setRadek(null); } },
       }} />
       <HosteOkno open={hoste} hodnota={pocetHostu} onClose={() => setHoste(false)} onVyber={n => store.upravUcet(by, uid, { guests: n }, { ...koncept0, guests: n })} />
-      <PreducetOkno bill={preducet ? bill : null} onClose={() => setPreducet(false)} onZaplatit={() => { setPreducet(false); onPlatba(); }} />
+      <PreducetOkno bill={preducet ? bill : null} onTisk={b => { void tisk.predUcet(b); }} tisknu={tisk.tisknu} onClose={() => setPreducet(false)} onZaplatit={() => { setPreducet(false); onPlatba(); }} />
       <AkceUctuOkno bill={akce ? bill : null} can={can} smiKartu={smi('vernost.karta')} onClose={() => setAkce(false)}
         onPrejmenuj={j => store.upravUcet(by, uid, { name: j }, koncept0)}
         onStornoUctu={d => { dokonciOdebrani(); store.dispatch('bill.update', { billUid: uid, void: true, ...(d ? { reason: d } : {}) }, by); odchazim.current = true; onZpet(); }}

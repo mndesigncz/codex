@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Card, Field, Input } from '../../ui';
 import { useMoney, useSymbol } from '../../CurrencyProvider';
+import { cisloZPole } from '@/lib/cisloZPole';
 import { cisloCs, spoctiOdmenu, pravidlaBoduZProfilu, vetyOOmezeni, vylouceneZProfilu, MAX_CASTKA_U_KASY } from '@/lib/bodyPravidla';
 
 export function BodyNahled({ p }: { p: any }) {
@@ -15,9 +16,10 @@ export function BodyNahled({ p }: { p: any }) {
   const [castka, setCastka] = useState('250');
   const [predplaceno, setPredplaceno] = useState('0');
   const pravidla = pravidlaBoduZProfilu(p);
-  const c = Number(castka.replace(',', '.'));
-  const platna = Number.isFinite(c) && c >= 0 && c <= MAX_CASTKA_U_KASY;
-  const o = spoctiOdmenu(platna ? c : 0, pravidla, { predplaceno: Number(predplaceno.replace(',', '.')) || 0 });
+  // N92: „1 250,50“ i „1.250,50“ čte stejně jako ostatní peněžní pole.
+  const c = cisloZPole(castka, { desetinna: 2 });
+  const platna = c != null && c >= 0 && c <= MAX_CASTKA_U_KASY;
+  const o = spoctiOdmenu(platna ? c : 0, pravidla, { predplaceno: Math.max(0, cisloZPole(predplaceno, { desetinna: 2 }) ?? 0) });
   const veta = vetyOOmezeni(o, pravidla, money);
   const vNebodech = p.cashback_mode === 'points';
   const nicNeni = pravidla.pointsPer100 <= 0 && pravidla.cashbackPct <= 0;

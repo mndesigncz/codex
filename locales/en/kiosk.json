@@ -660,5 +660,7 @@
   "Potvrzení": "Confirmation",
   "STORNO": "VOID",
   "Bon": "Ticket",
-  "Zaplaceno s dýškem": "Paid incl. tip"
+  "Zaplaceno s dýškem": "Paid incl. tip",
+  "Na tenhle e-mail neodpovídej, odpověď se k podniku nedostane.": "Please don't reply to this email, the business won't receive it.",
+  "Není daňový doklad. Účtenku dostanete po zaplacení.": "Not a tax receipt. You will get your receipt after payment."
 }

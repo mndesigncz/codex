@@ -1,5 +1,6 @@
 'use client';
 
+import { useProcedures } from '../procedures/ProcedureProvider';
 import { predejUkolum } from '@/lib/ukolyFiltr';
 import { GlobalniHledani, useZkratkaHledani } from '../GlobalniHledani';
 import { akceProHledani, type AkceHledani } from '@/components/widgety/akceHledani';
@@ -200,8 +201,11 @@ export default function EmployerLayout({ user }: Props) {
     // do 1024 px startuje zúžený.
     if (window.innerWidth < 1024) setSidebarOpen(false);
   }, []);
+  // N94: shrnutí hotového postupu do správy hostů nepatří — viselo tam nad navigací a bralo klepnutí.
+  const { dismissCelebration } = useProcedures();
   const switchMode = (m: 'togo' | 'full' | 'client') => {
     const prepni = () => {
+      if (m === 'client') dismissCelebration();
       setAppMode(m);
       try { localStorage.setItem('managero-app-mode', m); } catch { /* ignore */ }
     };

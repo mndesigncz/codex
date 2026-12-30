@@ -10,7 +10,7 @@
 // takže souhlasí s tím, co člověk v ukázce vidí jinde.
 
 import { chyba, ok, type Obsluha } from '../typy';
-import { NAZEV_PODNIKU } from '../data/lide';
+import { KDO_JSEM, NAZEV_PODNIKU } from '../data/lide';
 import { mojeRole } from './zaklad';
 
 interface NastaveniUcetni { email: string; auto: boolean; mzdy: boolean; posledni: string | null }
@@ -147,9 +147,10 @@ export const doplnky: Obsluha = (p, k) => {
     if (!(Number(r.batchYield) > 0)) return chyba('Položka nemá nastavenou výtěžnost dávky.');
     const davek = Math.max(1, Math.min(50, Math.round(Number(p.telo?.batches) || 1)));
     const ted = new Date().toISOString();
+    const meId = KDO_JSEM[s.role]; // N95: vyrobil ten, kdo je přihlášený, ne kdo položku měnil naposled
     const pohyb = (x: typeof z, nove: number, note: string) => {
-      s.pohybySkladu.unshift({ id: ++s.dalsiId, itemId: x.id, oldQuantity: x.quantity, newQuantity: nove, note, createdAt: ted, userId: x.updatedBy });
-      x.quantity = nove; x.updatedAt = ted;
+      s.pohybySkladu.unshift({ id: ++s.dalsiId, itemId: x.id, oldQuantity: x.quantity, newQuantity: nove, note, createdAt: ted, userId: meId });
+      x.quantity = nove; x.updatedAt = ted; x.updatedBy = meId;
     };
     const consumed = radkyReceptury(r, davek).map(l => {
       const sur = s.zasoby.find(x => x.id === l.ingredientId)!;

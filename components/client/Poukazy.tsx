@@ -20,7 +20,7 @@ import { dbTimeDayHM, pragueToday, dayPlus } from '@/lib/pragueTime';
 import { HLASKA_NEJDE_ULOZIT, ulozSoubor } from '@/lib/stahni';
 import { openPrint } from '@/lib/printDoc';
 import { poukazyKartyHtml, datumCesky, type KartaPoukazu } from '@/lib/poukazyTisk';
-import { formatujPriPsani, overKod, STAV_POPISEK, MAX_DAVKA, type StavPoukazu, type LimityUplatneni } from '@/lib/poukazy';
+import { formatujPriPsani, overKod, STAV_POPISEK, MAX_DAVKA, MAX_HODNOTA, type StavPoukazu, type LimityUplatneni } from '@/lib/poukazy';
 import PoukazyPrehled from './loyalty/PoukazyPrehled';
 import PoukazyOdeslani from './loyalty/PoukazyOdeslani';
 import VyberVzhledu from './loyalty/PoukazyVzhled';
@@ -211,11 +211,21 @@ function NovyPoukaz({ toast, onZavrit, onHotovo }: { toast: (m: string) => void;
   const rok = (n: number) => { const d = new Date(`${dnes}T00:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); };
   const mesice = (n: number) => { const d = new Date(`${dnes}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
 
+  // Chyba stojí přímo u pole a pole dostane fokus: dole pod dlouhým formulářem by nebyla vidět.
+  const [vadne, setVadne] = useState<{ pole: 'hodnota' | 'pocet' | 'platnost'; text: string } | null>(null);
+  const vada = (pole: 'hodnota' | 'pocet' | 'platnost', text: string) => { setErr(''); setVadne({ pole, text }); document.getElementById(`pn-${pole}`)?.focus(); };
+  const chybaU = (pole: string) => (vadne?.pole === pole ? vadne.text : undefined);
+
   const uloz = async (e: React.FormEvent) => {
     e.preventDefault();
     const h = Number(hodnota), n = Number(pocet);
-    if (!Number.isInteger(h) || h < 1) { setErr('Hodnota je celé číslo větší než nula.'); return; }
-    if (!Number.isInteger(n) || n < 1 || n > MAX_DAVKA) { setErr(`Počet kusů je 1 až ${MAX_DAVKA}.`); return; }
+    if (!(h > 0)) { vada('hodnota', 'Zadej hodnotu poukazu větší než nula.'); return; }
+    // N92: haléře se dřív potichu zaokrouhlily („12,50“ → poukaz na 13). Radši to řekneme.
+    if (!Number.isInteger(h)) { vada('hodnota', `Poukaz je v celých ${symbol}. Zadej hodnotu bez desetinných míst.`); return; }
+    if (h > MAX_HODNOTA) { vada('hodnota', `Nejvyšší hodnota poukazu je ${money(MAX_HODNOTA)}.`); return; }
+    if (!Number.isInteger(n) || n < 1 || n > MAX_DAVKA) { vada('pocet', `Počet kusů je 1 až ${MAX_DAVKA}.`); return; }
+    if (platnost && platnost < dnes) { vada('platnost', 'Platnost je v minulosti. Vyber dnešek nebo pozdější den.'); return; }
+    setVadne(null);
     setBusy(true); setErr('');
     try {
       const d = await j('/api/client/admin/vouchers', { method: 'POST', body: JSON.stringify({ value: h, count: n, validUntil: platnost || null, recipient: komu, buyer: kupujici, note: poznamka, design, customerId: n === 1 ? majitel?.id ?? null : null, buyerCustomerId: kupujiciClen?.id ?? null }) });
@@ -231,17 +241,17 @@ function NovyPoukaz({ toast, onZavrit, onHotovo }: { toast: (m: string) => void;
         <Button variant="secondary" onClick={onZavrit}>Zrušit</Button>
         <Button type="submit" form="pk-novy" variant="primary" loading={busy}>{Number(pocet) > 1 ? `Založit ${pocet} poukazů` : 'Založit poukaz'}</Button>
       </>}>
-      <form id="pk-novy" onSubmit={uloz} className="space-y-4">
+      <form id="pk-novy" onSubmit={uloz} noValidate className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field id="pn-hodnota" label={`Hodnota (${symbol})`}><PoleCisla id="pn-hodnota" min={1} max={1000000} step={1} value={hodnota} onChange={e => setHodnota(e.target.value)} placeholder="500" autoFocus /></Field>
-          <Field id="pn-pocet" label="Počet kusů" hint={`Až ${MAX_DAVKA} najednou`}><PoleCisla id="pn-pocet" min={1} max={MAX_DAVKA} step={1} value={pocet} onChange={e => setPocet(e.target.value)} /></Field>
+          <Field id="pn-hodnota" error={chybaU('hodnota')} label={`Hodnota (${symbol})`}><PoleCisla id="pn-hodnota" min={1} max={MAX_HODNOTA} desetinna={2} value={hodnota} onChange={e => { setHodnota(e.target.value); setVadne(null); }} placeholder="500" autoFocus /></Field>
+          <Field id="pn-pocet" error={chybaU('pocet')} label="Počet kusů" hint={`Až ${MAX_DAVKA} najednou`}><PoleCisla id="pn-pocet" min={1} max={MAX_DAVKA} step={1} value={pocet} onChange={e => { setPocet(e.target.value); setVadne(null); }} /></Field>
         </div>
-        <Field id="pn-platnost" label="Platí do" hint="Prázdné = bez omezení platnosti">
-          <Input id="pn-platnost" type="date" min={dnes} value={platnost} onChange={e => setPlatnost(e.target.value)} />
+        <Field id="pn-platnost" error={chybaU('platnost')} label="Platí do" hint="Prázdné = bez omezení platnosti">
+          <Input id="pn-platnost" type="date" min={dnes} value={platnost} onChange={e => { setPlatnost(e.target.value); setVadne(null); }} />
         </Field>
         <div className="flex flex-wrap gap-1.5">
           {[{ l: '+6 měsíců', v: mesice(6) }, { l: '+1 rok', v: rok(1) }, { l: '+2 roky', v: rok(2) }, { l: 'Bez omezení', v: '' }].map(o => (
-            <button key={o.l} type="button" aria-pressed={platnost === o.v} onClick={() => setPlatnost(o.v)} className={`filter-pill tap-target-sm ${platnost === o.v ? 'seg-on' : 'seg-off glass'}`}>{o.l}</button>
+            <button key={o.l} type="button" aria-pressed={platnost === o.v} onClick={() => { setPlatnost(o.v); setVadne(null); }} className={`filter-pill tap-target-sm ${platnost === o.v ? 'seg-on' : 'seg-off glass'}`}>{o.l}</button>
           ))}
         </div>
         <Field id="pn-komu" label="Obdarovaný (nepovinné)"><Input id="pn-komu" value={komu} onChange={e => setKomu(e.target.value)} maxLength={80} placeholder="Jana Nováková" /></Field>

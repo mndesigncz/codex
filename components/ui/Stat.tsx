@@ -78,7 +78,7 @@ export function Stat({ label, value, unit, note, noteCela = false, icon, tone = 
       </div>
       {/* v4 (V3): štítek → 4 → číslo → 4 → meta. */}
       <p className="stat-hodnota mt-1 leading-none font-bold tracking-tight tabular-nums text-[#16181A]">
-        {value}{unit && <span className="stat-jednotka ml-1 font-medium text-black/45">{unit}</span>}
+        {value}{unit && <>{/* skutečná (nedělitelná) mezera: odečítač i kopírování čtou „37 h“, ne „37h“ (N96) */}{'\u00a0'}<span className="stat-jednotka font-medium text-black/45">{unit}</span></>}
       </p>
       {note && <p className={`mt-1 text-[13px] text-black/50 ${noteCela ? 'leading-snug text-pretty break-words' : 'truncate'}`}>{note}</p>}
     </div>

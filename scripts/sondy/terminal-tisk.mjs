@@ -102,6 +102,9 @@ async function tok({ sirka, vyska, mobil }) {
   const zpet = nabidka.getByRole('button', { name: 'Vrátit zpět' });
   tvrdi(`P5 ${v}: odeslaná položka zmizí hned a nabídne se Vrátit zpět`, await zpet.waitFor().then(() => true, () => false) && await panel.getByRole('button', { name: /^Kombucha/ }).count() === 0);
   await foto(p, `vratit-zpet-${sirka}`);
+  // „Odebrat“ v okně leží nad „Vrátit zpět“: do 450 ms na stejném místě je to druhé klepnutí z dvojitého a Terminál
+  // ho schválně pohltí (ztlumKlepnuti). Člověk nabídku nejdřív přečte, stroj klepne za desítky ms.
+  await p.waitForTimeout(500);
   await zpet.click();
   tvrdi(`P5 ${v}: Vrátit zpět položku vrátí`, await panel.getByRole('button', { name: /^Kombucha/ }).waitFor().then(() => true, () => false));
 

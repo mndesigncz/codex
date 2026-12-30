@@ -86,9 +86,10 @@ export function naBaleni(celkem: unknown, velikost: unknown): { baleni: number; 
   return { baleni, zbytek: round3(c - baleni * v) };
 }
 
-/** Krok ± nad textem pole: české číslo s čárkou, nikdy pod `min`, bez plovoucí chyby. */
-export function krokMnozstvi(text: unknown, delta: number, min = 0): number {
-  return Math.max(min, round3(num(text) + delta));
+/** Krok ± nad textem pole: české číslo s čárkou, nikdy pod `min`, bez plovoucí chyby. Prázdné pole začíná od `vychozi`. */
+export function krokMnozstvi(text: unknown, delta: number, min = 0, vychozi = 0): number {
+  const zaklad = String(text ?? '').trim() === '' ? vychozi : num(text);
+  return Math.max(min, round3(zaklad + delta));
 }
 
 // ---------------------------------------------------------------------------

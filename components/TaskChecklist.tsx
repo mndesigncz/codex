@@ -62,14 +62,15 @@ export function TaskChecklist({ items, onToggle, onToggleAll, velky = false }: {
   const allDone = done === items.length;
   return (
     <div className="mt-3 sloupec sloupec-2">
-      <div className="flex items-center gap-2">
-        <div className="h-1.5 flex-1 rounded-full bg-black/[0.06] overflow-hidden">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* N75: na 320 px pruhu nechalo tlačítko 2 px — radši spadne pod něj. */}
+        <div className="h-1.5 flex-1 min-w-24 rounded-full bg-black/[0.06] overflow-hidden">
           <div className="h-full rounded-full bg-[#C8F542] transition-[width]" style={{ width: `${pct}%` }} />
         </div>
         <span className="text-xs font-medium tabular-nums text-black/55 shrink-0">{done}/{items.length}</span>
         {/* Kolo 69: dřív ruční pilulka 11 px; tichá akce v řádku je ghost Button. */}
         {onToggleAll && items.length > 2 && (
-          <Button variant="ghost" size="sm" className="shrink-0 -my-1" onClick={() => onToggleAll(!allDone)}>
+          <Button variant="ghost" size="sm" className="shrink-0 -my-1 ml-auto" onClick={() => onToggleAll(!allDone)}>
             {allDone ? t('Zrušit vše') : t('Odškrtnout vše')}
           </Button>
         )}

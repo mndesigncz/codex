@@ -31,7 +31,7 @@ import { Button, Field, Input, ListRow, Modal, Naseptavac, Segmented, Skeleton, 
 import { cenaRadku, chybaRadku, jePrazdny, novyRadek, radekZNavrhu, radkyDoApi, useNavrhy, URL_NAVRHU, type RadekFormulare } from './uctenka/navrhy';
 import { naPrvniChybu, PolozkyUctenky } from './uctenka/PolozkyUctenky';
 import { DetailUctenky } from './uctenka/DetailUctenky';
-import { useDataWidgetu, obnovDataWidgetu } from '../widgety/useDataWidgetu';
+import { useDataWidgetu, obnovDataCesty, obnovDataWidgetu } from '../widgety/useDataWidgetu';
 import { useSmi } from '../widgety/NavigaceKontext';
 import { useT, type PrekladFn } from '@/lib/i18n/client';
 import { useLocale } from './jazyk';
@@ -98,7 +98,9 @@ export const denNakupu = (r: Pick<Uctenka, 'purchaseDate' | 'createdAt'>) => den
 export function obnovUctenky(...dny: string[]) {
   obnovDataWidgetu(URL_UCTENEK);
   obnovDataWidgetu(URL_NAVRHU);
+  // Kniha výdajů může mít otevřené delší období nebo srovnání: obnoví se každý načtený výřez financí, ne jen měsíc účtenky.
   for (const m of new Set(dny.filter(Boolean).map(d => d.slice(0, 7)))) obnovDataWidgetu(urlFinanci(m));
+  obnovDataCesty('/api/finance');
   for (const dni of DNI_ZDRAZENI) obnovDataWidgetu(urlZdrazilo(dni));
   obnovDataWidgetu('/api/inventory');
 }
