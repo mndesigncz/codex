@@ -191,7 +191,8 @@ export function stylTisku(sirka: SirkaTisku): string {
 /** Pravidlo `@page`. U pásky je výška stránky výška obsahu (měří ji okno před tiskem), jinak formát papíru. */
 export function strankaTisku(sirka: SirkaTisku, vyskaMm?: number | null): string {
   const p = PAPIR[sirka];
-  if (!jePaska(sirka)) return `@page { size: ${sirka === 'a4' ? 'A4' : 'A5'}; margin: ${p.okraj}mm; }`;
+  // N89: dlouhá účtenka na listech — číslo stránky v okraji, ať je vidět, že něco chybí („2 / 3“).
+  if (!jePaska(sirka)) return `@page { size: ${sirka === 'a4' ? 'A4' : 'A5'}; margin: ${p.okraj}mm; @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Arial, sans-serif; } }`;
   // Bez změřené výšky dlouhá role: tiskárna účtenek si ji uřízne sama, PDF by ale bylo zbytečně dlouhé.
   const v = vyskaMm && vyskaMm > 0 ? Math.min(3000, Math.max(40, Math.ceil(vyskaMm))) : 297;
   return `@page { size: ${p.sirka}mm ${v}mm; margin: 0; }`;
@@ -199,11 +200,29 @@ export function strankaTisku(sirka: SirkaTisku, vyskaMm?: number | null): string
 
 // ---- Účtenka ---------------------------------------------------------------------------------------
 
+const radPapiru = (l: string, r: string, trida = '') => `<p class="rad ${trida}"><span class="l">${l}</span><span class="r">${r}</span></p>`;
+
+/** Položky na papíře (účtenka i předúčet): množství, příplatky, cena za kus, sleva, poznámka. */
+function radkyPolozek(u: Pick<UctenkaTisk, 'polozky' | 'mena'>, t: Preklad, jazyk: Jazyk): string[] {
+  const cena = (n: number) => esc(formatPrice(n, u.mena, LOCALE_PRO_JAZYK[jazyk]));
+  const o: string[] = [];
+  for (const p of u.polozky) {
+    const ks = p.dil ? `${p.dil} ` : p.mnozstvi !== 1 ? `${mnozstviNaPapir(p.mnozstvi, jazyk)}× ` : '';
+    const pod: string[] = [];
+    if (p.priplatky.length) pod.push(`+ ${p.priplatky.join(', ')}`);
+    if (!p.dil && p.mnozstvi !== 1) pod.push(`${mnozstviNaPapir(p.mnozstvi, jazyk)} × ${formatPrice(p.cena, u.mena, LOCALE_PRO_JAZYK[jazyk])}`);
+    if (p.slevaPct && p.slevaPct > 0) pod.push(t('Sleva {p} %', { p: mnozstviNaPapir(p.slevaPct, jazyk) }));
+    if (p.poznamka) pod.push(`„${p.poznamka}“`);
+    o.push(`<div class="pol">${radPapiru(esc(ks + p.nazev), cena(p.celkem))}${pod.map(x => `<p class="pod">${esc(x)}</p>`).join('')}</div>`);
+  }
+  return o;
+}
+
 /** Tělo účtenky (bez obalu `.mgr-tisk`). */
 export function uctenkaTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVolby, 'sirka'>): string {
   const cena = (n: number) => esc(formatPrice(n, u.mena, LOCALE_PRO_JAZYK[jazyk]));
   const kdy = casNaPapir(u.zaplaceno, jazyk, u.pasmo);
-  const rad = (l: string, r: string, trida = '') => `<p class="rad ${trida}"><span class="l">${l}</span><span class="r">${r}</span></p>`;
+  const rad = radPapiru;
   const o: string[] = [];
 
   o.push(`<p class="nazev stred">${esc(u.podnik.nazev)}</p>`);
@@ -217,15 +236,7 @@ export function uctenkaTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVol
   if (u.stul) o.push(`<p>${esc(celyStul(u.stul, t))}</p>`);
   o.push('<hr class="cara">');
 
-  for (const p of u.polozky) {
-    const ks = p.dil ? `${p.dil} ` : p.mnozstvi !== 1 ? `${mnozstviNaPapir(p.mnozstvi, jazyk)}× ` : '';
-    const pod: string[] = [];
-    if (p.priplatky.length) pod.push(`+ ${p.priplatky.join(', ')}`);
-    if (!p.dil && p.mnozstvi !== 1) pod.push(`${mnozstviNaPapir(p.mnozstvi, jazyk)} × ${formatPrice(p.cena, u.mena, LOCALE_PRO_JAZYK[jazyk])}`);
-    if (p.slevaPct && p.slevaPct > 0) pod.push(t('Sleva {p} %', { p: mnozstviNaPapir(p.slevaPct, jazyk) }));
-    if (p.poznamka) pod.push(`„${p.poznamka}“`);
-    o.push(`<div class="pol">${rad(esc(ks + p.nazev), cena(p.celkem))}${pod.map(x => `<p class="pod">${esc(x)}</p>`).join('')}</div>`);
-  }
+  o.push(...radkyPolozek(u, t, jazyk));
   o.push('<hr class="cara">');
 
   // N87: dýško v „Celkem" není, proto nestojí nad ním (kdo sčítal odshora, vyšla mu jiná částka):
@@ -282,6 +293,22 @@ export function uctenkaTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVol
   return `<div class="arch">${o.join('\n')}</div>`;
 }
 
+/**
+ * Předúčet (N96): co host zaplatí, ještě před platbou. Není to doklad — nemá číslo, platby, rozpis DPH ani EET
+ * a na papíře to stojí slovem, aby si ho host nespletl s účtenkou.
+ */
+export function predUcetTelo(u: UctenkaTisk, { t, jazyk = VYCHOZI }: Omit<TiskVolby, 'sirka'>): string {
+  const cena = (n: number) => esc(formatPrice(n, u.mena, LOCALE_PRO_JAZYK[jazyk]));
+  const kdy = casNaPapir(u.zaplaceno, jazyk, u.pasmo);
+  const o: string[] = [`<p class="nazev stred">${esc(u.podnik.nazev)}</p>`, `<p class="stit">${esc(t('Předúčet'))}</p>`];
+  o.push(radPapiru(esc(u.stul ? celyStul(u.stul, t) : ''), esc([kdy.datum, kdy.cas].filter(Boolean).join(' ')), 'zalom'));
+  o.push('<hr class="cara">', ...radkyPolozek(u, t, jazyk), '<hr class="cara">');
+  if (u.sleva > 0) o.push(radPapiru(esc(t('Mezisoučet')), cena(u.mezisoucet)), radPapiru(esc(t('Sleva')), `−${cena(u.sleva)}`));
+  o.push(radPapiru(esc(t('Celkem')), cena(u.celkem), 'celkem zalom'));
+  o.push(`<p class="pata stred">${esc(t('Není daňový doklad. Účtenku dostanete po zaplacení.'))}</p>`);
+  return `<div class="arch">${o.join('\n')}</div>`;
+}
+
 // ---- Bon -------------------------------------------------------------------------------------------
 
 export interface BonTisk {
@@ -327,6 +354,11 @@ export interface TiskDokument { titulek: string; telo: string; sirka: SirkaTisku
 export function uctenkaDokument(u: UctenkaTisk, v: TiskVolby): TiskDokument {
   const { t, sirka, jazyk = VYCHOZI } = v;
   return { titulek: u.cislo != null ? t('Účtenka č. {n}', { n: u.cislo }) : t('Účtenka'), telo: uctenkaTelo(u, v), sirka, jazyk };
+}
+
+export function predUcetDokument(u: UctenkaTisk, v: TiskVolby): TiskDokument {
+  const { t, sirka, jazyk = VYCHOZI } = v;
+  return { titulek: [t('Předúčet'), u.stul && celyStul(u.stul, t)].filter(Boolean).join(' '), telo: predUcetTelo(u, v), sirka, jazyk };
 }
 
 export function bonyDokument(bony: readonly BonTisk[], v: TiskVolby): TiskDokument {

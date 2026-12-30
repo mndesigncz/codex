@@ -353,6 +353,13 @@ export function validujPravidla(v: Record<string, unknown>): ChybaPravidel[] {
   return chyby;
 }
 
+/** Násobič z formuláře do těla PUT: platný znormalizovaný („1,5“), neplatný TAK, JAK JE — kontrola ho odmítne (N92: 0,5 se dřív tiše uložilo jako 1). */
+const nasobicDoTela = (v: unknown): string => {
+  const psano = String(v ?? '').trim();
+  const n = Number(psano.replace(',', '.'));
+  return psano !== '' && !(n >= 1 && n <= MAX_NASOBIC_UROVNE) ? psano : String(nasobicZProfilu(v)).replace('.', ',');
+};
+
 /** Nová pole pravidel z formuláře do těla PUT (jedno místo, ať formulář a test neodbočí). */
 export function novaPolePravidel(p: any): Record<string, unknown> {
   return {
@@ -364,9 +371,9 @@ export function novaPolePravidel(p: any): Record<string, unknown> {
     tier_inactive_months: p?.tier_inactive_months ?? 0,
     points_cap_per_day: p?.points_cap_per_day ?? 0,
     points_exclude_sections: vylouceneSekceZProfilu(p?.points_exclude_sections),
-    mult_silver: String(nasobicZProfilu(p?.mult_silver)).replace('.', ','),
-    mult_gold: String(nasobicZProfilu(p?.mult_gold)).replace('.', ','),
-    mult_platinum: String(nasobicZProfilu(p?.mult_platinum)).replace('.', ','),
+    mult_silver: nasobicDoTela(p?.mult_silver),
+    mult_gold: nasobicDoTela(p?.mult_gold),
+    mult_platinum: nasobicDoTela(p?.mult_platinum),
     welcome_points: uvitaciBody(p),
     credit_expire_days: p?.credit_expire_days ?? 0,
   };

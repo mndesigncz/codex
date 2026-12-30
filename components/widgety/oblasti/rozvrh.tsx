@@ -1205,7 +1205,8 @@ function Vymeny({ velikost, nahled }: WidgetProps) {
       case 'volna': return {
         lead: <Avatar emoji={o.offeredByAvatar} size="sm" />,
         meta: <>{t('Nabízí {od}', { od })}{o.note ? <> · „{o.note}"</> : null}</>,
-        actions: piseSe ? <Button variant="primary" size="sm" loading={pracuji.has(o.id)} onClick={() => akceRadku(o.id, 'claim')}>{t('Převzít')}</Button> : undefined,
+        // N96: kdo výměny schvaluje, volnou směnu nepřebírá na sebe — jeho limetka v řádku jen mátla.
+        actions: piseSe && !smiSchvalit ? <Button variant="primary" size="sm" loading={pracuji.has(o.id)} onClick={() => akceRadku(o.id, 'claim')}>{t('Převzít')}</Button> : undefined,
       };
       case 'beru': return {
         lead: <Avatar emoji={o.offeredByAvatar} size="sm" />,

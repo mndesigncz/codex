@@ -5,6 +5,7 @@
 import { chyba, ok, type Obsluha } from '../typy';
 import { LIDE, KDO_JSEM, clen } from '../data/lide';
 import { mojeRole } from './zaklad';
+import { dovolenaPrilisZpet } from '@/lib/dovolena';
 import { upravyDema } from './trestyPenize';
 import type { DemoStav } from '../stav';
 
@@ -98,6 +99,7 @@ export const lide: Obsluha = (p, k) => {
       const od = String(b.fromDate ?? ''), doo = String(b.toDate ?? '');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(od) || !/^\d{4}-\d{2}-\d{2}$/.test(doo)) return chyba('Neplatné datum.');
       if (doo < od) return chyba('Konec volna je před začátkem.');
+      if (dovolenaPrilisZpet(String(b.type ?? 'vacation'), od, s.dnes)) return chyba('Dovolená začíná před víc než měsícem. Zkontroluj datum.');
       s.volno.push({ id: ++s.dalsiId, employeeId: meId, fromDate: od, toDate: doo, type: String(b.type ?? 'vacation'), note: b.note ?? null, status: 'pending', createdAt: new Date().toISOString() });
       return ok({ ok: true });
     }

@@ -120,6 +120,8 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
     { id: 'report', text: t('Report'), ikona: 'chart', zobraz: can.cash },
     { id: 'stanice', text: t('Stanice'), ikona: 'cup', zobraz: can.station === true && (snap.stav?.stations?.length ?? 0) > 0 },
   ];
+  // N75: německé a polské popisky jsou o čtvrtinu delší a na telefonu se slepily („Rechnungen Verlauf“) — menší písmo a na 320 px širší lišta jim vrátí mezery.
+  const dlouhe = polozky.filter(p => p.zobraz).reduce((n, p) => n + p.text.length, 0) > 32;
 
   return (
     <div data-terminal className={`flex flex-col gap-3 ${cela ? 'flex-1 min-h-0' : 'flex-1'}`}>
@@ -154,12 +156,12 @@ export default function TerminalTab({ mobile = false, onCelaObrazovka, jdiNaUzav
       )}
 
       {lista && (
-        <nav aria-label={t('Terminál')} className="sticky bottom-3 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pb-px z-30 mt-auto flex justify-center pointer-events-none">
+        <nav aria-label={t('Terminál')} className="sticky bottom-3 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pb-px z-30 mt-auto flex justify-center pointer-events-none max-[359px]:-mx-2.5">
           {/* Telefon: všechny obrazovky vedle sebe s ikonou a štítkem, „Nový účet“ jako kruh u palce — nic se neposouvá do strany. */}
           <div className="chrom-inkoust pointer-events-auto rounded-full max-sm:rounded-[28px] max-sm:w-full p-1.5 max-[359px]:px-1 flex items-center gap-1 max-sm:gap-0 max-w-full overflow-x-auto scrollbar-none">
             {polozky.filter(p => p.zobraz).map(p => (
               <button key={p.id} type="button" aria-current={hlavni === p.id ? 'page' : undefined} onClick={() => ke({ druh: p.id })}
-                className={`relative h-[52px] shrink-0 rounded-full px-4 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] max-sm:flex-auto max-sm:min-w-[44px] max-sm:justify-center max-sm:rounded-[22px] max-sm:px-0.5 max-sm:flex-col max-sm:gap-0.5 max-sm:text-[12.5px] max-sm:leading-none max-[359px]:text-[10.5px] max-[359px]:tracking-tighter max-[359px]:px-0 ${hlavni === p.id ? 'bg-white text-[#16181A]' : 'text-white/85 hover:bg-white/10'}`}>
+                className={`relative h-[52px] shrink-0 rounded-full px-4 inline-flex items-center gap-2 text-base font-semibold transition active:scale-[0.97] max-sm:flex-auto max-sm:min-w-[44px] max-sm:justify-center max-sm:rounded-[22px] max-sm:px-0.5 max-sm:flex-col max-sm:gap-0.5 ${dlouhe ? 'max-sm:text-[11.5px] max-[359px]:text-[10.5px]' : 'max-sm:text-[12.5px] max-[359px]:text-[10.5px]'} max-sm:leading-none max-[359px]:tracking-tighter max-[359px]:px-0 ${hlavni === p.id ? 'bg-white text-[#16181A]' : 'text-white/85 hover:bg-white/10'}`}>
                 <Icon name={p.ikona} size={20} className="shrink-0" />
                 <span className={hlavni === p.id ? '' : 'sm:max-[1000px]:sr-only'}>{p.text}</span>
                 {p.pocet ? <span className={`min-w-6 h-6 px-1.5 rounded-full text-sm font-bold grid place-items-center tabular-nums max-sm:absolute max-sm:top-0.5 max-sm:left-1/2 max-sm:ml-1 max-sm:min-w-5 max-sm:h-5 max-sm:px-1 max-sm:!text-[12px] ${hlavni === p.id ? 'bg-[#16181A] text-[#C8F542]' : 'bg-white/15 max-sm:bg-[#3A3D42] text-white'}`}>{p.pocet}</span> : null}

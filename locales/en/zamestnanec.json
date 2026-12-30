@@ -465,5 +465,6 @@
   "Z toho QR Platbou": "Of which by QR payment",
   "Terminál": "Terminal",
   "Během směny se telefonem přihlásíš do stejného Terminálu jako tablet podniku.": "During your shift you can log into the same Terminal as the business's tablet from your phone.",
-  "V kase nemůže být méně než nic. Zkontroluj stav na začátku, tržbu hotově a co z kasy odešlo.": "The register can't hold less than nothing. Check the opening cash, cash revenue and what left the register."
+  "V kase nemůže být méně než nic. Zkontroluj stav na začátku, tržbu hotově a co z kasy odešlo.": "The register can't hold less than nothing. Check the opening cash, cash revenue and what left the register.",
+  "Dovolená začíná před víc než měsícem. Zkontroluj datum.": "The vacation starts more than a month ago. Check the date."
 }

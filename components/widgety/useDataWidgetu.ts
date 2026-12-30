@@ -90,6 +90,11 @@ export function obnovDataWidgetu(url: string): void {
   if (posluchaci.get(url)?.size) void nacti(url, true);
 }
 
+/** Jako obnovDataWidgetu pro všechny načtené dotazy jedné cesty (`/api/finance` za jakékoli období i srovnání). */
+export function obnovDataCesty(cesta: string): void {
+  for (const url of new Set([...zaznamy.keys(), ...posluchaci.keys()])) if (url === cesta || url.startsWith(`${cesta}?`)) obnovDataWidgetu(url);
+}
+
 // Návrat do karty po dlouhé době: obnovit, co je na obrazovce. Posluchač je
 // jeden pro celou aplikaci (modul se načte jednou), ne jeden na widget.
 let skrytoOd: number | null = null;

@@ -189,6 +189,7 @@ export const ZELENE = [
   // Kolo 4 štafety: N61 odeslaná částka, N62/N69 hlášky pole, N67 uzávěrky na telefonu, N66 navigace tabletu de,
   // N68 řádek skladu, N25 filtr bez posuvu, Terminál storno hned a Vrátit zpět na serveru.
   's4-opravy',
+  's5-opravy',
   // právní stránky 2026-10-21: provozovatel, obchodní podmínky, DPA, subzpracovatelé (cs + en)
   'pravni',
   // spuštění, balík C: fyzické kartičky (správa, přiřazení u kasy, Moje)

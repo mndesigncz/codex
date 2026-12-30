@@ -2086,6 +2086,10 @@ html[data-obal] .jen-web { display: none !important; }
 
 /* ---------- Hlavní akce stránky a patička okna: stupeň L (52) ---------- */
 .ph-hlavni > :is(button, a, .btn) { height: var(--h-l); font-size: 1rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+/* N94: otevřený běžec postupu leží nad stránkou; obsah se dá odrolovat nad něj. */
+html[data-bezec-otevren] main { padding-bottom: var(--bezec-dole, 9rem) !important; }
+/* N75: dlouhá německá akce („Speichern und veröffentlichen“) se na nejmenším telefonu zalomí, místo aby sahala k hraně. */
+@media (max-width: 359px) { .ph-hlavni > :is(button, a, .btn) { height: auto; min-height: var(--h-l); padding: 0.5rem 1rem; white-space: normal; line-height: 1.15; } }
 /* Rovné díly (½, ⅓), dokud se do nich vejde nejdelší slovo; jinak se díl zalomí na další řádek přes celou šířku.
    Mřížka s minmax(0, 1fr) text ořízla na obou stranách („Bearbeiten“, „Um einen Tag verschieben“ na 320 px).
    Platí i pro řady uvnitř patičky (detail úkolu). */

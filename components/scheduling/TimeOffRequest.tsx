@@ -27,7 +27,8 @@ import { obnovDataWidgetu, useDataWidgetu } from '../widgety/useDataWidgetu';
 import { useJazyk, useT } from '@/lib/i18n/client';
 import { fmtDatum } from '@/lib/i18n/format';
 import type { Jazyk } from '@/lib/i18n/config';
-import { zbudePoSchvaleni, type NarokDovolene } from '@/lib/dovolena';
+import { pragueToday } from '@/lib/pragueTime';
+import { dovolenaPrilisZpet, zbudePoSchvaleni, type NarokDovolene } from '@/lib/dovolena';
 type TimeOffType = 'vacation' | 'sick' | 'other';
 type TimeOffStatus = 'pending' | 'approved' | 'rejected';
 
@@ -147,6 +148,10 @@ export function useFormularVolna({ aktivni = true, onOdeslano }: { aktivni?: boo
       setError(t('Datum „Od" nesmí být později než datum „Do".'));
       return false;
     }
+    if (dovolenaPrilisZpet(type, fromDate, pragueToday())) {
+      setError(t('Dovolená začíná před víc než měsícem. Zkontroluj datum.'));
+      return false;
+    }
     setSubmitting(true);
     try {
       const res = await fetch('/api/timeoff', {
@@ -155,7 +160,9 @@ export function useFormularVolna({ aktivni = true, onOdeslano }: { aktivni?: boo
         body: JSON.stringify({ fromDate, toDate, type, note: note.trim() || null }),
       });
       if (!res.ok) {
-        setError(t('Žádost se nepodařilo odeslat. Zkus to prosím znovu.'));
+        // Důvod ze serveru (neplatné datum, moc stará dovolená) je užitečnější než obecná věta.
+        const d = await res.json().catch(() => null);
+        setError(res.status < 500 && typeof d?.error === 'string' && d.error ? d.error : t('Žádost se nepodařilo odeslat. Zkus to prosím znovu.'));
         return false;
       }
       koncept.hotovo();

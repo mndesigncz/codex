@@ -173,7 +173,9 @@ const FIX_ROZVRH = nacti('k69-b1-rozlozeni-rozvrh');
   tvrdi('R1: Žádosti o volno — Schválit je primary, ne limetka', await zad.getByRole('button', { name: 'Schválit' }).count() === 2 && await zad.locator('button.on-accent').count() === 0);
   tvrdi('R1: Žádosti o volno — schválené volno s nabídkou „···"', (await zad.innerText()).includes('Petra Dvořáková') && await zad.getByRole('button', { name: /Další akce s volnem/ }).count() === 1);
   const vym = widgetLi(p, 'rozvrh.vymeny');
-  tvrdi('R1: Výměny — převzetí ke schválení i volná směna k převzetí', (await vym.innerText()).includes('Předává Jakub Horák, bere Tereza Malá') && await vym.getByRole('button', { name: 'Převzít' }).count() === 1);
+  // N96 (kolo 5): kdo výměny schvaluje, volnou směnu na sebe nepřebírá. Převzetí zaměstnancem hlídá zaměstnanecká burza.
+  const vymText = await vym.innerText();
+  tvrdi('R1: Výměny — převzetí ke schválení i volná směna, vedení bez „Převzít"', vymText.includes('Předává Jakub Horák, bere Tereza Malá') && vymText.includes('Nabízí') && await vym.getByRole('button', { name: 'Převzít' }).count() === 0, vymText.slice(0, 300));
   const hod = widgetLi(p, 'rozvrh.hodiny_lidi');
   tvrdi('R1: Naplánované hodiny — Jakub nad svým stropem 10 h, noční směna Evy 8 h (16 h celkem)', (await hod.innerText()).includes('Nad limitem') && (await hod.innerText()).includes('16 h'), (await hod.innerText()).slice(0, 200));
   const diry = widgetLi(p, 'rozvrh.diry');

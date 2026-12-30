@@ -28,6 +28,8 @@ export interface PoleMnozstviProps {
   krok?: number;
   /** Spodní mez krokovače (výchozí 0). */
   min?: number;
+  /** Od čeho krokovač začíná v prázdném poli (výchozí 0; inventura: stav v evidenci, N91). */
+  vychozi?: number;
   /** Název položky do popisků krokovače pro odečítač („Ubrat — Mléko"). */
   nazev?: string;
   /** Přístupný název pole; bez něj se použije `aria-labelledby`/`<label htmlFor>` volajícího. */
@@ -47,7 +49,7 @@ export interface PoleMnozstviProps {
 }
 
 export default function PoleMnozstvi({
-  id, value, onChange, jednotka, desetinne = false, krok, min = 0, nazev, ariaLabel, placeholder, invalid, disabled, autoFocus,
+  id, value, onChange, jednotka, desetinne = false, krok, min = 0, vychozi = 0, nazev, ariaLabel, placeholder, invalid, disabled, autoFocus,
   velikost = 'md', zarovnat, className = '', onBlur, onKeyDown,
 }: PoleMnozstviProps) {
   const t = useT('sklad');
@@ -93,11 +95,11 @@ export default function PoleMnozstvi({
     <div className={`flex items-center gap-2 min-w-0 ${className}`}>
       <Button type="button" variant="secondary" size={velikostTlacitka} iconOnly icon="minus" disabled={disabled}
         aria-label={nazev ? t('Ubrat — {nazev}', { nazev }) : t('Ubrat')}
-        onClick={() => onChange(pocetDoPole(krokMnozstvi(value, -krok, min)))} />
+        onClick={() => onChange(pocetDoPole(krokMnozstvi(value, -krok, min, vychozi)))} />
       {pole}
       <Button type="button" variant="secondary" size={velikostTlacitka} iconOnly icon="plus" disabled={disabled}
         aria-label={nazev ? t('Přidat — {nazev}', { nazev }) : t('Přidat')}
-        onClick={() => onChange(pocetDoPole(krokMnozstvi(value, krok, min)))} />
+        onClick={() => onChange(pocetDoPole(krokMnozstvi(value, krok, min, vychozi)))} />
     </div>
   );
 }

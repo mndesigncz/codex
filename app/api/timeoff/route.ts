@@ -6,7 +6,7 @@ import { audit } from '@/lib/audit';
 import { duvodVolna, textRozhodnutiVolna, MAX_DUVOD_VOLNA } from '@/lib/rozvrhPrehled';
 import { jeClenem } from '@/lib/tenant';
 import { pragueToday } from '@/lib/pragueTime';
-import { narokDovolene, rokNaroku, vycistiNarok, zbudePoSchvaleni, type NarokDovolene } from '@/lib/dovolena';
+import { dovolenaPrilisZpet, narokDovolene, rokNaroku, vycistiNarok, zbudePoSchvaleni, type NarokDovolene } from '@/lib/dovolena';
 
 export const dynamic = 'force-dynamic';
 
@@ -189,6 +189,7 @@ export async function POST(req: NextRequest) {
   if (!DATE_RE.test(from) || !DATE_RE.test(to)) return NextResponse.json({ error: 'Neplatné datum.' }, { status: 400 });
   if (to < from) return NextResponse.json({ error: 'Konec volna je před začátkem.' }, { status: 400 });
   const type = ['vacation', 'sick', 'other'].includes(b.type) ? b.type : 'vacation';
+  if (dovolenaPrilisZpet(type, from, pragueToday())) return NextResponse.json({ error: 'Dovolená začíná před víc než měsícem. Zkontroluj datum.' }, { status: 400 });
 
   const [row] = await sql`
     INSERT INTO time_off_requests (team_id, employee_id, from_date, to_date, type, note)

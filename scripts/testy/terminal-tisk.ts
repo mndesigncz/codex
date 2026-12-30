@@ -35,7 +35,7 @@ export default function ({ eq, ok }: Testy) {
   ok('papír: tisknutelná šířka pásky 72 a 48 mm', PAPIR['80'].sirka - 2 * PAPIR['80'].okraj === 72 && PAPIR['58'].sirka - 2 * PAPIR['58'].okraj === 48);
   eq('@page pásky má výšku obsahu a nulový okraj', strankaTisku('80', 131.2), '@page { size: 80mm 132mm; margin: 0; }');
   eq('@page pásky 58 mm, krátký obsah má aspoň 40 mm', strankaTisku('58', 12), '@page { size: 58mm 40mm; margin: 0; }');
-  eq('@page listu je formát papíru s okrajem', [strankaTisku('a4'), strankaTisku('a5', 500)], ['@page { size: A4; margin: 15mm; }', '@page { size: A5; margin: 12mm; }']);
+  eq('@page listu je formát papíru s okrajem', [strankaTisku('a4'), strankaTisku('a5', 500)], [['A4', 15], ['A5', 12]].map(([f, o]) => `@page { size: ${f}; margin: ${o}mm; @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Arial, sans-serif; } }`));
   const styl = stylTisku('80');
   ok('styl: černá na bílé, žádné barevné pozadí ani šedá', /color: #000/.test(styl) && !/background: (?!#fff)/.test(styl) && !/#[0-9a-f]{3,6}/i.test(styl.replace(/#000|#fff/g, '')));
   ok('styl: název se láme, částka ne', /\.rad > \.l \{[^}]*overflow-wrap: anywhere/.test(styl) && /\.rad > \.r \{[^}]*white-space: nowrap/.test(styl));
@@ -107,7 +107,7 @@ export default function ({ eq, ok }: Testy) {
 
   // E-mail
   eq('e-mail hosta: normalizace a tvar', [emailHosta(' Jan.Novak@Seznam.CZ '), emailHosta('bez-zavinace'), emailHosta('a@b'), emailHosta(''), emailHosta(`${'x'.repeat(120)}@a.cz`)], ['jan.novak@seznam.cz', null, null, null, null]);
-  eq('maska adresy do auditu', [maskujEmail('jan.novak@seznam.cz'), maskujEmail('@x.cz'), maskujEmail('nic')], ['j•••@seznam.cz', '•••', '•••']);
+  eq('maska adresy do auditu', [maskujEmail('jan.novak@seznam.cz'), maskujEmail('jan@posta.novak.co.uk'), maskujEmail('@x.cz'), maskujEmail('nic')], ['j•••@s•••.cz', 'j•••@p•••.uk', '•••', '•••']);
   ok('limity: 3 na účtenku za den, 60 na podnik za hodinu', LIMIT_NA_UCET.max === 3 && LIMIT_NA_UCET.oknoSec === 86400 && LIMIT_NA_PODNIK.max === 60 && LIMIT_NA_PODNIK.oknoSec === 3600);
   const mail = emailUctenky(U, { odkaz: 'https://www.managero.app/u/abc"><script>', t, jazyk: 'cs' });
   const mh = bezNbsp(mail.html);

@@ -12,6 +12,8 @@ import { MENU } from './menu';
 import { VYCHOZI_THEME } from '@/lib/menuTheme';
 import { narozeninyBlizko } from '@/lib/klientSprava/zdravi';
 import { vychoziKonfigurace } from '@/lib/automatizace';
+import { nasobicZProfilu } from '@/lib/bodyPravidla';
+import type { BonusPravidlo } from '@/lib/bonusAkce';
 
 export const SLUG = 'kavarna-u-lipy';
 export const NAZEV = 'Kavárna U Lípy (ukázka)';
@@ -158,6 +160,37 @@ export function hodnoceni(dnes: string): any[] {
 }
 
 /** Profil podniku (tvar /api/client/admin/profile). */
+/** Co vedení v ukázce uložilo (pravidla, násobiče, vzhled…) — do obnovení stránky, jako menu níž. */
+const profilZmeny: Record<string, unknown> = {};
+export function ulozProfil(telo: any): any {
+  for (const [k, v] of Object.entries(telo ?? {})) profilZmeny[k] = k.startsWith('mult_') ? nasobicZProfilu(v) : v;
+  return profil();
+}
+
+/** Bonusové akce (tvar /api/client/admin/bonus-rules). */
+let akceBonusu: BonusPravidlo[] = [
+  { id: 1, name: 'Dvojitá razítka v úterý', multiplier: 1, stampBonus: 1, days: [2], hourFrom: 14, hourTill: 17, validSince: null, validTill: null, active: false },
+  { id: 2, name: 'Šťastná hodina', multiplier: 2, stampBonus: 0, days: [1, 2, 3, 4, 5], hourFrom: 14, hourTill: 16, validSince: null, validTill: null, active: false },
+];
+export const bonusoveAkce = () => akceBonusu.map(r => ({ ...r }));
+export function ulozBonusovouAkci(id: number | null, v: Partial<BonusPravidlo>): boolean {
+  if (id == null) { akceBonusu = [...akceBonusu, { ...(v as BonusPravidlo), id: Math.max(0, ...akceBonusu.map(r => r.id)) + 1 }]; return true; }
+  if (!akceBonusu.some(r => r.id === id)) return false;
+  akceBonusu = akceBonusu.map(r => (r.id === id ? { ...r, ...v, id } : r));
+  return true;
+}
+export function smazBonusovouAkci(id: number): boolean {
+  const bylo = akceBonusu.length;
+  akceBonusu = akceBonusu.filter(r => r.id !== id);
+  return akceBonusu.length < bylo;
+}
+
+/** Kódy kuponů, které jde v ukázce uplatnit (host je má vydané). */
+export const KODY_KUPONU: Record<string, { title: string; description: string; benefit: string; customer: string; uplatneno: boolean }> = {
+  'KV4-821': { title: 'Sirup do kávy', description: 'Odměna za pět razítek kávové karty.', benefit: 'sirup zdarma', customer: 'Jana N.', uplatneno: false },
+  'KAV-A10': { title: 'Káva podle výběru', description: 'Odměna za plnou kávovou kartu.', benefit: 'káva zdarma', customer: 'Tereza M.', uplatneno: false },
+};
+
 export function profil(): any {
   return {
     enabled: true, slug: SLUG, team_name: NAZEV, loyalty_on: true, points_per_100: 10, cashback_pct: 0, cashback_mode: 'credit', stamp_target: 10, stamp_reward: 'Káva podle výběru',
@@ -166,6 +199,7 @@ export function profil(): any {
     description: 'Malá kavárna u staré lípy. Výběrová káva, domácí koláče a klidná zahrádka.', tagline: 'Výběrová káva a koláče od rána',
     address: 'Lipová 12, Brno', phone: '+420 777 123 456', logo_url: '', cover_url: '', gallery: [], accent: BARVA, order_qr_required: true, order_geo: 'warn', lat: 49.1951, lng: 16.6068,
     geo_radius_m: 100, order_auto_pos: true, menu_slug: 'denni', opening_hours: OTEVIRACI_DOBA, welcome_points: 20, birthday_points: 0,
+    mult_silver: 1, mult_gold: 1, mult_platinum: 1, ...profilZmeny,
   };
 }
 

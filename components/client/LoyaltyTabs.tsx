@@ -621,8 +621,8 @@ function BonusAkce({ toast }: { toast: (m: string) => void }) {
         ) : (
           <ul className="list px-5">
             {list.map((r: any) => (
-              <ListRow key={r.id} className={r.active ? '' : 'opacity-55'}
-                title={<span className="flex items-center gap-1.5 min-w-0"><span className="truncate">{r.name}</span>{bezi.includes(r.id) && <Chip tone="ok" size="sm">{t('běží teď')}</Chip>}</span>}
+              <ListRow key={r.id}
+                title={<span className="flex items-center gap-1.5 min-w-0">{/* N92: vypnutá akce je tišší barvou, ne průhledností (popis měl kontrast 2,3 : 1). */}<span className={`truncate ${r.active ? '' : 'text-black/65'}`}>{r.name}</span>{bezi.includes(r.id) && <Chip tone="ok" size="sm">{t('běží teď')}</Chip>}</span>}
                 meta={popisBonusu(r, t, jazyk)}
                 actions={meni ? <>
                   <Switch checked={!!r.active} disabled={busy === 'toggle:' + r.id} onChange={() => { void toggle(r); }} label={t('Zapnutá: {nazev}', { nazev: r.name })} />

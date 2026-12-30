@@ -452,7 +452,7 @@ function MovementEditor({ movements, setMovements, payDailyCash, money, symbol, 
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
           aria-label={kind === 'payout' ? t('Poznámka k výplatě (nepovinná)') : t('Za co byl pohyb v kase')}
           placeholder={kind === 'payout' ? t('Poznámka (nepovinná)') : (napovedaPohybu(t, kind) ?? t('Za co'))}
-          className={`${inputClass} flex-1 min-w-[8rem] !w-auto`} />
+          className={`${inputClass} flex-1 min-w-[12rem] !w-auto`} />
         {/* Účtenka k výdaji z kasy (R8-5): vyfotit rovnou tady, ať se nákup dá dohledat. */}
         {kind === 'expense' && <FotkyDokladu kompaktni druhy={['vydaj']} strop={3} fotky={fotkyVydaju} onChange={setFotkyVydaju} />}
         {/* Vedlejší akce: limetka patří jen „Odeslat uzávěrku" (DP §4 D). */}

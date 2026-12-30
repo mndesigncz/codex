@@ -660,5 +660,7 @@
   "Potvrzení": "Potwierdzenie",
   "STORNO": "ANULOWANO",
   "Bon": "Bon",
-  "Zaplaceno s dýškem": "Zapłacono z napiwkiem"
+  "Zaplaceno s dýškem": "Zapłacono z napiwkiem",
+  "Na tenhle e-mail neodpovídej, odpověď se k podniku nedostane.": "Nie odpowiadaj na tę wiadomość, odpowiedź nie dotrze do lokalu.",
+  "Není daňový doklad. Účtenku dostanete po zaplacení.": "To nie jest dokument podatkowy. Paragon otrzymają Państwo po zapłacie."
 }

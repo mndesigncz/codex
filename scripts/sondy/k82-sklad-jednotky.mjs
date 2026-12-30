@@ -170,7 +170,8 @@ const otevriMenuPolozky = async (p, nazev) => {
   const pole = okno.getByLabel('Spočítáno — Ovesné mléko (l)');
   tvrdi('I1: pole má jednotku „l" přímo v poli a je velké pro palec (≥ 44 px)', await sufix(pole) === 'l' && (await pole.boundingBox()).height >= 44);
   await okno.getByRole('button', { name: 'Přidat — Ovesné mléko' }).click();
-  tvrdi('I1: + zapíše 1 l a odejde PATCH s counts {2: 1}', await pole.inputValue() === '1' && await dokud(() => (stav.patche ?? []).some(x => x.counts && x.counts['2'] === 1), 2500), JSON.stringify(stav.patche));
+  // N91: krokovač v prázdném poli začíná od evidence (1 l), ne od nuly.
+  tvrdi('I1: + začne od evidence (1 l), zapíše 2 l a odejde PATCH s counts {2: 2}', await pole.inputValue() === '2' && await dokud(() => (stav.patche ?? []).some(x => x.counts && x.counts['2'] === 2), 2500), JSON.stringify(stav.patche));
   await pole.fill('3');
   await pole.blur();
   tvrdi('I1: rozdíl +2 l hned vedle názvu', await dokud(async () => (await okno.innerText()).includes('+2 l'), 1500));
